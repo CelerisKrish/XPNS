@@ -25,41 +25,58 @@ automatically and keeps every bill, with all its details, in a downloadable JSON
 
 | Folder | What |
 | --- | --- |
-| `api/` | FastAPI, SQLAlchemy 2, Pydantic v2, openpyxl. Auth, privacy rules, workflow, Excel and JSON exports. |
-| `web/` | Next.js, TypeScript, Tailwind. Employee and founder screens, in-browser OCR. |
+| `website/backend/` | Node.js 24, Express 5, TypeScript, Kysely on SQLite (`node:sqlite`), zod. Auth, privacy rules, workflow, Excel and JSON exports. |
+| `website/frontend/` | React 19, Vite, React Router, Tailwind CSS 4, SWR. Employee and founder screens, in-browser OCR (Tesseract.js). |
 | `docs/` | Decisions and open questions. |
 
-The mobile app (Android + iOS) comes next; it will use the same API.
+The mobile app (Android + iOS) comes next; it will use the same API with a Bearer token (`POST /api/auth/login` returns one).
 
 ## Run it locally
 
-```bash
-# API
-cd api
-python -m venv .venv && .venv/Scripts/activate      # macOS/Linux: source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp .env.example .env                                  # then set JWT_SECRET
-# Put the company's reimbursement template at api/templates/reimbursement-template.xlsx (not committed)
-python -m app.seed_demo                               # synthetic demo data (local only)
-uvicorn app.main:app --reload --port 8000
+Needs Node.js 24 or newer (it uses the built-in `node:sqlite`, so there are no native modules to compile).
 
-# Web (second terminal)
-cd web
+```bash
+# Backend
+cd website/backend
 npm install
-npm run dev                                           # http://localhost:3000
+cp .env.example .env                                  # then set JWT_SECRET
+# Put the company's reimbursement template at website/backend/templates/reimbursement-template.xlsx (not committed)
+npm run seed:demo                                     # synthetic demo data (local only)
+npm run dev                                           # http://localhost:4000
+
+# Frontend (second terminal)
+cd website/frontend
+npm install
+npm run dev                                           # http://localhost:5173, /api is proxied to :4000
 ```
 
-Demo accounts (local demo data only, see `api/app/seed_demo.py`): `founder@xpns.test`, `asha@xpns.test`, `rohan@xpns.test`.
+Demo accounts (local demo data only, see `website/backend/src/cli/seed-demo.ts`): `founder@xpns.test`, `asha@xpns.test`,
+`rohan@xpns.test`, password `xpns-demo-2026`.
 
-For a real deployment, create the founder's account instead of seeding:
+For a real deployment, create the founder's account instead of seeding (it asks for the password without echoing it):
 
 ```bash
-cd api && python -m app.cli create-admin --email founder@company.com --name "Founder Name"
+cd website/backend && npm run create-admin -- --email founder@company.com --name "Founder Name"
 ```
+
+## Production
+
+One Node process serves both the API and the built React app:
+
+```bash
+cd website/frontend && npm ci && npm run build
+cd ../backend && npm ci && npm run build
+NODE_ENV=production JWT_SECRET=... COOKIE_SECURE=true npm start      # serves ../frontend/dist and /api on PORT
+```
+
+Put it behind HTTPS. Back up `data/xpns.db` and `storage/` (bill images).
 
 ## Checks
 
 ```bash
-cd api && ruff check . && mypy app && pytest
-cd web && npm run lint && npx tsc --noEmit && npm run build
+cd website/backend && npm run lint && npm run typecheck && npm test
+cd website/frontend && npm run lint && npm run typecheck && npm test && npm run build
 ```
+
+Backend tests run against a synthetic copy of the form (`test/fixtures/template.xlsx`); if the real template is present
+in `templates/`, one more test fills it too.

@@ -3,18 +3,19 @@
 .env.*
 !.env.example
 
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-.mypy_cache/
-.ruff_cache/
-.pytest_cache/
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
 
 # Local data: database, uploaded bills and the company's Excel template are never committed
-api/*.db
-api/storage/
-api/templates/*.xlsx
+website/backend/data/
+website/backend/storage/
+website/backend/templates/*.xlsx
+*.db
+*.db-shm
+*.db-wal
 
 # OS / editors
 .DS_Store

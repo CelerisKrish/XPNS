@@ -20,11 +20,13 @@ Agreed with the company before building (December 2026).
 | Reading | Hybrid: on-device OCR first, kept only if every check passes; otherwise the cloud reader. The employee confirms before submitting. |
 | Cloud reader | Gemini API, free tier only. Off by default (`GEMINI_ENABLED=false`) until the founder approves the free-tier data terms. Daily cap; key on the server only, in a Google Cloud project with billing disabled. |
 | Platforms | Web app first; Android + iOS app next. Offline capture with later sync is a mobile-app requirement. |
+| Web stack | React (Vite) frontend and Node.js (Express, TypeScript) backend, in `website/frontend` and `website/backend`. |
+| Money | Stored as integer paise; exchange rates as integer millionths; conversion rounds half-up. No floating point. |
 
 ## Open
 
 - **Hosting** (and whether data must stay in India). Until then: local SQLite and local disk storage.
-  When chosen: switch to Postgres, add Alembic migrations, move receipts to private object storage, set `COOKIE_SECURE=true`.
+  When chosen: switch Kysely to its Postgres dialect (queries stay the same), move receipts to private object storage, set `COOKIE_SECURE=true`.
 - **Founder's approval of Gemini free-tier terms.** Free-tier content may be used by Google to improve its products and reviewed by people.
 - **Final Excel template.** Built and tested against the 2026 form. The filler finds columns by their header text, so small layout changes are tolerated.
 - The template's "Less Cash Advance" cell is formatted with a `$` symbol; amounts are rupees. Fix in the template if wanted.

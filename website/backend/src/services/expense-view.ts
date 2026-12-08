@@ -1,0 +1,114 @@
+/** Shapes database rows for the API (money as "450.00" strings) and for the Excel filler. */
+import { db } from "../db/database.js";
+import type { ExpenseRow } from "../db/schema.js";
+import { MONTH_NAME, monthRange } from "../lib/dates.js";
+import { microsToString, minorToString } from "../lib/money.js";
+import { countRows, type BillLine } from "./excel/rows.js";
+
+export const ROW_LIMIT = 16; // bill rows per month in the company's form
+export const IN_EXCEL = ["approved", "paid"] as const;
+
+const optionalMoney = (v: number | null) => (v === null ? null : minorToString(v));
+
+function parseExtraction(text: string): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(text);
+    return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function toOut(rows: ExpenseRow[]) {
+  if (rows.length === 0) return [];
+  const userIds = [...new Set(rows.map((r) => r.user_id))];
+  const tripIds = [...new Set(rows.map((r) => r.trip_id).filter((v): v is number => v !== null))];
+  const receiptIds = [...new Set(rows.map((r) => r.receipt_id).filter((v): v is number => v !== null))];
+  const [users, trips, receipts] = await Promise.all([
+    db().selectFrom("users").select(["id", "full_name"]).where("id", "in", userIds).execute(),
+    tripIds.length ? db().selectFrom("trips").select(["id", "name"]).where("id", "in", tripIds).execute() : [],
+    receiptIds.length ? db().selectFrom("receipts").select(["id", "mime"]).where("id", "in", receiptIds).execute() : [],
+  ]);
+  const userName = new Map(users.map((u) => [u.id, u.full_name]));
+  const tripName = new Map(trips.map((t) => [t.id, t.name]));
+  const receiptMime = new Map(receipts.map((r) => [r.id, r.mime]));
+
+  return rows.map((e) => ({
+    id: e.id,
+    user_id: e.user_id,
+    owner_name: userName.get(e.user_id) ?? "",
+    trip_id: e.trip_id,
+    trip_name: e.trip_id === null ? null : (tripName.get(e.trip_id) ?? null),
+    status: e.status,
+    bill_date: e.bill_date,
+    paid_to: e.paid_to,
+    project_client: e.project_client,
+    description: e.description,
+    category: e.category,
+    bill_available: Boolean(e.bill_available),
+    currency: e.currency,
+    amount_original: minorToString(e.amount_original_minor),
+    fx_rate: microsToString(e.fx_rate_micros),
+    amount_inr: minorToString(e.amount_inr_paise),
+    payment_mode: e.payment_mode,
+    invoice_number: e.invoice_number,
+    gstin: e.gstin,
+    cgst: optionalMoney(e.cgst_paise),
+    sgst: optionalMoney(e.sgst_paise),
+    igst: optionalMoney(e.igst_paise),
+    extraction: parseExtraction(e.extraction),
+    extraction_source: e.extraction_source,
+    receipt_id: e.receipt_id,
+    receipt_mime: e.receipt_id === null ? null : (receiptMime.get(e.receipt_id) ?? null),
+    split_group: e.split_group,
+    possible_duplicate_of: e.possible_duplicate_of,
+    review_note: e.review_note,
+    payment_reference: e.payment_reference,
+    submitted_at: e.submitted_at,
+    reviewed_at: e.reviewed_at,
+    paid_at: e.paid_at,
+    created_at: e.created_at,
+    updated_at: e.updated_at,
+  }));
+}
+
+export type ExpenseOut = Awaited<ReturnType<typeof toOut>>[number];
+
+export async function toBillLines(rows: ExpenseRow[]): Promise<BillLine[]> {
+  const tripIds = [...new Set(rows.map((r) => r.trip_id).filter((v): v is number => v !== null))];
+  const trips = tripIds.length
+    ? await db().selectFrom("trips").select(["id", "project_client"]).where("id", "in", tripIds).execute()
+    : [];
+  const project = new Map(trips.map((t) => [t.id, t.project_client]));
+  return rows.map((e) => ({
+    billDate: e.bill_date,
+    paidTo: e.paid_to,
+    projectClient: e.project_client || (e.trip_id === null ? "" : (project.get(e.trip_id) ?? "")),
+    description: e.description,
+    category: e.category,
+    amountPaise: e.amount_inr_paise,
+    billAvailable: Boolean(e.bill_available),
+    submittedAt: e.submitted_at,
+  }));
+}
+
+/** Warn when a month needs more rows than the form has (counting everything not draft or rejected). */
+export async function monthRowWarning(userId: number, billDate: string): Promise<string | null> {
+  const year = Number(billDate.slice(0, 4));
+  const month = Number(billDate.slice(5, 7));
+  const { from, to } = monthRange(year, month);
+  const rows = await db()
+    .selectFrom("expenses")
+    .selectAll()
+    .where("user_id", "=", userId)
+    .where("bill_date", ">=", from)
+    .where("bill_date", "<=", to)
+    .where("status", "not in", ["draft", "rejected"])
+    .execute();
+  const needed = countRows(await toBillLines(rows));
+  if (needed <= ROW_LIMIT) return null;
+  return (
+    `${MONTH_NAME[month - 1] ?? ""} now needs ${needed} rows but the form has ${ROW_LIMIT}. ` +
+    "XPNS will combine bills further when the Excel is made; every bill stays in the JSON."
+  );
+}
