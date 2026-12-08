@@ -71,6 +71,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
+  // Hidden while adding a bill, and on a trip page, which has its own button that files the bill under the trip.
+  const hideAddButton = pathname.startsWith("/expenses/new") || /^\/trips\/\d+/.test(pathname);
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   const adminActive = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
 
@@ -148,7 +150,19 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       ) : null}
 
-      <main className="mx-auto w-full max-w-6xl px-4 py-7 md:px-10 md:py-10">{children}</main>
+      <main className={`mx-auto w-full max-w-6xl px-4 py-7 md:px-10 md:py-10 ${hideAddButton ? "" : "pb-28 md:pb-10"}`}>{children}</main>
+
+      {/* On phones, adding a bill is one thumb away from every screen. */}
+      {hideAddButton ? null : (
+        <Link
+          to="/expenses/new"
+          aria-label="Add a bill"
+          className="fixed bottom-5 right-5 z-30 flex h-14 items-center gap-2 rounded-full bg-accent pl-5 pr-6 text-sm font-medium text-white shadow-[0_10px_30px_-8px_rgb(19_58_48/0.6)] transition-colors hover:bg-accent-strong active:translate-y-px md:hidden"
+        >
+          <PlusIcon width={20} height={20} />
+          Add a bill
+        </Link>
+      )}
     </div>
   );
 }

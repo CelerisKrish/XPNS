@@ -14,9 +14,9 @@ import { formatDate, formatINR, todayISO } from "@/lib/format";
 import { PHASE_LABEL, tripDays, tripPhase } from "@/lib/trip-dates";
 import type { Advance, Expense, Trip } from "@/lib/types";
 
-function Figure({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+function Figure({ label, value, strong = false, className = "" }: { label: string; value: string; strong?: boolean; className?: string }) {
   return (
-    <div className="px-5 py-5">
+    <div className={`px-5 py-5 ${className}`}>
       <p className="text-xs text-muted">{label}</p>
       <p className={`mt-2 font-semibold tracking-[-0.02em] tabular ${strong ? "text-[26px] text-accent" : "text-xl"}`}>{value}</p>
     </div>
@@ -76,10 +76,10 @@ export default function TripPage() {
         }
       />
 
-      <Card className="mb-8 grid grid-cols-1 divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <Figure label={`Spent · ${trip.expense_count} ${trip.expense_count === 1 ? "bill" : "bills"}`} value={formatINR(trip.total_inr)} strong />
-        <Figure label="Cash advance received" value={formatINR(trip.advance_inr)} />
-        <Figure label={balance >= 0 ? "Company owes" : "To return to the company"} value={formatINR(Math.abs(balance))} />
+      <Card className="mb-8 grid grid-cols-2 sm:grid-cols-3">
+        <Figure label={`Spent · ${trip.expense_count} ${trip.expense_count === 1 ? "bill" : "bills"}`} value={formatINR(trip.total_inr)} strong className="col-span-2 border-b border-line sm:col-span-1 sm:border-b-0" />
+        <Figure label="Cash advance received" value={formatINR(trip.advance_inr)} className="sm:border-l sm:border-line" />
+        <Figure label={balance >= 0 ? "Company owes" : "To return to the company"} value={formatINR(Math.abs(balance))} className="border-l border-line" />
       </Card>
 
       {trip.project_client || trip.purpose ? (

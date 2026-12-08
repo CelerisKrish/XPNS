@@ -201,7 +201,7 @@ export function ConfirmForm({
         {prefill.previewUrl && prefill.receipt ? (
           <ReceiptPreview src={prefill.previewUrl} mime={prefill.receipt.mime} />
         ) : (
-          <Card className="p-6 text-sm text-muted">No bill attached.</Card>
+          <Card className="hidden p-6 text-sm text-muted lg:block">No bill attached.</Card>
         )}
         <Notice tone={prefill.source !== "manual" && prefill.gate?.passed ? "success" : "info"}>{sourceNote}</Notice>
         {prefill.cloudNote ? <Notice tone="warning">{prefill.cloudNote}</Notice> : null}
@@ -350,7 +350,7 @@ export function ConfirmForm({
 
         {error ? <Notice tone="error">{error}</Notice> : null}
 
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+        <div className="sticky bottom-0 -mx-5 -mb-5 grid grid-cols-2 gap-2 rounded-b-xl border-t border-line bg-surface/95 px-5 pb-5 pt-3 backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:flex sm:justify-end sm:rounded-none sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-4 sm:backdrop-blur-none">
           <Button type="button" variant="ghost" onClick={onCancel}>
             Start over
           </Button>
@@ -367,7 +367,7 @@ export function ConfirmForm({
           >
             Save as draft
           </Button>
-          <Button type="submit" busy={busy === "submit"} disabled={busy !== null}>
+          <Button type="submit" busy={busy === "submit"} disabled={busy !== null} className="order-first col-span-2 sm:order-none">
             Submit for approval
           </Button>
         </div>

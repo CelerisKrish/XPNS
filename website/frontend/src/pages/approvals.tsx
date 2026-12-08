@@ -80,15 +80,15 @@ function Approvals() {
         description="Every submitted bill from every person. Open a bill to see its photo before approving."
       />
 
-      <div className="mb-8 grid gap-4 sm:grid-cols-2">
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4">
         <button
           type="button"
           onClick={() => { setTab("submitted"); }}
-          className="rounded-xl border border-line bg-surface p-5 text-left shadow-card transition-colors hover:border-line-strong"
+          className="rounded-xl border border-line bg-surface p-4 text-left shadow-card sm:p-5 transition-colors hover:border-line-strong"
         >
-          <p className="text-xs text-muted">Waiting for your approval</p>
-          <p className="mt-2 flex items-baseline gap-3">
-            <span className="text-[26px] font-semibold tracking-[-0.02em] text-accent tabular">{formatINR(waiting.total)}</span>
+          <p className="text-xs text-muted">Waiting for approval</p>
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
+            <span className="text-xl font-semibold tracking-[-0.02em] text-accent tabular sm:text-[26px]">{formatINR(waiting.total)}</span>
             <span className="text-sm text-muted tabular">
               {waiting.count} {waiting.count === 1 ? "bill" : "bills"}
             </span>
@@ -97,11 +97,11 @@ function Approvals() {
         <button
           type="button"
           onClick={() => { setTab("approved"); }}
-          className="rounded-xl border border-line bg-surface p-5 text-left shadow-card transition-colors hover:border-line-strong"
+          className="rounded-xl border border-line bg-surface p-4 text-left shadow-card sm:p-5 transition-colors hover:border-line-strong"
         >
-          <p className="text-xs text-muted">Approved, still to pay</p>
-          <p className="mt-2 flex items-baseline gap-3">
-            <span className="text-[26px] font-semibold tracking-[-0.02em] tabular">{formatINR(toPay.total)}</span>
+          <p className="text-xs text-muted">Approved, to pay</p>
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
+            <span className="text-xl font-semibold tracking-[-0.02em] tabular sm:text-[26px]">{formatINR(toPay.total)}</span>
             <span className="text-sm text-muted tabular">
               {toPay.count} {toPay.count === 1 ? "bill" : "bills"}
             </span>
@@ -132,8 +132,8 @@ function Approvals() {
             })}
           </nav>
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-sunken/30 px-4 py-3">
-          <div className="w-48">
+        <div className="grid grid-cols-2 items-center gap-2 border-b border-line bg-sunken/30 px-4 py-3 sm:flex sm:flex-wrap">
+          <div className="col-span-2 sm:w-48">
             <Select
               aria-label="Person"
               value={filters.user_id}
@@ -148,7 +148,7 @@ function Approvals() {
               ))}
             </Select>
           </div>
-          <div className="w-40">
+          <div className="sm:w-40">
             <Input
               aria-label="Bill date from"
               type="date"
@@ -157,8 +157,8 @@ function Approvals() {
               className="h-9"
             />
           </div>
-          <span className="text-xs text-subtle">to</span>
-          <div className="w-40">
+          <span className="hidden text-xs text-subtle sm:inline">to</span>
+          <div className="sm:w-40">
             <Input
               aria-label="Bill date to"
               type="date"

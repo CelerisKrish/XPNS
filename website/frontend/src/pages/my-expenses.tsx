@@ -57,7 +57,9 @@ export default function MyExpensesPage() {
         actions={
           <>
             <MonthPicker value={month} onChange={setMonth} />
-            <ButtonLink to="/expenses/new">Add a bill</ButtonLink>
+            <ButtonLink to="/expenses/new" className="hidden md:inline-flex">
+              Add a bill
+            </ButtonLink>
           </>
         }
       />
