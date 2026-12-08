@@ -11,6 +11,7 @@ import { todayISO } from "@/lib/format";
 import { runChecks, type GateResult } from "@/lib/ocr/checks";
 import { readImageLocally } from "@/lib/ocr/local";
 import { parseBillText } from "@/lib/ocr/parse";
+import { firstPageAsImage } from "@/lib/ocr/pdf-image";
 import type { Extraction, ExtractionSource, Receipt } from "@/lib/types";
 import { useMyTrips } from "@/lib/use-trips";
 
@@ -85,13 +86,21 @@ export default function NewExpensePage() {
 
     // 1. Local reading: Tesseract in the browser, or the PDF's own text layer.
     let extraction: Extraction = EMPTY;
-    let gate: GateResult | null = null;
+    let gate: GateResult | null;
     try {
       if (file.type === "application/pdf") {
         if (receipt.pdf_text) {
+          // Digital PDF (e-invoice, airline, hotel): its own text, no OCR needed.
           setProgress("Reading the PDF…");
           extraction = parseBillText(receipt.pdf_text);
           gate = runChecks(extraction, 95, todayISO());
+        } else {
+          // Scanned PDF: draw the first page and read it like a photo.
+          setProgress("Reading the scanned PDF on this device…");
+          const page = await firstPageAsImage(file);
+          const reading = await readImageLocally(page, (f) => { setProgress(`Reading the scanned PDF on this device… ${Math.round(f * 100)}%`); });
+          extraction = parseBillText(reading.text);
+          gate = runChecks(extraction, reading.confidence, todayISO());
         }
       } else {
         setProgress("Reading the bill on this device…");

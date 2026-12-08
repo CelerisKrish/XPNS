@@ -20,6 +20,7 @@ import { countRows } from "../services/excel/rows.js";
 import { ROW_LIMIT, monthRowWarning, toBillLines, toOut } from "../services/expense-view.js";
 import { RateUnavailable, rateToInr } from "../services/fx.js";
 import { CloudUnavailable, extract, remainingToday } from "../services/gemini.js";
+import { pdfText } from "../services/pdf.js";
 import * as storage from "../services/storage.js";
 
 export const expensesRouter = Router();
@@ -103,6 +104,8 @@ expensesRouter.post("/receipts", upload.single("file"), async (req, res) => {
     sha256,
     created_at: receipt.created_at,
     duplicate_warning: duplicate ? "This exact file was already submitted. It cannot be claimed twice." : null,
+    // Text layer of digital PDFs, read here; it is returned to the uploader only and not logged.
+    pdf_text: mime === "application/pdf" ? await pdfText(file.buffer) : null,
   });
 });
 

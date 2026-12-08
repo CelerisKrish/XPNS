@@ -1,10 +1,9 @@
-import { Link } from "react-router";
 import { useState } from "react";
 
 import { useUser } from "@/components/auth";
 import { ExpenseTable } from "@/components/expense/expense-table";
 import { MonthPicker } from "@/components/month-picker";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, Empty, PageHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { ApiError, api, query } from "@/lib/api";
@@ -57,9 +56,7 @@ export default function MyExpensesPage() {
         actions={
           <>
             <MonthPicker value={month} onChange={setMonth} />
-            <Link to="/expenses/new">
-              <Button type="button">Add a bill</Button>
-            </Link>
+            <ButtonLink to="/expenses/new">Add a bill</ButtonLink>
           </>
         }
       />

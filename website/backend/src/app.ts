@@ -28,8 +28,8 @@ export function createApp(): Express {
           "default-src": ["'self'"],
           "img-src": ["'self'", "blob:", "data:"],
           "worker-src": ["'self'", "blob:"],
-          // tesseract.js loads its language data and wasm core from jsDelivr.
-          "connect-src": ["'self'", "https://cdn.jsdelivr.net", "https://tessdata.projectnaptha.com"],
+          // tesseract.js loads its language data from jsDelivr and its wasm core from a data: URL.
+          "connect-src": ["'self'", "data:", "https://cdn.jsdelivr.net", "https://tessdata.projectnaptha.com"],
           "script-src": ["'self'", "'wasm-unsafe-eval'", "https://cdn.jsdelivr.net"],
           "frame-src": ["'self'", "blob:"],
           "object-src": ["'self'", "blob:"],
@@ -60,7 +60,8 @@ export function createApp(): Express {
   const index = path.join(dist, "index.html");
   if (fs.existsSync(index)) {
     app.use(express.static(dist, { index: false, maxAge: "1h" }));
-    app.get(/^(?!\/api\/).*/, (_req, res) => {
+    // Page routes get the app; a missing file (anything with an extension) stays a 404.
+    app.get(/^(?!\/api\/)(?!.*\.[A-Za-z0-9]+$).*/, (_req, res) => {
       res.set("Cache-Control", "no-cache");
       res.sendFile(index);
     });

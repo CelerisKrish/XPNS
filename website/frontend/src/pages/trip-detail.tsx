@@ -1,9 +1,9 @@
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { useState, type SyntheticEvent } from "react";
 
 import { useUser } from "@/components/auth";
 import { ExpenseTable } from "@/components/expense/expense-table";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, Empty, PageHeader } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
@@ -41,9 +41,7 @@ export default function TripPage() {
         }`}
         actions={
           mine ? (
-            <Link to={`/expenses/new?trip=${trip.id}`}>
-              <Button type="button">Add a bill to this trip</Button>
-            </Link>
+            <ButtonLink to={`/expenses/new?trip=${trip.id}`}>Add a bill to this trip</ButtonLink>
           ) : null
         }
       />
