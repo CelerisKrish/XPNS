@@ -5,14 +5,24 @@ import { DownloadPanel } from "@/components/download-panel";
 import { ExpenseTable } from "@/components/expense/expense-table";
 import { Button } from "@/components/ui/button";
 import { Card, Empty, PageHeader } from "@/components/ui/card";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Input, Select } from "@/components/ui/field";
+import { CheckIcon, DownloadIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { ApiError, api, download, query } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import { STATUS_LABEL, formatINR } from "@/lib/format";
+import { formatINR } from "@/lib/format";
 import type { Expense, ExpenseStatus, User } from "@/lib/types";
 
-const STATUSES: ExpenseStatus[] = ["submitted", "sent_back", "approved", "paid", "rejected"];
+type Tab = ExpenseStatus | "all";
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: "submitted", label: "Waiting" },
+  { value: "sent_back", label: "Sent back" },
+  { value: "approved", label: "To pay" },
+  { value: "paid", label: "Paid" },
+  { value: "rejected", label: "Rejected" },
+  { value: "all", label: "All" },
+];
 
 export default function ApprovalsPage() {
   return (
@@ -23,108 +33,203 @@ export default function ApprovalsPage() {
 }
 
 function Approvals() {
-  const [filters, setFilters] = useState({ user_id: "", status: "submitted", date_from: "", date_to: "" });
+  const [tab, setTab] = useState<Tab>("submitted");
+  const [filters, setFilters] = useState({ user_id: "", date_from: "", date_to: "" });
   const [error, setError] = useState<string | null>(null);
+  const [approving, setApproving] = useState<number | null>(null);
   const people = useApi<User[]>("/users").data ?? [];
-  const params = () => ({
+  const scope = {
     user_id: filters.user_id || undefined,
-    status: filters.status || undefined,
     date_from: filters.date_from || undefined,
     date_to: filters.date_to || undefined,
-  });
-  const list = useApi<Expense[]>(`/expenses${query(params())}`);
-  const expenses = list.data ?? null;
-  const load = async () => {
-    await list.mutate();
   };
+  // Drafts are private to the employee until submitted, so the founder's view starts at "submitted".
+  const list = useApi<Expense[]>(`/expenses${query(scope)}`);
+  const everything = list.data?.filter((e) => e.status !== "draft") ?? null;
+  const shown = everything?.filter((e) => tab === "all" || e.status === tab) ?? null;
+
+  const countOf = (value: Tab) => {
+    const rows = everything?.filter((e) => value === "all" || e.status === value) ?? [];
+    return { count: rows.length, total: rows.reduce((sum, e) => sum + Number(e.amount_inr), 0) };
+  };
+  const waiting = countOf("submitted");
+  const toPay = countOf("approved");
 
   async function approve(expense: Expense) {
     setError(null);
+    setApproving(expense.id);
     try {
       await api.post(`/expenses/${expense.id}/review`, { action: "approve", note: "" });
-      await load();
+      await list.mutate();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not approve.");
+    } finally {
+      setApproving(null);
     }
   }
 
   const set = (patch: Partial<typeof filters>) => { setFilters((f) => ({ ...f, ...patch })); };
-  const total = expenses?.reduce((sum, e) => sum + Number(e.amount_inr), 0) ?? 0;
+  const filtered = Boolean(filters.user_id || filters.date_from || filters.date_to);
+  const exportParams = { ...scope, status: tab === "all" ? undefined : tab };
 
   return (
     <div>
-      <PageHeader title="Approvals" description="Every submitted bill from every person. Open a bill to see its photo before approving." />
+      <PageHeader
+        eyebrow="Founder"
+        title="Approvals"
+        description="Every submitted bill from every person. Open a bill to see its photo before approving."
+      />
 
-      <Card className="mb-4 grid gap-4 p-4 sm:grid-cols-4">
-        <Field label="Person">
-          <Select value={filters.user_id} onChange={(e) => { set({ user_id: e.target.value }); }}>
-            <option value="">Everyone</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.full_name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Status">
-          <Select value={filters.status} onChange={(e) => { set({ status: e.target.value }); }}>
-            <option value="">Any status</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABEL[s]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Bill date from">
-          <Input type="date" value={filters.date_from} onChange={(e) => { set({ date_from: e.target.value }); }} />
-        </Field>
-        <Field label="Bill date to">
-          <Input type="date" value={filters.date_to} min={filters.date_from} onChange={(e) => { set({ date_to: e.target.value }); }} />
-        </Field>
-      </Card>
-
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span className="text-muted">
-          {expenses ? `${expenses.length} bills · ${formatINR(total)}` : "Loading…"}
-        </span>
-        <Button
+      <div className="mb-8 grid gap-4 sm:grid-cols-2">
+        <button
           type="button"
-          variant="secondary"
-          disabled={!expenses?.length}
-          onClick={() => void download(`/exports/json${query(params())}`, "XPNS-expenses.json").catch(() => { setError("Download failed."); })}
+          onClick={() => { setTab("submitted"); }}
+          className="rounded-xl border border-line bg-surface p-5 text-left shadow-card transition-colors hover:border-line-strong"
         >
-          Download these as JSON
-        </Button>
+          <p className="text-xs text-muted">Waiting for your approval</p>
+          <p className="mt-2 flex items-baseline gap-3">
+            <span className="text-[26px] font-semibold tracking-[-0.02em] text-accent tabular">{formatINR(waiting.total)}</span>
+            <span className="text-sm text-muted tabular">
+              {waiting.count} {waiting.count === 1 ? "bill" : "bills"}
+            </span>
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => { setTab("approved"); }}
+          className="rounded-xl border border-line bg-surface p-5 text-left shadow-card transition-colors hover:border-line-strong"
+        >
+          <p className="text-xs text-muted">Approved, still to pay</p>
+          <p className="mt-2 flex items-baseline gap-3">
+            <span className="text-[26px] font-semibold tracking-[-0.02em] tabular">{formatINR(toPay.total)}</span>
+            <span className="text-sm text-muted tabular">
+              {toPay.count} {toPay.count === 1 ? "bill" : "bills"}
+            </span>
+          </p>
+        </button>
       </div>
 
-      {error ? (
-        <div className="mb-4">
-          <Notice tone="error">{error}</Notice>
+      <Card className="mb-10 overflow-hidden">
+        <div className="border-b border-line px-4 pt-3">
+          <nav className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]" aria-label="Status">
+            {TABS.map((t) => {
+              const active = tab === t.value;
+              const { count } = countOf(t.value);
+              return (
+                <button
+                  key={t.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => { setTab(t.value); }}
+                  className={`flex shrink-0 items-center gap-2 border-b-2 px-3 pb-3 pt-1.5 text-sm transition-colors ${
+                    active ? "border-accent font-medium text-foreground" : "border-transparent text-muted hover:text-foreground"
+                  }`}
+                >
+                  {t.label}
+                  <span className={`text-xs tabular ${active ? "text-accent" : "text-subtle"}`}>{everything ? count : "–"}</span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
-      ) : null}
+        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-sunken/30 px-4 py-3">
+          <div className="w-48">
+            <Select
+              aria-label="Person"
+              value={filters.user_id}
+              onChange={(e) => { set({ user_id: e.target.value }); }}
+              className="h-9"
+            >
+              <option value="">Everyone</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.full_name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="w-40">
+            <Input
+              aria-label="Bill date from"
+              type="date"
+              value={filters.date_from}
+              onChange={(e) => { set({ date_from: e.target.value }); }}
+              className="h-9"
+            />
+          </div>
+          <span className="text-xs text-subtle">to</span>
+          <div className="w-40">
+            <Input
+              aria-label="Bill date to"
+              type="date"
+              value={filters.date_to}
+              min={filters.date_from}
+              onChange={(e) => { set({ date_to: e.target.value }); }}
+              className="h-9"
+            />
+          </div>
+            {filtered ? (
+              <Button type="button" variant="ghost" className="h-9" onClick={() => { setFilters({ user_id: "", date_from: "", date_to: "" }); }}>
+                Clear
+              </Button>
+            ) : null}
+        </div>
 
-      <Card className="mb-10">
-        {expenses === null ? (
+        {error ? (
+          <div className="border-b border-line p-4">
+            <Notice tone="error">{error}</Notice>
+          </div>
+        ) : null}
+
+        {list.error ? (
+          <div className="p-4">
+            <Notice tone="error">Could not load the bills.</Notice>
+          </div>
+        ) : shown === null ? (
           <Empty title="Loading…" />
-        ) : expenses.length === 0 ? (
-          <Empty title="Nothing here">{filters.status === "submitted" ? "No bills are waiting for approval." : "No bills match these filters."}</Empty>
+        ) : shown.length === 0 ? (
+          <Empty title={tab === "submitted" ? "Nothing waiting" : "No bills here"}>
+            {tab === "submitted" ? "Every submitted bill has been reviewed." : "No bills match this view."}
+          </Empty>
         ) : (
           <ExpenseTable
-            expenses={expenses}
+            expenses={shown}
             showOwner
             actions={(e) =>
               e.status === "submitted" && !e.possible_duplicate_of ? (
-                <Button type="button" variant="secondary" onClick={() => void approve(e)}>
-                  Approve
+                <Button type="button" variant="secondary" className="h-9" busy={approving === e.id} onClick={() => void approve(e)}>
+                  <CheckIcon /> Approve
                 </Button>
               ) : null
             }
           />
         )}
+
+        {shown?.length ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-sunken/30 px-4 py-3 text-sm">
+            <span className="text-muted tabular">
+              {shown.length} {shown.length === 1 ? "bill" : "bills"} · {formatINR(shown.reduce((sum, e) => sum + Number(e.amount_inr), 0))}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-9"
+              onClick={() =>
+                void download(`/exports/json${query(exportParams)}`, "XPNS-expenses.json").catch(() => {
+                  setError("Download failed.");
+                })
+              }
+            >
+              <DownloadIcon /> Download as JSON
+            </Button>
+          </div>
+        ) : null}
       </Card>
 
-      <h2 className="mb-3 text-base font-semibold">Reimbursement forms</h2>
+      <div className="mb-4 border-b border-line pb-3">
+        <h2 className="text-base font-semibold tracking-[-0.01em]">Reimbursement forms</h2>
+        <p className="mt-0.5 text-sm text-muted">Each person&apos;s Excel for the year, filled from their approved and paid bills.</p>
+      </div>
       <DownloadPanel people={people} />
     </div>
   );

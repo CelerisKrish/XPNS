@@ -3,6 +3,7 @@ import { useEffect, useState, type ComponentType, type ReactNode, type SVGProps 
 
 import { useAuth } from "./auth";
 import { Logo, LogoMark } from "./brand/logo";
+import { Avatar } from "./ui/avatar";
 import {
   BriefcaseIcon,
   DownloadIcon,
@@ -51,15 +52,6 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
   );
 }
 
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, loading, signOut } = useAuth();
   const { pathname } = useLocation();
@@ -103,9 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const account = (
     <div className="border-t border-line pt-4">
       <div className="flex items-center gap-3 px-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
-          {initials(user.full_name)}
-        </span>
+        <Avatar name={user.full_name} />
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{user.full_name}</p>
           <p className="truncate text-xs text-muted">{user.email}</p>

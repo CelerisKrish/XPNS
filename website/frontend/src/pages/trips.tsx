@@ -5,75 +5,118 @@ import { useUser } from "@/components/auth";
 import { Button } from "@/components/ui/button";
 import { Card, Empty, PageHeader } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/field";
+import { PlusIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { ApiError, api, query } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { formatDate, formatINR, todayISO } from "@/lib/format";
+import { PHASE_LABEL, tripDays, tripPhase, type TripPhase } from "@/lib/trip-dates";
 import type { Trip } from "@/lib/types";
+
+function TripCard({ trip }: { trip: Trip }) {
+  const phase = tripPhase(trip);
+  const days = tripDays(trip);
+  const balance = Number(trip.total_inr) - Number(trip.advance_inr);
+  return (
+    <Link
+      to={`/trips/${trip.id}`}
+      className="group flex flex-col rounded-xl border border-line bg-surface shadow-card transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-raised"
+    >
+      <div className="flex-1 px-5 pb-4 pt-5">
+        <p className={`text-[11px] font-medium uppercase tracking-[0.12em] ${phase === "now" ? "text-accent" : "text-subtle"}`}>
+          {PHASE_LABEL[phase]}
+        </p>
+        <h2 className="mt-1.5 text-base font-semibold tracking-[-0.01em] group-hover:text-accent">{trip.name}</h2>
+        <p className="mt-1 text-sm text-muted">
+          {[trip.location, trip.project_client].filter(Boolean).join(" · ") || "No location or client set"}
+        </p>
+        <p className="mt-4 text-sm tabular">
+          {formatDate(trip.start_date)} – {formatDate(trip.end_date)}
+          <span className="text-subtle">
+            {" "}
+            · {days} {days === 1 ? "day" : "days"}
+          </span>
+        </p>
+      </div>
+      <div className="grid grid-cols-2 divide-x divide-line border-t border-dashed border-line-strong/80 text-sm">
+        <div className="px-5 py-3.5">
+          <p className="text-xs text-muted">
+            Spent · {trip.expense_count} {trip.expense_count === 1 ? "bill" : "bills"}
+          </p>
+          <p className="mt-0.5 font-semibold tabular">{formatINR(trip.total_inr)}</p>
+        </div>
+        <div className="px-5 py-3.5">
+          <p className="text-xs text-muted">{Number(trip.advance_inr) > 0 ? (balance >= 0 ? "Company owes" : "To return") : "Advance"}</p>
+          <p className="mt-0.5 font-semibold tabular">
+            {Number(trip.advance_inr) > 0 ? formatINR(Math.abs(balance)) : <span className="font-normal text-subtle">None</span>}
+          </p>
+        </div>
+      </div>
+    </Link>
+  );
+}
 
 export default function TripsPage() {
   const user = useUser();
   const [creating, setCreating] = useState(false);
   const { data, mutate } = useApi<Trip[]>(`/trips${query({ user_id: user.id })}`);
   const trips = data ?? null;
-  const load = async () => {
-    await mutate();
-  };
+  const order: Record<TripPhase, number> = { now: 0, upcoming: 1, past: 2 };
+  const sorted = trips ? [...trips].sort((a, b) => order[tripPhase(a)] - order[tripPhase(b)] || b.start_date.localeCompare(a.start_date)) : null;
 
   return (
     <div>
       <PageHeader
         title="Trips"
-        description="Create a trip for each site visit, then add its bills to it."
+        description="One trip per site visit. Bills dated inside a trip are put on it automatically."
         actions={
-          <Button type="button" onClick={() => { setCreating((c) => !c); }}>
-            {creating ? "Close" : "Create a trip"}
-          </Button>
+          creating ? null : (
+            <Button type="button" onClick={() => { setCreating(true); }}>
+              <PlusIcon /> Create a trip
+            </Button>
+          )
         }
       />
       {creating ? (
         <TripForm
+          onCancel={() => { setCreating(false); }}
           onCreated={async () => {
             setCreating(false);
-            await load();
+            await mutate();
           }}
         />
       ) : null}
-      <Card>
-        {trips === null ? (
+      {sorted === null ? (
+        <Card>
           <Empty title="Loading…" />
-        ) : trips.length === 0 ? (
-          <Empty title="No trips yet">Create one before your next site visit.</Empty>
-        ) : (
-          <ul className="divide-y divide-line">
-            {trips.map((t) => (
-              <li key={t.id}>
-                <Link to={`/trips/${t.id}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-background/60">
-                  <div>
-                    <p className="font-medium">{t.name}</p>
-                    <p className="text-sm text-muted">
-                      {formatDate(t.start_date)} – {formatDate(t.end_date)}
-                      {t.location ? ` · ${t.location}` : ""}
-                      {t.project_client ? ` · ${t.project_client}` : ""}
-                    </p>
-                  </div>
-                  <div className="text-right text-sm">
-                    <p className="font-medium tabular">{formatINR(t.total_inr)}</p>
-                    <p className="text-muted">
-                      {t.expense_count} {t.expense_count === 1 ? "bill" : "bills"}
-                    </p>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+        </Card>
+      ) : sorted.length === 0 ? (
+        creating ? null : (
+          <Card>
+            <Empty
+              title="No trips yet"
+              action={
+                <Button type="button" onClick={() => { setCreating(true); }}>
+                  Create a trip
+                </Button>
+              }
+            >
+              Create one before your next site visit; its bills and cash advance stay together.
+            </Empty>
+          </Card>
+        )
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {sorted.map((t) => (
+            <TripCard key={t.id} trip={t} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-function TripForm({ onCreated }: { onCreated: () => Promise<void> }) {
+function TripForm({ onCreated, onCancel }: { onCreated: () => Promise<void>; onCancel: () => void }) {
   const [form, setForm] = useState({
     name: "",
     project_client: "",
@@ -101,12 +144,16 @@ function TripForm({ onCreated }: { onCreated: () => Promise<void> }) {
   }
 
   return (
-    <Card className="mb-6 p-5">
-      <form onSubmit={(e) => void submit(e)} className="grid gap-4 sm:grid-cols-2">
+    <Card className="mb-8">
+      <div className="border-b border-line px-5 py-4">
+        <h2 className="text-base font-semibold tracking-[-0.01em]">New trip</h2>
+        <p className="mt-0.5 text-sm text-muted">The project or client you enter fills that column for every bill on this trip.</p>
+      </div>
+      <form onSubmit={(e) => void submit(e)} className="grid gap-5 p-5 sm:grid-cols-2">
         <Field label="Trip name" hint="e.g. Pune client visit">
           <Input required maxLength={160} value={form.name} onChange={(e) => { set({ name: e.target.value }); }} autoFocus />
         </Field>
-        <Field label="Project / client" hint="Fills the Project / Client column for this trip's bills.">
+        <Field label="Project / client">
           <Input maxLength={160} value={form.project_client} onChange={(e) => { set({ project_client: e.target.value }); }} />
         </Field>
         <Field label="Location">
@@ -128,9 +175,12 @@ function TripForm({ onCreated }: { onCreated: () => Promise<void> }) {
             <Notice tone="error">{error}</Notice>
           </div>
         ) : null}
-        <div className="sm:col-span-2">
+        <div className="flex gap-2 sm:col-span-2">
           <Button type="submit" busy={busy}>
             Create trip
+          </Button>
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            Cancel
           </Button>
         </div>
       </form>

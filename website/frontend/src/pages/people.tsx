@@ -2,9 +2,11 @@ import { useState, type SyntheticEvent } from "react";
 
 import { AdminOnly } from "@/components/admin-only";
 import { useUser } from "@/components/auth";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, Empty, PageHeader } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
+import { PlusIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { ApiError, api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
@@ -18,15 +20,57 @@ export default function PeoplePage() {
   );
 }
 
+function PersonRow({
+  person,
+  isMe,
+  onReset,
+  onToggle,
+}: {
+  person: User;
+  isMe: boolean;
+  onReset: () => void;
+  onToggle: () => void;
+}) {
+  const role = person.role === "admin" ? "Founder · sees everyone" : "Employee · own bills only";
+  const work = [person.designation, person.reporting_manager ? `reports to ${person.reporting_manager}` : ""].filter(Boolean).join(", ");
+  return (
+    <li className={`flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center ${person.is_active ? "" : "bg-sunken/40"}`}>
+      <div className="flex min-w-0 flex-1 items-center gap-3.5">
+        <Avatar name={person.full_name} size={38} muted={!person.is_active} />
+        <div className="min-w-0">
+          <p className={`truncate font-medium ${person.is_active ? "" : "text-muted"}`}>
+            {person.full_name}
+            {isMe ? <span className="ml-2 text-xs font-normal text-subtle">you</span> : null}
+          </p>
+          <p className="truncate text-sm text-muted">{person.email}</p>
+        </div>
+      </div>
+      <div className="min-w-0 text-sm sm:w-64">
+        <p className="truncate">{work || <span className="text-subtle">No designation</span>}</p>
+        <p className={`truncate text-xs ${person.is_active ? "text-muted" : "text-danger"}`}>{person.is_active ? role : "Deactivated · cannot sign in"}</p>
+      </div>
+      <div className="flex shrink-0 gap-1 sm:justify-end">
+        <Button type="button" variant="ghost" className="h-9" onClick={onReset}>
+          Reset password
+        </Button>
+        {!isMe ? (
+          <Button type="button" variant={person.is_active ? "danger" : "secondary"} className="h-9" onClick={onToggle}>
+            {person.is_active ? "Deactivate" : "Reactivate"}
+          </Button>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
 function People() {
   const me = useUser();
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const { data, mutate } = useApi<User[]>("/users");
   const people = data ?? null;
-  const load = async () => {
-    await mutate();
-  };
+  const active = people?.filter((p) => p.is_active).length ?? 0;
+  const sorted = people ? [...people].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.full_name.localeCompare(b.full_name)) : null;
 
   async function toggleActive(person: User) {
     const verb = person.is_active ? "Deactivate" : "Reactivate";
@@ -34,7 +78,7 @@ function People() {
     try {
       await api.patch(`/users/${person.id}`, { is_active: !person.is_active });
       setMessage({ tone: "success", text: `${person.full_name} ${person.is_active ? "deactivated" : "reactivated"}.` });
-      await load();
+      await mutate();
     } catch (err) {
       setMessage({ tone: "error", text: err instanceof ApiError ? err.message : "That did not work." });
     }
@@ -54,20 +98,24 @@ function People() {
   return (
     <div>
       <PageHeader
+        eyebrow="Founder"
         title="People"
-        description="Only people listed here can sign in. Give each person their own password."
+        description="Only people listed here can sign in. Each person gets their own password."
         actions={
-          <Button type="button" onClick={() => { setAdding((a) => !a); }}>
-            {adding ? "Close" : "Add a person"}
-          </Button>
+          adding ? null : (
+            <Button type="button" onClick={() => { setAdding(true); }}>
+              <PlusIcon /> Add a person
+            </Button>
+          )
         }
       />
       {adding ? (
         <AddPerson
+          onCancel={() => { setAdding(false); }}
           onAdded={async (name) => {
             setAdding(false);
             setMessage({ tone: "success", text: `${name} can now sign in. Share their password privately.` });
-            await load();
+            await mutate();
           }}
         />
       ) : null}
@@ -76,53 +124,35 @@ function People() {
           <Notice tone={message.tone}>{message.text}</Notice>
         </div>
       ) : null}
-      <Card>
-        {people === null ? (
+
+      {people ? (
+        <p className="mb-3 text-sm text-muted tabular">
+          {active} active {active === 1 ? "person" : "people"}
+          {people.length > active ? ` · ${people.length - active} deactivated` : ""}
+        </p>
+      ) : null}
+      <Card className="overflow-hidden">
+        {sorted === null ? (
           <Empty title="Loading…" />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-sm">
-              <thead>
-                <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
-                  <th className="px-4 py-2.5 font-medium">Name</th>
-                  <th className="px-4 py-2.5 font-medium">Designation</th>
-                  <th className="px-4 py-2.5 font-medium">Reporting manager</th>
-                  <th className="px-4 py-2.5 font-medium">Access</th>
-                  <th className="px-4 py-2.5" />
-                </tr>
-              </thead>
-              <tbody>
-                {people.map((p) => (
-                  <tr key={p.id} className={`border-b border-line last:border-0 ${p.is_active ? "" : "text-muted"}`}>
-                    <td className="px-4 py-3">
-                      <span className="font-medium">{p.full_name}</span>
-                      <span className="block text-xs text-muted">{p.email}</span>
-                    </td>
-                    <td className="px-4 py-3">{p.designation}</td>
-                    <td className="px-4 py-3">{p.reporting_manager}</td>
-                    <td className="px-4 py-3">{!p.is_active ? "Deactivated" : p.role === "admin" ? "Founder (sees everyone)" : "Employee"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <Button type="button" variant="ghost" onClick={() => void resetPassword(p)}>
-                        Reset password
-                      </Button>
-                      {p.id !== me.id ? (
-                        <Button type="button" variant={p.is_active ? "danger" : "secondary"} onClick={() => void toggleActive(p)}>
-                          {p.is_active ? "Deactivate" : "Reactivate"}
-                        </Button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="divide-y divide-line">
+            {sorted.map((p) => (
+              <PersonRow
+                key={p.id}
+                person={p}
+                isMe={p.id === me.id}
+                onReset={() => void resetPassword(p)}
+                onToggle={() => void toggleActive(p)}
+              />
+            ))}
+          </ul>
         )}
       </Card>
     </div>
   );
 }
 
-function AddPerson({ onAdded }: { onAdded: (name: string) => Promise<void> }) {
+function AddPerson({ onAdded, onCancel }: { onAdded: (name: string) => Promise<void>; onCancel: () => void }) {
   const [form, setForm] = useState({
     email: "",
     full_name: "",
@@ -132,32 +162,40 @@ function AddPerson({ onAdded }: { onAdded: (name: string) => Promise<void> }) {
     password: "",
   });
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const set = (patch: Partial<typeof form>) => { setForm((f) => ({ ...f, ...patch })); };
 
   async function submit(event: SyntheticEvent) {
     event.preventDefault();
     setError(null);
+    setBusy(true);
     try {
       await api.post("/users", form);
       await onAdded(form.full_name);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not add this person.");
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <Card className="mb-6 p-5">
-      <form onSubmit={(e) => void submit(e)} className="grid gap-4 sm:grid-cols-2">
+    <Card className="mb-8">
+      <div className="border-b border-line px-5 py-4">
+        <h2 className="text-base font-semibold tracking-[-0.01em]">Add a person</h2>
+        <p className="mt-0.5 text-sm text-muted">Designation and reporting manager are printed on their reimbursement form.</p>
+      </div>
+      <form onSubmit={(e) => void submit(e)} className="grid gap-5 p-5 sm:grid-cols-2">
         <Field label="Full name">
           <Input required maxLength={120} value={form.full_name} onChange={(e) => { set({ full_name: e.target.value }); }} autoFocus />
         </Field>
         <Field label="Company email">
           <Input type="email" required value={form.email} onChange={(e) => { set({ email: e.target.value }); }} />
         </Field>
-        <Field label="Designation" hint="Printed on their reimbursement form.">
+        <Field label="Designation">
           <Input maxLength={120} value={form.designation} onChange={(e) => { set({ designation: e.target.value }); }} />
         </Field>
-        <Field label="Reporting manager" hint="Printed on their reimbursement form.">
+        <Field label="Reporting manager">
           <Input maxLength={120} value={form.reporting_manager} onChange={(e) => { set({ reporting_manager: e.target.value }); }} />
         </Field>
         <Field label="Access">
@@ -174,8 +212,13 @@ function AddPerson({ onAdded }: { onAdded: (name: string) => Promise<void> }) {
             <Notice tone="error">{error}</Notice>
           </div>
         ) : null}
-        <div className="sm:col-span-2">
-          <Button type="submit">Add person</Button>
+        <div className="flex gap-2 sm:col-span-2">
+          <Button type="submit" busy={busy}>
+            Add person
+          </Button>
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
         </div>
       </form>
     </Card>
