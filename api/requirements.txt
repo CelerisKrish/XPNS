@@ -1,0 +1,17 @@
+# Web framework and server
+fastapi>=0.115
+uvicorn[standard]>=0.32
+python-multipart>=0.0.12   # receipt uploads (multipart/form-data)
+# Data and validation
+sqlalchemy>=2.0.36
+pydantic>=2.10
+pydantic-settings>=2.6     # typed settings from .env
+email-validator>=2.2       # validates company email addresses
+# Auth
+argon2-cffi>=23.1          # password hashing
+pyjwt>=2.10                # session tokens
+# Documents
+openpyxl>=3.1.5            # fills the company's reimbursement template
+pypdf>=5.1                 # reads the text layer of PDF bills
+# Outbound HTTP (Gemini, exchange rates)
+httpx>=0.28

@@ -1,0 +1,340 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Field, Input, Select } from "@/components/ui/field";
+import { Notice } from "@/components/ui/notice";
+import { ApiError, api } from "@/lib/api";
+import { CURRENCIES, formatINR, formatMoney, todayISO } from "@/lib/format";
+import { gstinIsValid, toCents, type GateResult } from "@/lib/ocr/checks";
+import type { Category, ExpenseResult, Extraction, ExtractionSource, Receipt, Trip } from "@/lib/types";
+
+import { CategorySelect } from "./category-select";
+import { ReceiptPreview } from "./receipt-preview";
+import { useFxRate } from "./use-fx-rate";
+
+export interface Prefill {
+  extraction: Extraction;
+  source: ExtractionSource;
+  gate: GateResult | null;
+  cloudNote: string | null;
+  receipt: Receipt | null;
+  previewUrl: string | null;
+}
+
+interface Line {
+  category: Category | "";
+  amount: string;
+  description: string;
+}
+
+const PAYMENT_MODES = [
+  { value: "", label: "Not stated" },
+  { value: "upi", label: "UPI" },
+  { value: "cash", label: "Cash" },
+  { value: "card", label: "Card" },
+  { value: "bank_transfer", label: "Bank transfer" },
+  { value: "other", label: "Other" },
+];
+
+function firstDescription(extraction: Extraction): string {
+  const items = extraction.line_items.map((i) => i.description).filter(Boolean);
+  return items.slice(0, 2).join(", ").slice(0, 120);
+}
+
+export function ConfirmForm({
+  prefill,
+  trips,
+  initialTripId,
+  onCancel,
+}: {
+  prefill: Prefill;
+  trips: Trip[];
+  initialTripId: number | null;
+  onCancel: () => void;
+}) {
+  const router = useRouter();
+  const x = prefill.extraction;
+  const [tripId, setTripId] = useState<string>(initialTripId ? String(initialTripId) : "");
+  const [billDate, setBillDate] = useState(x.bill_date && x.bill_date <= todayISO() ? x.bill_date : todayISO());
+  const [paidTo, setPaidTo] = useState(x.vendor ?? "");
+  const [projectClient, setProjectClient] = useState("");
+  const [currency, setCurrency] = useState((x.currency ?? "INR").toUpperCase());
+  const [fxRate, setFxRate] = useState("1");
+  const [paymentMode, setPaymentMode] = useState(x.payment_mode ?? "");
+  const [invoiceNumber, setInvoiceNumber] = useState(x.invoice_number ?? "");
+  const [gstin, setGstin] = useState(x.gstin ?? "");
+  const [cgst, setCgst] = useState(x.cgst ?? "");
+  const [sgst, setSgst] = useState(x.sgst ?? "");
+  const [igst, setIgst] = useState(x.igst ?? "");
+  const [lines, setLines] = useState<Line[]>([
+    { category: x.suggested_category ?? "", amount: x.total ?? "", description: firstDescription(x) },
+  ]);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"draft" | "submit" | null>(null);
+  const [saved, setSaved] = useState<ExpenseResult | null>(null);
+
+  const stableSetRate = useCallback((rate: string) => setFxRate(rate), []);
+  const fxNote = useFxRate(currency, billDate, stableSetRate);
+
+  const selectedTrip = trips.find((t) => String(t.id) === tripId);
+  const totalCents = lines.reduce((sum, l) => sum + (toCents(l.amount) ?? 0), 0);
+  const readTotal = toCents(x.total);
+  const totalDiffers = readTotal !== null && totalCents !== readTotal && lines.length > 1;
+  const inrTotal = currency === "INR" ? totalCents / 100 : (totalCents / 100) * Number(fxRate || 0);
+  const gstinProblem = gstin && !gstinIsValid(gstin) ? "This GSTIN does not pass its check digit. Compare it with the bill." : null;
+
+  const sourceNote = useMemo(() => {
+    if (!prefill.receipt) return "No bill: fill in the details by hand. This row will show 'Bills Available: No'.";
+    if (prefill.source === "local") return "Read on this device. All checks passed. Please confirm the details.";
+    if (prefill.source === "cloud") return "Read by the cloud reader because the photo was hard to read. Please check every field.";
+    return "The bill could not be read automatically. Please fill in the details.";
+  }, [prefill]);
+
+  function updateLine(index: number, patch: Partial<Line>) {
+    setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)));
+  }
+
+  async function save(event: FormEvent, submit: boolean) {
+    event.preventDefault();
+    setError(null);
+    if (lines.some((l) => !l.category)) {
+      setError("Choose a category for every row.");
+      return;
+    }
+    setBusy(submit ? "submit" : "draft");
+    try {
+      const result = await api.post<ExpenseResult>("/expenses", {
+        trip_id: tripId ? Number(tripId) : null,
+        receipt_id: prefill.receipt?.id ?? null,
+        bill_date: billDate,
+        paid_to: paidTo,
+        project_client: projectClient,
+        bill_available: prefill.receipt !== null,
+        currency,
+        fx_rate: currency === "INR" ? "1" : fxRate,
+        payment_mode: paymentMode,
+        invoice_number: invoiceNumber,
+        gstin,
+        cgst: cgst || null,
+        sgst: sgst || null,
+        igst: igst || null,
+        extraction: { ...x, source: prefill.source, checks: prefill.gate?.checks ?? [] },
+        extraction_source: prefill.source,
+        lines: lines.map((l) => ({ category: l.category, amount_original: l.amount, description: l.description })),
+        submit,
+      });
+      setSaved(result);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not save. Check your connection and try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (saved) {
+    const submitted = saved.expenses[0]?.status === "submitted";
+    return (
+      <Card className="space-y-4 p-6">
+        <Notice tone="success">
+          {submitted ? "Submitted for approval." : "Saved as a draft. Submit it from My expenses when ready."}
+        </Notice>
+        {saved.warnings.map((w) => (
+          <Notice key={w} tone="warning">
+            {w}
+          </Notice>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" onClick={onCancel}>
+            Add another bill
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => router.push(`/expenses/${saved.expenses[0].id}`)}>
+            View this expense
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <form onSubmit={(e) => void save(e, true)} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className="space-y-4">
+        {prefill.previewUrl && prefill.receipt ? (
+          <ReceiptPreview src={prefill.previewUrl} mime={prefill.receipt.mime} />
+        ) : (
+          <Card className="p-6 text-sm text-muted">No bill attached.</Card>
+        )}
+        <Notice tone={prefill.source === "local" ? "success" : "info"}>{sourceNote}</Notice>
+        {prefill.cloudNote ? <Notice tone="warning">{prefill.cloudNote}</Notice> : null}
+        {prefill.receipt?.duplicate_warning ? <Notice tone="error">{prefill.receipt.duplicate_warning}</Notice> : null}
+        {prefill.gate ? (
+          <details className="rounded-md border border-line bg-surface px-3 py-2 text-sm">
+            <summary className="cursor-pointer text-muted">What XPNS checked</summary>
+            <ul className="mt-2 space-y-1">
+              {prefill.gate.checks.map((c) => (
+                <li key={c.name} className={c.ok ? "text-success" : "text-warning"}>
+                  {c.ok ? "Passed" : "Failed"}: {c.name}. <span className="text-muted">{c.detail}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+      </div>
+
+      <Card className="space-y-5 p-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Trip" hint={trips.length ? "Leave empty for office expenses." : "Create a trip first to group site-visit bills."}>
+            <Select value={tripId} onChange={(e) => setTripId(e.target.value)}>
+              <option value="">No trip</option>
+              {trips.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Bill date">
+            <Input type="date" required max={todayISO()} value={billDate} onChange={(e) => setBillDate(e.target.value)} />
+          </Field>
+          <Field label="Paid to" hint="The shop, hotel or person paid.">
+            <Input required maxLength={200} value={paidTo} onChange={(e) => setPaidTo(e.target.value)} />
+          </Field>
+          <Field label="Project / client" hint={selectedTrip?.project_client ? `Defaults to ${selectedTrip.project_client}.` : undefined}>
+            <Input maxLength={160} value={projectClient} onChange={(e) => setProjectClient(e.target.value)} />
+          </Field>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Currency">
+            <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {(CURRENCIES.includes(currency) ? CURRENCIES : [currency, ...CURRENCIES]).map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </Select>
+          </Field>
+          {currency !== "INR" ? (
+            <Field label={`1 ${currency} in ₹`} hint={fxNote ?? undefined} className="sm:col-span-2">
+              <Input type="number" step="0.000001" min="0.000001" required value={fxRate} onChange={(e) => setFxRate(e.target.value)} />
+            </Field>
+          ) : (
+            <Field label="Paid by">
+              <Select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)}>
+                {PAYMENT_MODES.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+        </div>
+
+        <fieldset className="space-y-3">
+          <legend className="mb-2 text-sm font-medium">What was it for?</legend>
+          {lines.map((line, index) => (
+            <div key={index} className="grid gap-2 rounded-md border border-line p-3 sm:grid-cols-[1.3fr_0.8fr_1.4fr_auto] sm:items-end">
+              <Field label="Category">
+                <CategorySelect value={line.category} onChange={(category) => updateLine(index, { category })} />
+              </Field>
+              <Field label={`Amount (${currency})`}>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  value={line.amount}
+                  onChange={(e) => updateLine(index, { amount: e.target.value })}
+                />
+              </Field>
+              <Field label="Description">
+                <Input
+                  maxLength={200}
+                  placeholder="e.g. Lunch with client"
+                  value={line.description}
+                  onChange={(e) => updateLine(index, { description: e.target.value })}
+                />
+              </Field>
+              {lines.length > 1 ? (
+                <Button type="button" variant="ghost" onClick={() => setLines((l) => l.filter((_, i) => i !== index))}>
+                  Remove
+                </Button>
+              ) : (
+                <span />
+              )}
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            {lines.length < 5 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setLines((l) => [...l, { category: "", amount: "", description: "" }])}
+              >
+                Split this bill
+              </Button>
+            ) : (
+              <span />
+            )}
+            <span className="tabular text-muted">
+              Total {formatMoney(totalCents / 100, currency)}
+              {currency !== "INR" ? ` = ${formatINR(inrTotal)}` : ""}
+            </span>
+          </div>
+          <p className="text-xs text-muted">Hotel bill with food on it? Split it into Hotel and Travel meals.</p>
+          {totalDiffers ? (
+            <Notice tone="warning">The rows add up to a different amount than the bill total ({formatMoney(Number(x.total), currency)}).</Notice>
+          ) : null}
+        </fieldset>
+
+        <details className="rounded-md border border-line px-3 py-2" open={Boolean(x.gstin || x.cgst || x.igst)}>
+          <summary className="cursor-pointer text-sm font-medium">GST and invoice details</summary>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <Field label="Invoice number">
+              <Input maxLength={64} value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} />
+            </Field>
+            <Field label="Vendor GSTIN" error={gstinProblem}>
+              <Input maxLength={15} value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} />
+            </Field>
+            <Field label="CGST">
+              <Input type="number" step="0.01" min="0" value={cgst} onChange={(e) => setCgst(e.target.value)} />
+            </Field>
+            <Field label="SGST / UTGST">
+              <Input type="number" step="0.01" min="0" value={sgst} onChange={(e) => setSgst(e.target.value)} />
+            </Field>
+            <Field label="IGST">
+              <Input type="number" step="0.01" min="0" value={igst} onChange={(e) => setIgst(e.target.value)} />
+            </Field>
+          </div>
+        </details>
+
+        {error ? <Notice tone="error">{error}</Notice> : null}
+
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            Start over
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            busy={busy === "draft"}
+            disabled={busy !== null}
+            onClick={(e) => {
+              const form = e.currentTarget.form;
+              if (form && !form.reportValidity()) return;
+              void save(e, false);
+            }}
+          >
+            Save as draft
+          </Button>
+          <Button type="submit" busy={busy === "submit"} disabled={busy !== null}>
+            Submit for approval
+          </Button>
+        </div>
+      </Card>
+    </form>
+  );
+}
