@@ -22,3 +22,6 @@ website/backend/templates/*.xlsx
 Thumbs.db
 .vscode/
 .idea/
+
+# Local accuracy-test datasets (never committed)
+.eval-data/
