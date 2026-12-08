@@ -51,10 +51,16 @@ export function runChecks(extraction: Extraction, confidence: number, today: str
   checks.push({
     name: "Valid date",
     ok: dateOk,
-    detail: dateOk ? "The bill date looks right." : "The bill date is missing, in the future or too old.",
+    detail: dateOk
+      ? "The bill date looks right."
+      : !date
+        ? "No bill date could be read."
+        : date > today
+          ? `The date read (${date}) is in the future.`
+          : `The date read (${date}) is more than 400 days old.`,
   });
 
-  const taxes = [extraction.cgst, extraction.sgst, extraction.igst].reduce((sum, t) => sum + (toCents(t) ?? 0), 0);
+  const taxes = [extraction.cgst, extraction.sgst, extraction.igst, extraction.other_charges].reduce((sum, t) => sum + (toCents(t) ?? 0), 0);
   const subtotal = toCents(extraction.subtotal);
   const itemsSum = extraction.line_items.reduce((sum, item) => sum + (toCents(item.amount) ?? 0), 0);
   const near = (a: number) => total !== null && Math.abs(a - total) <= 100; // within ₹1 for round-off

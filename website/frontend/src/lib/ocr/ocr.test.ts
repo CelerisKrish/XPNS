@@ -80,3 +80,64 @@ describe("OCR gate", () => {
     expect(runChecks(parseBillText(wrong), 91, "2026-12-08").passed).toBe(false);
   });
 });
+
+// Synthetic bills shaped like real-world failures: a photographed restaurant bill and a
+// payment-gateway PDF. The names and numbers are invented.
+const PHOTO_OCR = `FHEEREPRINT#*%
+THE SAMPLE CANTEEN Bran
+Sample Hospitality Pvt Ltd
+Tel: 022 0000 0000
+Bill No: 00012345  Date: 02/12/2026
+Table: 12  Covers: 3
+PANEER TIKKA 1 400.00 ns
+DAL MAKHANI 1 350.00
+JEERA RICE 2 250.00 ~
+Sub Total 1000.00
+Service Charge @10% 100.00
+VAT @12.5% 137750
+Round Off 0.50
+Gross Amount 1238.00
+Thank you`;
+
+const GATEWAY_PDF = `Invoicing and payments
+SAMPLE RESEARCH PUBLICATION
+PRIVATE LIMITED
+GSTIN - 27AAPFU0939F1ZV
+AMOUNT PAID  ₹  1,180.00
+Transaction Reference: pay_AbC123xYz
+Paid On 03 Dec 2026
+DESCRIPTION  UNIT PRICE  QTY  AMOUNT
+Journal Processing Fee  ₹  1,180.00  1  ₹  1,180.00
+Total  ₹  1,180.00
+Amount Paid  ₹  1,180.00`;
+
+describe("real-world bill shapes", () => {
+  it("reads a photographed bill with margin noise and charges", () => {
+    const e = parseBillText(PHOTO_OCR);
+    expect(e.vendor).toBe("THE SAMPLE CANTEEN");
+    expect(e.total).toBe("1238.00");
+    expect(e.subtotal).toBe("1000.00");
+    // "137750" is "137.50" with the decimal point misread; the repair makes the bill add up.
+    expect(e.other_charges).toBe("238.00");
+    expect(e.line_items.map((i) => i.description)).toEqual(["PANEER TIKKA", "DAL MAKHANI", "JEERA RICE"]);
+    expect(e.suggested_category).toBe("travel_meals");
+    expect(runChecks(e, 85, "2026-12-08").passed).toBe(true);
+  });
+
+  it("reads a payment-gateway PDF invoice", () => {
+    const e = parseBillText(GATEWAY_PDF);
+    expect(e.vendor).toBe("SAMPLE RESEARCH PUBLICATION PRIVATE LIMITED");
+    expect(e.invoice_number).toBe("pay_AbC123xYz");
+    expect(e.bill_date).toBe("2026-12-03");
+    expect(e.total).toBe("1180.00");
+    expect(e.line_items).toEqual([{ description: "Journal Processing Fee", amount: "1180.00" }]);
+    expect(e.suggested_category).not.toBe("office_supplies");
+    expect(runChecks(e, 95, "2026-12-08").passed).toBe(true);
+  });
+
+  it("explains an old date instead of calling it missing", () => {
+    const e = parseBillText(PHOTO_OCR.replace("02/12/2026", "21/05/2016"));
+    const date = runChecks(e, 85, "2026-12-08").checks.find((c) => c.name === "Valid date");
+    expect(date?.detail).toContain("more than 400 days old");
+  });
+});

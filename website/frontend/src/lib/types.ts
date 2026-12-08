@@ -108,6 +108,8 @@ export interface Receipt {
   created_at: string;
   duplicate_warning: string | null;
   pdf_text: string | null;
+  /** The server can read this bill with the cloud reader right now. */
+  cloud_available: boolean;
 }
 
 export interface LineItem {
@@ -127,6 +129,8 @@ export interface Extraction {
   cgst: string | null;
   sgst: string | null;
   igst: string | null;
+  /** Service charge, VAT, cess, round-off and discounts between the subtotal and the total. */
+  other_charges?: string | null;
   payment_mode: string | null;
   line_items: LineItem[];
   language: string | null;

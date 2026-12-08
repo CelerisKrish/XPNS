@@ -2,30 +2,50 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
+/*
+ * XPNS visual system: a ledger on warm paper.
+ * One accent (ink green), hairline rules, tabular figures. No gradients or glass.
+ */
 :root {
-  --background: #f6f7f9;
+  --background: #f5f3ee;
   --surface: #ffffff;
-  --foreground: #14171c;
-  --muted: #5b6472;
-  --line: #e3e6ea;
-  --accent: #1f4fd1;
-  --accent-strong: #173ea6;
+  --surface-sunken: #efece5;
+  --foreground: #161d1a;
+  --muted: #5f6763;
+  --subtle: #8a918d;
+  --line: #e3dfd5;
+  --line-strong: #cfcabd;
+  --accent: #1d4a3e;
+  --accent-strong: #133a30;
+  --accent-soft: #e3ece7;
   --danger: #b42318;
-  --warning: #9a5b00;
-  --success: #12733f;
+  --warning: #8f5a07;
+  --success: #1c6b45;
+  --brand-ink: #12312b;
+  --brand-paper: #f4efe4;
+  --shadow-card: 0 1px 0 rgb(22 29 26 / 0.03), 0 1px 3px rgb(22 29 26 / 0.04);
+  --shadow-raised: 0 1px 0 rgb(22 29 26 / 0.04), 0 8px 24px -12px rgb(22 29 26 / 0.18);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-sunken: var(--surface-sunken);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
   --color-success: var(--success);
+  --color-ink: var(--brand-ink);
+  --color-paper: var(--brand-paper);
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 }
@@ -36,6 +56,29 @@ body {
   font-family: var(--font-sans);
 }
 
+::selection {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* The torn edge of a paper bill. */
+.torn-edge {
+  --tooth: 12px;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
+}
+
+@keyframes xpns-scan {
+  from { top: 0%; }
+  to { top: 100%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scan-line {
+    animation: xpns-scan 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
 }

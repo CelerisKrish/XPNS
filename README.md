@@ -9,9 +9,12 @@ automatically and keeps every bill, with all its details, in a downloadable JSON
 - **Sign in only.** No sign-up: the founder creates each person's account with their company email and their own password.
 - **Private by default.** Employees see only their own bills. The founder sees everyone's. Bill images are served only to their owner and the founder.
 - **Read the bill.** Photo, upload, PDF or "no bill" (auto fares). Printed, kaccha and UPI screenshots.
-- **Hybrid reading.** The bill is first read on the device (Tesseract.js). The reading is kept only if every check passes:
-  total found, valid date, items + taxes add up, GSTIN check digit, CGST = SGST, text confidence. Otherwise the cloud reader
-  (Gemini, free tier only) is tried, if it is switched on. The employee always confirms the fields before submitting.
+- **Reading the bill.** A digital PDF is read from its own text layer and stays on the server when every check passes.
+  Photos and scans go to the AI reader (Gemini) when it is switched on; when it is off or out of quota, the bill is read on
+  the device (Tesseract.js). Every reading is checked: total found, valid date, items + charges add up, GSTIN check
+  digit, CGST = SGST. The employee always confirms the fields before submitting.
+- **Less typing.** A bill dated inside one of the employee's trips goes on that trip, and a repeat vendor gets the
+  employee's own last category, project and spelling of the name.
 - **Trips.** Group site-visit bills under a trip; the trip's project/client fills the form's column.
 - **Workflow.** Draft → Submitted → Approved / Rejected / Sent back → Paid (date and UTR), with a full history.
 - **Duplicates.** The same file can't be claimed twice; similar bills (same vendor, date and amount, or same GSTIN + invoice) are flagged to the founder.
@@ -57,6 +60,26 @@ For a real deployment, create the founder's account instead of seeding (it asks 
 
 ```bash
 cd website/backend && npm run create-admin -- --email founder@company.com --name "Founder Name"
+```
+
+### AI reader (Gemini)
+
+Set in `website/backend/.env` (never committed): `GEMINI_ENABLED=true`, `GEMINI_API_KEY=...` from
+https://aistudio.google.com/apikey. `GEMINI_MODEL` may list several models, best first; when one model's daily quota is
+used up the next one reads the bill. On the free tier Gemini 3 Flash allows only 20 readings a day per project, so a
+paid key is needed for real use.
+
+## Accuracy tests
+
+`website/eval/` measures each reader field by field on public datasets, downloaded into `.eval-data/` (git-ignored,
+never used for training):
+
+```bash
+cd website
+backend/node_modules/.bin/tsx eval/download.ts 50 30          # SROIE (research use) + CORD v2 (CC BY 4.0) receipts
+backend/node_modules/.bin/tsx eval/download-invoices.ts       # Invoice Extraction Benchmark v1 (CC BY 4.0), 181 invoices
+backend/node_modules/.bin/tsx eval/run.ts local receipts      # on-device reader
+backend/node_modules/.bin/tsx --env-file=backend/.env eval/run.ts gemini invoices sample   # AI reader, quota-friendly sample
 ```
 
 ## Production

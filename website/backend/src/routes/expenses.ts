@@ -19,7 +19,7 @@ import { findSimilar, receiptAlreadyUsed } from "../services/duplicates.js";
 import { countRows } from "../services/excel/rows.js";
 import { ROW_LIMIT, monthRowWarning, toBillLines, toOut } from "../services/expense-view.js";
 import { RateUnavailable, rateToInr } from "../services/fx.js";
-import { CloudUnavailable, extract, remainingToday } from "../services/gemini.js";
+import { CloudUnavailable, cloudConfigured, extract, remainingToday } from "../services/gemini.js";
 import { pdfText } from "../services/pdf.js";
 import * as storage from "../services/storage.js";
 
@@ -106,6 +106,7 @@ expensesRouter.post("/receipts", upload.single("file"), async (req, res) => {
     duplicate_warning: duplicate ? "This exact file was already submitted. It cannot be claimed twice." : null,
     // Text layer of digital PDFs, read here; it is returned to the uploader only and not logged.
     pdf_text: mime === "application/pdf" ? await pdfText(file.buffer) : null,
+    cloud_available: cloudConfigured() && (await remainingToday()) > 0,
   });
 });
 
@@ -241,6 +242,28 @@ expensesRouter.get("/expenses", async (req, res) => {
   }
   const rows = await q.orderBy("bill_date", "desc").orderBy("id", "desc").execute();
   res.json(await toOut(rows));
+});
+
+const vendorQuery = z.object({ name: z.string().trim().min(2).max(200) });
+const vendorKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * What this employee chose the last time they claimed a bill from the same vendor:
+ * their spelling of the name, the category and the project. Only their own bills are used.
+ */
+expensesRouter.get("/expenses/vendor-memory", async (req, res) => {
+  const { name } = vendorQuery.parse(req.query);
+  const key = vendorKey(name);
+  const rows = await db()
+    .selectFrom("expenses")
+    .select(["paid_to", "category", "project_client"])
+    .where("user_id", "=", me(res).id)
+    .orderBy("bill_date", "desc")
+    .orderBy("id", "desc")
+    .limit(500)
+    .execute();
+  const match = key.length >= 3 ? rows.find((r) => vendorKey(r.paid_to) === key) : undefined;
+  res.json(match ?? null);
 });
 
 expensesRouter.get("/expenses/summary", async (req, res) => {

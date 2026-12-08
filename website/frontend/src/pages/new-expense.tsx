@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useUser } from "@/components/auth";
 import { ConfirmForm, type Prefill } from "@/components/expense/confirm-form";
 import { Button } from "@/components/ui/button";
+import { CameraIcon, PencilIcon, UploadIcon } from "@/components/ui/icons";
 import { Card, PageHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { ApiError, api } from "@/lib/api";
@@ -30,6 +31,7 @@ const EMPTY: Extraction = {
   cgst: null,
   sgst: null,
   igst: null,
+  other_charges: null,
   payment_mode: null,
   line_items: [],
   language: null,
@@ -50,6 +52,8 @@ export default function NewExpensePage() {
     const trip = new URLSearchParams(window.location.search).get("trip");
     setInitialTrip(trip && /^\d+$/.test(trip) ? Number(trip) : null);
   };
+  const [readingPreview, setReadingPreview] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const cameraInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -58,6 +62,12 @@ export default function NewExpensePage() {
       if (prefill?.previewUrl) URL.revokeObjectURL(prefill.previewUrl);
     };
   }, [prefill?.previewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (readingPreview) URL.revokeObjectURL(readingPreview);
+    };
+  }, [readingPreview]);
 
   async function handleFile(file: File) {
     setError(null);
@@ -70,6 +80,7 @@ export default function NewExpensePage() {
       setError("Files must be under 10 MB.");
       return;
     }
+    setReadingPreview(file.type.startsWith("image/") ? URL.createObjectURL(file) : null);
     setStep("reading");
     setProgress("Uploading the bill…");
 
@@ -84,45 +95,48 @@ export default function NewExpensePage() {
       return;
     }
 
-    // 1. Local reading: Tesseract in the browser, or the PDF's own text layer.
     let extraction: Extraction = EMPTY;
-    let gate: GateResult | null;
-    try {
-      if (file.type === "application/pdf") {
-        if (receipt.pdf_text) {
-          // Digital PDF (e-invoice, airline, hotel): its own text, no OCR needed.
-          setProgress("Reading the PDF…");
-          extraction = parseBillText(receipt.pdf_text);
-          gate = runChecks(extraction, 95, todayISO());
-        } else {
-          // Scanned PDF: draw the first page and read it like a photo.
-          setProgress("Reading the scanned PDF on this device…");
-          const page = await firstPageAsImage(file);
-          const reading = await readImageLocally(page, (f) => { setProgress(`Reading the scanned PDF on this device… ${Math.round(f * 100)}%`); });
-          extraction = parseBillText(reading.text);
-          gate = runChecks(extraction, reading.confidence, todayISO());
-        }
-      } else {
-        setProgress("Reading the bill on this device…");
-        const reading = await readImageLocally(file, (f) => { setProgress(`Reading the bill on this device… ${Math.round(f * 100)}%`); });
-        extraction = parseBillText(reading.text);
-        gate = runChecks(extraction, reading.confidence, todayISO());
-      }
-    } catch {
-      gate = null;
+    let gate: GateResult | null = null;
+    let source: ExtractionSource = "manual";
+    let cloudNote: string | null = null;
+
+    // 1. A digital PDF (e-invoice, airline, hotel) carries its own exact text. If every check passes,
+    //    nothing more is needed and the bill is not sent anywhere.
+    if (receipt.pdf_text) {
+      setProgress("Reading the PDF…");
+      extraction = parseBillText(receipt.pdf_text);
+      gate = runChecks(extraction, 95, todayISO());
+      if (gate.passed) source = "local";
     }
 
-    // 2. If any check failed, try the cloud reader (only when the server has it switched on).
-    let source: ExtractionSource = gate?.passed ? "local" : "manual";
-    let cloudNote: string | null = null;
-    if (!gate?.passed) {
-      setProgress("Checking the bill more carefully…");
+    // 2. Photos and scans: the AI reader looks at the image itself, which is far more accurate than OCR.
+    if (source !== "local" && receipt.cloud_available) {
+      setProgress("Reading the bill…");
       try {
         const cloud = await api.post<{ extraction: Extraction }>(`/receipts/${receipt.id}/cloud-extract`);
         extraction = { ...cloud.extraction, raw_text: extraction.raw_text };
+        const checked = runChecks(extraction, 100, todayISO());
+        const checks = checked.checks.filter((c) => c.name !== "Clear reading");
+        gate = { checks, passed: checks.every((c) => c.ok) };
         source = "cloud";
       } catch (err) {
-        cloudNote = err instanceof ApiError ? err.message : "The cloud reader is not available.";
+        cloudNote = err instanceof ApiError ? err.message : "The AI reader is not available.";
+      }
+    }
+
+    // 3. Fallback when the AI reader is off or busy: OCR on this device.
+    if (source === "manual" && !receipt.pdf_text) {
+      try {
+        const scanned = file.type === "application/pdf";
+        const label = scanned ? "Reading the scanned PDF on this device…" : "Reading the bill on this device…";
+        setProgress(label);
+        const image = scanned ? await firstPageAsImage(file) : file;
+        const reading = await readImageLocally(image, (f) => { setProgress(`${label} ${Math.round(f * 100)}%`); });
+        extraction = parseBillText(reading.text);
+        gate = runChecks(extraction, reading.confidence, todayISO());
+        if (gate.passed) source = "local";
+      } catch {
+        gate = null;
       }
     }
 
@@ -156,18 +170,69 @@ export default function NewExpensePage() {
       />
 
       {step === "pick" ? (
-        <Card className="p-6">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Button type="button" onClick={() => cameraInput.current?.click()} className="h-24 flex-col text-base">
-              Take a photo
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => fileInput.current?.click()} className="h-24 text-base">
-              Upload photo or PDF
-            </Button>
-            <Button type="button" variant="secondary" onClick={startManual} className="h-24 text-base">
-              No bill (auto, tips…)
-            </Button>
+        <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
+          <div
+            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+            onDragLeave={() => { setDragging(false); }}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              const file = e.dataTransfer.files[0];
+              if (file) void handleFile(file);
+            }}
+            className={`flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-dashed px-6 py-12 text-center transition-colors ${
+              dragging ? "border-accent bg-accent-soft/60" : "border-line-strong bg-surface"
+            }`}
+          >
+            <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <UploadIcon width={22} height={22} />
+            </div>
+            <p className="text-base font-semibold tracking-[-0.01em]">Drop the bill here</p>
+            <p className="mt-1 text-sm text-muted">A photo or a PDF, up to 10 MB. XPNS reads it and fills the form.</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              <Button type="button" onClick={() => cameraInput.current?.click()}>
+                <CameraIcon /> Take a photo
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => fileInput.current?.click()}>
+                Choose a file
+              </Button>
+            </div>
+            {error ? (
+              <div className="mt-6 w-full max-w-md text-left">
+                <Notice tone="error">{error}</Notice>
+              </div>
+            ) : null}
           </div>
+
+          <div className="flex flex-col gap-4">
+            <Card className="p-5">
+              <p className="text-[13px] font-semibold">For a clean reading</p>
+              <ol className="mt-3 space-y-2.5 text-sm text-muted">
+                {["Lay the bill flat on a dark surface.", "Fill the frame; keep all four edges in view.", "Avoid shadows and glare.", "One bill per photo. UPI screenshots work too."].map(
+                  (tip, i) => (
+                    <li key={tip} className="flex gap-3">
+                      <span className="tabular text-xs font-medium leading-5 text-subtle">{String(i + 1).padStart(2, "0")}</span>
+                      <span>{tip}</span>
+                    </li>
+                  ),
+                )}
+              </ol>
+            </Card>
+            <button
+              type="button"
+              onClick={startManual}
+              className="group flex items-center gap-3 rounded-xl border border-line bg-surface p-4 text-left shadow-card transition-colors hover:border-line-strong"
+            >
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sunken text-muted group-hover:text-foreground">
+                <PencilIcon />
+              </span>
+              <span>
+                <span className="block text-sm font-medium">No bill</span>
+                <span className="block text-xs text-muted">Auto fare, tips: enter it by hand</span>
+              </span>
+            </button>
+          </div>
+
           <input
             ref={cameraInput}
             type="file"
@@ -183,21 +248,23 @@ export default function NewExpensePage() {
             className="sr-only"
             onChange={(e) => e.target.files?.[0] && void handleFile(e.target.files[0])}
           />
-          {error ? (
-            <div className="mt-4">
-              <Notice tone="error">{error}</Notice>
-            </div>
-          ) : null}
-          <p className="mt-4 text-xs text-muted">
-            Tips: lay the bill flat, fill the frame, avoid shadows. UPI screenshots work too. One bill per photo.
-          </p>
-        </Card>
+        </div>
       ) : null}
 
       {step === "reading" ? (
-        <Card className="p-10 text-center">
-          <p className="text-sm font-medium">{progress}</p>
-          <p className="mt-1 text-xs text-muted">This usually takes a few seconds.</p>
+        <Card className="flex flex-col items-center gap-8 px-6 py-12 sm:flex-row sm:justify-center sm:gap-12">
+          <div className="relative h-[260px] w-[190px] overflow-hidden rounded-lg border border-line bg-sunken">
+            {readingPreview ? (
+              <img src={readingPreview} alt="" className="size-full object-cover" />
+            ) : (
+              <div className="flex size-full items-center justify-center text-xs text-subtle">PDF</div>
+            )}
+            <div className="scan-line absolute inset-x-0 h-0.5 bg-accent shadow-[0_0_12px_2px_rgb(29_74_62/0.45)]" aria-hidden="true" />
+          </div>
+          <div className="max-w-xs text-center sm:text-left" role="status">
+            <p className="text-base font-semibold tracking-[-0.01em]">{progress}</p>
+            <p className="mt-1.5 text-sm text-muted">Usually under ten seconds. You check every field before anything is submitted.</p>
+          </div>
         </Card>
       ) : null}
 

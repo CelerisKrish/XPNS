@@ -1,11 +1,11 @@
 import { useNavigate } from "react-router";
-import { useCallback, useMemo, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
-import { ApiError, api } from "@/lib/api";
+import { ApiError, api, query } from "@/lib/api";
 import { CURRENCIES, formatINR, formatMoney, todayISO } from "@/lib/format";
 import { gstinIsValid, toCents, type GateResult } from "@/lib/ocr/checks";
 import type { Category, ExpenseResult, Extraction, ExtractionSource, Receipt, Trip } from "@/lib/types";
@@ -13,6 +13,12 @@ import type { Category, ExpenseResult, Extraction, ExtractionSource, Receipt, Tr
 import { CategorySelect } from "./category-select";
 import { ReceiptPreview } from "./receipt-preview";
 import { useFxRate } from "./use-fx-rate";
+
+interface VendorMemory {
+  paid_to: string;
+  category: Category;
+  project_client: string;
+}
 
 export interface Prefill {
   extraction: Extraction;
@@ -56,7 +62,13 @@ export function ConfirmForm({
 }) {
   const navigate = useNavigate();
   const x = prefill.extraction;
-  const [tripId, setTripId] = useState<string>(initialTripId ? String(initialTripId) : "");
+  // A bill dated inside exactly one of the employee's trips belongs to that trip.
+  const [tripId, setTripId] = useState<string>(() => {
+    if (initialTripId) return String(initialTripId);
+    const date = x.bill_date;
+    const matches = date ? trips.filter((t) => t.start_date <= date && date <= t.end_date) : [];
+    return matches.length === 1 && matches[0] ? String(matches[0].id) : "";
+  });
   const [billDate, setBillDate] = useState(x.bill_date && x.bill_date <= todayISO() ? x.bill_date : todayISO());
   const [paidTo, setPaidTo] = useState(x.vendor ?? "");
   const [projectClient, setProjectClient] = useState("");
@@ -71,6 +83,27 @@ export function ConfirmForm({
   const [lines, setLines] = useState<Line[]>([
     { category: x.suggested_category ?? "", amount: x.total ?? "", description: firstDescription(x) },
   ]);
+
+  // Same vendor as an earlier bill of this employee: reuse their spelling, category and project.
+  const [memoryNote, setMemoryNote] = useState<string | null>(null);
+  useEffect(() => {
+    const vendor = x.vendor;
+    if (!vendor || !prefill.receipt) return;
+    let cancelled = false;
+    api
+      .get<VendorMemory | null>(`/expenses/vendor-memory${query({ name: vendor })}`)
+      .then((memory) => {
+        if (cancelled || !memory) return;
+        setPaidTo((current) => (current === vendor ? memory.paid_to : current));
+        setProjectClient((current) => current || memory.project_client);
+        setLines((current) => (current.length === 1 && current[0] ? [{ ...current[0], category: memory.category }] : current));
+        setMemoryNote(`Category and project filled from your last bill at ${memory.paid_to}.`);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [x.vendor, prefill.receipt]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"draft" | "submit" | null>(null);
   const [saved, setSaved] = useState<ExpenseResult | null>(null);
@@ -88,9 +121,14 @@ export function ConfirmForm({
   const sourceNote = useMemo(() => {
     if (!prefill.receipt) return "No bill: fill in the details by hand. This row will show 'Bills Available: No'.";
     if (prefill.source === "local") return "Read on this device. All checks passed. Please confirm the details.";
-    if (prefill.source === "cloud") return "Read by the cloud reader because the photo was hard to read. Please check every field.";
+    if (prefill.source === "cloud")
+      return prefill.gate?.passed
+        ? "Read by the AI reader. The amounts add up. Please confirm the details."
+        : "Read by the AI reader, but some checks did not pass (see below). Please check every field against the bill.";
+    if (prefill.gate && toCents(x.total) !== null)
+      return "XPNS filled in what it could read, but some checks did not pass (see below). Please check every field against the bill.";
     return "The bill could not be read automatically. Please fill in the details.";
-  }, [prefill]);
+  }, [prefill, x.total]);
 
   function updateLine(index: number, patch: Partial<Line>) {
     setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)));
@@ -165,11 +203,12 @@ export function ConfirmForm({
         ) : (
           <Card className="p-6 text-sm text-muted">No bill attached.</Card>
         )}
-        <Notice tone={prefill.source === "local" ? "success" : "info"}>{sourceNote}</Notice>
+        <Notice tone={prefill.source !== "manual" && prefill.gate?.passed ? "success" : "info"}>{sourceNote}</Notice>
         {prefill.cloudNote ? <Notice tone="warning">{prefill.cloudNote}</Notice> : null}
+        {memoryNote ? <Notice tone="info">{memoryNote}</Notice> : null}
         {prefill.receipt?.duplicate_warning ? <Notice tone="error">{prefill.receipt.duplicate_warning}</Notice> : null}
         {prefill.gate ? (
-          <details className="rounded-md border border-line bg-surface px-3 py-2 text-sm">
+          <details className="rounded-md border border-line bg-surface px-3 py-2 text-sm" open={!prefill.gate.passed}>
             <summary className="cursor-pointer text-muted">What XPNS checked</summary>
             <ul className="mt-2 space-y-1">
               {prefill.gate.checks.map((c) => (

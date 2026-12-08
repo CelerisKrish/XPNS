@@ -11,11 +11,11 @@ import { useApi } from "@/lib/use-api";
 import { currentMonth, formatINR } from "@/lib/format";
 import type { Expense, ExpenseResult, MonthSummary } from "@/lib/types";
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="px-5 py-4">
+    <div className="px-5 py-5">
       <p className="text-xs text-muted">{label}</p>
-      <p className="mt-1 text-lg font-semibold tabular">{value}</p>
+      <p className={`mt-2 font-semibold tracking-[-0.02em] tabular ${strong ? "text-[26px] text-accent" : "text-xl"}`}>{value}</p>
     </div>
   );
 }
@@ -51,6 +51,7 @@ export default function MyExpensesPage() {
   return (
     <div>
       <PageHeader
+        eyebrow={`Hello, ${user.full_name.split(" ")[0] ?? ""}`}
         title="My expenses"
         description="Only you and the founder can see these."
         actions={
@@ -61,8 +62,8 @@ export default function MyExpensesPage() {
         }
       />
 
-      <Card className="mb-6 grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x">
-        <Stat label="Claimed this month" value={formatINR(summary?.total_inr ?? 0)} />
+      <Card className="mb-8 grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x">
+        <Stat label="Claimed this month" value={formatINR(summary?.total_inr ?? 0)} strong />
         <Stat label="Waiting for approval" value={amount("submitted")} />
         <Stat label="Approved, not yet paid" value={amount("approved")} />
         <Stat label="Paid to you" value={amount("paid")} />
@@ -98,7 +99,9 @@ export default function MyExpensesPage() {
         {expenses === null ? (
           <Empty title="Loading…" />
         ) : expenses.length === 0 ? (
-          <Empty title="No bills this month">Add a bill with a photo, a PDF, or by hand.</Empty>
+          <Empty title="No bills this month" action={<ButtonLink to="/expenses/new">Add a bill</ButtonLink>}>
+            Photograph a bill or upload a PDF. XPNS reads it and fills in the details.
+          </Empty>
         ) : (
           <ExpenseTable
             expenses={expenses}

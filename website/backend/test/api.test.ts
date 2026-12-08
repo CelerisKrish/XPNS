@@ -207,12 +207,25 @@ describe("workflow", () => {
   });
 });
 
+describe("vendor memory", () => {
+  it("returns the employee's own last choice for a vendor, never someone else's", async () => {
+    await create(asha, { paid_to: "Vaishali Restaurant", project_client: "Acme" });
+    const mine = await asha.get("/api/expenses/vendor-memory").query({ name: "VAISHALI  RESTAURANT" });
+    expect(mine.status).toBe(200);
+    expect(mine.body).toMatchObject({ paid_to: "Vaishali Restaurant", category: "travel_meals", project_client: "Acme" });
+    const other = await rohan.get("/api/expenses/vendor-memory").query({ name: "Vaishali Restaurant" });
+    expect(other.body).toBeNull();
+  });
+});
+
 describe("duplicates and uploads", () => {
   it("refuses the same file twice", async () => {
     const first = await upload(asha);
     await create(asha, { receipt_id: first, submit: true });
     const second = await rohan.post("/api/receipts").attach("file", PNG, { filename: "bill.png", contentType: "image/png" });
     expect((second.body as { duplicate_warning: string | null }).duplicate_warning).toBeTruthy();
+    // No Gemini key in tests: the browser is told to read the bill on the device instead.
+    expect((second.body as { cloud_available: boolean }).cloud_available).toBe(false);
     const res = await rohan.post("/api/expenses").send(expenseBody({ receipt_id: (second.body as { id: number }).id, submit: true }));
     expect(res.status).toBe(409);
   });

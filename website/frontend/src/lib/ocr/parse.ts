@@ -1,15 +1,19 @@
-/** Turns raw OCR text from a bill into structured fields. Rules, not AI: it only fills what it can find. */
+/**
+ * Turns raw OCR or PDF text from a bill into structured fields.
+ * Rules, not AI: it only fills what it can find, and the checks in checks.ts decide whether to trust it.
+ */
 import type { Category, Extraction, LineItem } from "../types";
 import { gstinIsValid } from "./checks";
 
-const AMOUNT = /(?<![\d.])(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+\.\d{1,2}|\d+)(?![\d%])/g;
+const AMOUNT = /(?<![\d.,])(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?![\d%])/g;
 const GSTIN_LIKE = /(?<![A-Z0-9])[0-9OISLDQ@]{2}[A-Z0-9]{5}[0-9OISBLDQ@]{4}[A-Z0-9][0-9A-Z][Z2][0-9A-Z](?![A-Z0-9])/g;
-const ITEM_AMOUNT = /(\d[\d,]*\.\d{2})\s*$/;
+// An item or charge line ends with an amount that has paise, e.g. "MASALA COKE   200.00".
+const LINE_AMOUNT = /(\d[\d,]*\.\d{2})\s*$/;
 // Tesseract also reads a bold zero as '@', 'D' or 'Q', and a one as 'L'.
 const TO_DIGIT: Record<string, string> = { O: "0", D: "0", Q: "0", "@": "0", I: "1", L: "1", S: "5", B: "8", Z: "2" };
 const TO_LETTER: Record<string, string> = { "0": "O", "1": "I", "5": "S", "8": "B", "2": "Z" };
 
-/** Fixes common OCR swaps (O/0, I/1, S/5, B/8, Z/2) by GSTIN position; kept only if the check digit then passes. */
+/** Fixes common OCR swaps (O/D/Q/@→0, I/L→1, S/5, B/8, Z/2) by GSTIN position; kept only if the check digit then passes. */
 export function findGstin(text: string): string | null {
   for (const match of text.toUpperCase().matchAll(GSTIN_LIKE)) {
     const fixed = match[0]
@@ -25,40 +29,61 @@ export function findGstin(text: string): string | null {
   }
   return null;
 }
+
 const MONTHS: Record<string, number> = {
   jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
 };
 
+// Strongest wording first. "Sub total" never counts as the total.
 const TOTAL_KEYS = [
-  /grand\s*total/i,
-  /net\s*(amount|payable|total)/i,
-  /(total\s*amount|amount\s*payable|bill\s*amount|amount\s*due|to\s*pay)/i,
+  /(grand\s*total|gross\s*amount|net\s*payable|total\s*payable|amount\s*payable|invoice\s*total|bill\s*total)/i,
+  /(net\s*amount|bill\s*amount|total\s*amount|amount\s*paid|total\s*paid|amount\s*due|total\s*due|to\s*pay|net\s*total)/i,
   /\btotal\b/i,
 ];
-const SUBTOTAL_KEY = /(sub\s*-?\s*total|taxable\s*(value|amount)|net\s*value)/i;
-const SKIP_ITEM = /(total|cgst|sgst|igst|gst|tax|round|discount|change|cash|upi|card|balance|paid|amount|qty|rate|phone|mob|gstin|invoice|bill\s*no|date|time|table)/i;
+const SUBTOTAL_KEY = /(sub\s*-?\s*total|taxable\s*(value|amount)|net\s*value|item\s*total|total\s*before\s*tax|amount\s*before\s*tax)/i;
+const CGST_KEY = /\bC\.?\s*GST\b/i;
+const SGST_KEY = /\b(S|U|UT)\.?\s*GST\b/i;
+const IGST_KEY = /\bI\.?\s*GST\b/i;
+const DISCOUNT_KEY = /(discount|\bless\b|(?<!round\s*)\boff\b|coupon|promo)/i;
+const NOT_ITEM =
+  /(total|\bgst|\btax|\bvat\b|\bcess\b|service\s*charge|round|adjust|discount|change\b|\bcash\b|\bupi\b|\bcard\b|balance|\bpaid\b|amount|\bqty\b|phone|\bmob|gstin|invoice|bill\s*(no|date|time)|\bdate\b|\btime\b|\btable\b|covers|shift)/i;
+
+const NOT_VENDOR =
+  /(reprint|duplicate|\bcopy\b|tax\s*invoice|invoice|receipt|bill\s*(no|date|time)|gstin|\bcin\b|\bpan\b|fssai|\btel\b|phone|\bph\b|\bmob|\bfax\b|www|http|@|facebook|twitter|instagram|powered\s*by|invoicing|payments?\b|welcome|thank|\bdate\b|\btime\b|\btable\b|cashier|order\b|^\W*$)/i;
+const BUSINESS =
+  /(private\s*limited|\bpvt\b|\bltd\b|limited|\bllp\b|restaurant|canteen|\bcaf[eé]\b|hotel|\bbar\b|dhaba|kitchen|\bstores?\b|\bmart\b|enterprises?|traders?|services|solutions|travels?|airlines?|airways|publications?|hospital|pharmacy|medical|bakery|sweets|motors|petroleum|fuels?)/i;
+const LEGAL_SUFFIX = /^(private\s*limited|pvt\.?\s*ltd\.?|limited|ltd\.?|llp)$/i;
 
 const CATEGORY_KEYWORDS: [Category, RegExp][] = [
-  ["airfare", /(indigo|air\s*india|vistara|akasa|spicejet|airline|boarding\s*pass|flight|pnr)/i],
-  ["hotel", /(hotel|room\s*(charge|rent|tariff)|lodge|resort|\binn\b|guest\s*house|check[\s-]*in|stay)/i],
-  ["travel_domestic", /(uber|ola\b|rapido|taxi|cab|auto|railway|irctc|\bbus\b|metro|toll|parking|petrol|diesel|fuel)/i],
-  ["internet_phone", /(airtel|jio|vodafone|\bvi\b|bsnl|broadband|recharge|wi-?fi)/i],
-  ["office_supplies", /(stationery|xerox|printing|print\s*out|courier|pen\b|paper)/i],
-  ["travel_meals", /(restaurant|cafe|caf[eé]|dhaba|food|meal|thali|biryani|bhojan|swiggy|zomato|kitchen|bakery|tea|coffee)/i],
+  ["airfare", /(indigo|air\s*india|vistara|akasa|spicejet|\bairlines?\b|boarding\s*pass|\bflight\b|\bpnr\b)/i],
+  ["hotel", /(\bhotel\b|room\s*(charge|rent|tariff)|\blodge\b|\bresort\b|\binn\b|guest\s*house|check[\s-]*in|\bstay\b)/i],
+  ["travel_domestic", /(\buber\b|\bola\b|rapido|\btaxi\b|\bcabs?\b|\bauto\b|railway|irctc|\bbus\b|\bmetro\b|\btoll\b|parking|petrol|diesel|\bfuel\b)/i],
+  ["internet_phone", /(airtel|\bjio\b|vodafone|\bvi\b|bsnl|broadband|recharge|wi-?fi)/i],
+  ["office_supplies", /(stationery|xerox|printing|print\s*out|courier|\bpens?\b|\bream\b|\btoner\b)/i],
+  ["marketing_conference", /(conference|\bsummit\b|\bseminar\b|\bexpo\b|exhibition|registration\s*fee)/i],
+  ["travel_meals", /(restaurant|canteen|\bcaf[eé]\b|dhaba|\bfood\b|\bmeals?\b|thali|biryani|bhojan|swiggy|zomato|kitchen|bakery|\btea\b|coffee)/i],
 ];
 
 function toNumber(text: string): number {
   return Number(text.replace(/,/g, ""));
 }
 
-function amountsIn(line: string): number[] {
-  return [...line.matchAll(AMOUNT)].map((m) => toNumber(m[1] ?? "")).filter((n) => Number.isFinite(n));
+const money = (n: number): string => n.toFixed(2);
+
+/** Drops margin noise after the last amount, e.g. "MASALA COKE 200.00 ns" → "MASALA COKE 200.00". */
+function cleanLine(line: string): string {
+  const trimmed = line.replace(/\s+/g, " ").trim();
+  const noise = /^(.*\d\.\d{2})(\s+[^\d\s]{1,6})+$/.exec(trimmed);
+  return noise?.[1] ?? trimmed;
 }
 
-function lastAmount(line: string): string | null {
-  const amounts = amountsIn(line);
-  const last = amounts.at(-1);
-  return last === undefined ? null : last.toFixed(2);
+function amountsIn(line: string): number[] {
+  const withoutRates = line.replace(/\d+(\.\d+)?\s*%/g, " ");
+  return [...withoutRates.matchAll(AMOUNT)].map((m) => toNumber(m[1] ?? "")).filter((n) => Number.isFinite(n));
+}
+
+function lastAmount(line: string): number | null {
+  return amountsIn(line).at(-1) ?? null;
 }
 
 function pad(n: number): string {
@@ -95,7 +120,7 @@ function findCurrency(text: string): string {
 }
 
 function findPaymentMode(text: string): string | null {
-  if (/(upi|gpay|google\s*pay|phonepe|paytm|bhim)/i.test(text)) return "upi";
+  if (/(\bupi\b|gpay|google\s*pay|phonepe|paytm|bhim)/i.test(text)) return "upi";
   if (/(visa|mastercard|rupay|card\s*(no|payment)|credit\s*card|debit\s*card)/i.test(text)) return "card";
   if (/\bcash\b/i.test(text)) return "cash";
   return null;
@@ -106,64 +131,176 @@ export function suggestCategory(text: string): Category | null {
   return null;
 }
 
-function taxAmount(lines: string[], key: RegExp): string | null {
-  for (const line of lines) {
-    if (key.test(line)) {
-      const withoutRates = line.replace(/\d+(\.\d+)?\s*%/g, " ");
-      const value = lastAmount(withoutRates);
-      if (value) return value;
+/** The business name: an early line that reads like a name, not a phone, handle or heading. */
+export function findVendor(lines: string[]): string | null {
+  let index = -1;
+  let bestScore = -Infinity;
+  for (const [i, raw] of lines.slice(0, 10).entries()) {
+    const line = raw.trim();
+    const letters = (line.match(/[A-Za-z]/g) ?? []).length;
+    const digits = (line.match(/\d/g) ?? []).length;
+    if (letters < 4 || digits > letters || NOT_VENDOR.test(line) || LEGAL_SUFFIX.test(line)) continue;
+    // Mostly-letter lines with few stray symbols read like names; OCR noise does not.
+    const noise = (line.match(/[^A-Za-z0-9\s&.,'()/-]/g) ?? []).length;
+    if (noise > 2) continue;
+    let score = 1 - i / 10;
+    if (BUSINESS.test(line)) score += 3;
+    if (line === line.toUpperCase()) score += 0.5;
+    if (score > bestScore) {
+      bestScore = score;
+      index = i;
     }
+  }
+  if (index < 0) return null;
+  let name = (lines[index] ?? "").trim();
+  // "THE BOMBAY CANTEEN Bran": a capitals name followed by a short stray word from the photo margin.
+  name = name.replace(/^([A-Z0-9&.,'() -]{4,}?)\s+[A-Za-z][a-z]{0,4}$/, "$1");
+  const next = (lines[index + 1] ?? "").trim();
+  if (LEGAL_SUFFIX.test(next)) name = `${name} ${next}`;
+  return name.replace(/\s+/g, " ").replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9.)]+$/g, "").slice(0, 120) || null;
+}
+
+function findInvoiceNumber(text: string): string | null {
+  const patterns = [
+    /(?:invoice|inv|bill|receipt|order)\s*(?:no|number|#|id)\.?\s*[:-]?\s*((?=[A-Z_/-]*\d)[A-Z0-9][A-Z0-9/_-]{1,30})/i,
+    /(?:transaction\s*(?:reference|ref|id)|txn\s*(?:id|ref)|reference\s*(?:no|id)|\butr\b)\s*(?:no)?\.?\s*[:-]?\s*((?=[A-Z_/-]*\d)[A-Z0-9][A-Z0-9/_-]{3,40})/i,
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(text);
+    if (match?.[1]) return match[1];
   }
   return null;
 }
 
+interface Charge {
+  kind: "cgst" | "sgst" | "igst" | "other";
+  candidates: number[];
+}
+
+/**
+ * OCR sometimes reads a decimal point as a digit: "159.18" becomes "159718".
+ * Offer the repaired reading too; it is only used if it makes the bill add up exactly.
+ */
+function chargeCandidates(line: string): number[] {
+  const values: number[] = [];
+  const last = lastAmount(line);
+  if (last !== null) values.push(last);
+  const bare = /(\d{4,7})\s*$/.exec(line.replace(/\d+(\.\d+)?\s*%/g, " "));
+  if (bare?.[1]) {
+    const token = bare[1];
+    values.push(Number(`${token.slice(0, -3)}.${token.slice(-2)}`));
+  }
+  return values;
+}
+
+/** Finds the reading of the tax and charge lines under which subtotal + charges = total: exactly if possible, else within ₹1. */
+function reconcile(subtotal: number, total: number, charges: Charge[]): number[] | null {
+  if (charges.length > 12) return null;
+  return reconcileWithin(subtotal, total, charges, 0.005) ?? reconcileWithin(subtotal, total, charges, 1);
+}
+
+function reconcileWithin(subtotal: number, total: number, charges: Charge[], tolerance: number): number[] | null {
+  const pick: number[] = new Array<number>(charges.length).fill(0);
+  const search = (i: number, sum: number): boolean => {
+    if (i === charges.length) return Math.abs(sum - total) <= tolerance;
+    for (const value of charges[i]?.candidates ?? []) {
+      pick[i] = value;
+      if (search(i + 1, sum + value)) return true;
+    }
+    return false;
+  };
+  return search(0, subtotal) ? pick : null;
+}
+
 export function parseBillText(raw: string): Extraction {
   const text = raw.replace(/\r/g, "");
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = text.split("\n").map(cleanLine).filter(Boolean);
 
-  let total: string | null = null;
+  // Total: the strongest wording wins; among equal wording, the largest amount.
+  // A repeated total (summary at the top, again under the items) counts at its last place.
+  let totalIndex = -1;
+  let total: number | null = null;
   for (const key of TOTAL_KEYS) {
-    const matches = lines.filter((l) => key.test(l) && !SUBTOTAL_KEY.test(l));
-    const amounts = matches.map(lastAmount).filter((a): a is string => a !== null);
-    if (amounts.length) {
-      total = amounts.reduce((a, b) => (Number(b) > Number(a) ? b : a));
-      break;
+    for (const [i, line] of lines.entries()) {
+      if (!key.test(line) || SUBTOTAL_KEY.test(line)) continue;
+      const value = lastAmount(line);
+      if (value !== null && value > 0 && (total === null || value >= total)) {
+        total = value;
+        totalIndex = i;
+      }
     }
+    if (total !== null) break;
   }
 
-  const subtotalLine = lines.find((l) => SUBTOTAL_KEY.test(l));
-  const vendor =
-    lines.find((l) => /[A-Za-z]{3,}/.test(l) && !/(tax\s*invoice|gstin|invoice|bill|receipt|phone|mob|www|@|^date)/i.test(l)) ??
-    null;
-  const invoice = /(?:invoice|inv|bill|receipt)\s*(?:no|number|#)\.?\s*[:-]?\s*([A-Z0-9][A-Z0-9/-]{1,30})/i.exec(text);
+  const subtotalIndex = lines.findIndex((l) => SUBTOTAL_KEY.test(l) && lastAmount(l) !== null);
+  const subtotal = subtotalIndex >= 0 ? lastAmount(lines[subtotalIndex] ?? "") : null;
+
+  // Taxes and charges sit between the subtotal and the total.
+  let cgst: number | null = null;
+  let sgst: number | null = null;
+  let igst: number | null = null;
+  let other: number | null = null;
+  if (subtotal !== null && total !== null && subtotalIndex < totalIndex) {
+    const charges: Charge[] = [];
+    for (const line of lines.slice(subtotalIndex + 1, totalIndex)) {
+      const candidates = chargeCandidates(line);
+      if (!candidates.length) continue;
+      const kind = IGST_KEY.test(line) ? "igst" : CGST_KEY.test(line) ? "cgst" : SGST_KEY.test(line) ? "sgst" : "other";
+      const sign = DISCOUNT_KEY.test(line) ? -1 : 1;
+      charges.push({ kind, candidates: candidates.map((c) => c * sign) });
+    }
+    const chosen = reconcile(subtotal, total, charges) ?? charges.map((c) => c.candidates[0] ?? 0);
+    for (const [i, charge] of charges.entries()) {
+      const value = chosen[i] ?? 0;
+      if (charge.kind === "cgst") cgst = (cgst ?? 0) + value;
+      else if (charge.kind === "sgst") sgst = (sgst ?? 0) + value;
+      else if (charge.kind === "igst") igst = (igst ?? 0) + value;
+      else other = (other ?? 0) + value;
+    }
+  } else {
+    const taxOn = (key: RegExp) => {
+      const line = lines.find((l) => key.test(l) && !/gstin/i.test(l));
+      return line ? lastAmount(line) : null;
+    };
+    cgst = taxOn(CGST_KEY);
+    sgst = taxOn(SGST_KEY);
+    igst = taxOn(IGST_KEY);
+  }
+
+  const vendor = findVendor(lines);
 
   // Line items: a description followed by an amount with paise at the end of the line.
   // Addresses, PIN codes and phone numbers have no paise, so they are skipped.
   const items: LineItem[] = [];
-  for (const line of lines) {
-    if (line === vendor || SKIP_ITEM.test(line) || !/[A-Za-z]{3,}/.test(line)) continue;
-    const match = ITEM_AMOUNT.exec(line);
+  const itemsEnd = subtotalIndex >= 0 ? subtotalIndex : totalIndex >= 0 ? totalIndex : lines.length;
+  lines.slice(0, itemsEnd).forEach((line) => {
+    if (line === vendor || NOT_ITEM.test(line) || !/[A-Za-z]{3,}/.test(line)) return;
+    const match = LINE_AMOUNT.exec(line);
     const amount = match ? toNumber(match[1] ?? "") : 0;
-    if (!match || amount <= 0) continue;
+    if (!match || amount <= 0) return;
     const description = line
       .slice(0, match.index)
       .replace(/[₹~|*_=]+/g, " ")
+      .replace(/(\s+(?:\d[\d,]*(?:\.\d{1,2})?|x\s*\d+))+\s*$/i, "") // unit price and quantity columns
+      .replace(/^\d{1,3}\s+(?=[A-Za-z])/, "") // leading quantity
       .replace(/\s+/g, " ")
       .trim();
-    items.push({ description, amount: amount.toFixed(2) });
-  }
+    items.push({ description, amount: money(amount) });
+  });
 
+  const fmt = (n: number | null) => (n === null ? null : money(n));
   return {
-    vendor: vendor ? vendor.replace(/\s+/g, " ").slice(0, 120) : null,
+    vendor,
     bill_date: findDate(text),
-    invoice_number: invoice?.[1] ?? null,
+    invoice_number: findInvoiceNumber(text),
     currency: findCurrency(text),
-    total,
-    subtotal: subtotalLine ? lastAmount(subtotalLine) : null,
+    total: fmt(total),
+    subtotal: fmt(subtotal),
     gstin: findGstin(text),
-    cgst: taxAmount(lines, /\bC\.?\s*GST\b/i),
-    sgst: taxAmount(lines, /\b(S|U)\.?\s*GST\b/i),
-    igst: taxAmount(lines, /\bI\.?\s*GST\b/i),
+    cgst: fmt(cgst),
+    sgst: fmt(sgst),
+    igst: fmt(igst),
+    other_charges: fmt(other),
     payment_mode: findPaymentMode(text),
     line_items: items.slice(0, 30),
     language: /[ऀ-ॿ]/.test(text) ? "hi" : /[઀-૿]/.test(text) ? "gu" : "en",

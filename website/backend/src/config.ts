@@ -20,7 +20,7 @@ const schema = z.object({
   MAX_UPLOAD_MB: z.coerce.number().positive().default(10),
   GEMINI_ENABLED: bool,
   GEMINI_API_KEY: z.string().default(""),
-  GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
+  GEMINI_MODEL: z.string().default("gemini-3-flash-preview"),
   GEMINI_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(200),
   FX_API_URL: z.url().default("https://api.frankfurter.dev/v1"),
   FRONTEND_DIST: z.string().default("../frontend/dist"),
