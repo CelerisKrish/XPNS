@@ -58,8 +58,8 @@ function FlowReading() {
       <span aria-hidden="true" className="scan-line absolute inset-x-0 h-px bg-accent/50" />
       {rows.map(([k, v], i) => (
         <div key={k} className="flex items-center justify-between gap-3 border-b border-line py-1.5 text-[11.5px] last:border-0">
-          <span className="text-subtle">{k}</span>
-          <span className="type-in font-medium" style={{ animationDelay: `${String(400 + i * 350)}ms` }}>
+          <span className="shrink-0 whitespace-nowrap text-subtle">{k}</span>
+          <span className="type-in truncate font-medium" style={{ animationDelay: `${String(400 + i * 350)}ms` }}>
             {v}
           </span>
         </div>
@@ -112,17 +112,17 @@ function WelcomeStep({ user }: { user: User }) {
           ? "Your team sends bills; you approve them in one place. Every approved bill is written into the Celeris reimbursement form for you."
           : "No more typing bills into Excel. Photograph a bill, check what XPNS read, and send it. The reimbursement form fills itself."}
       </p>
-      <ol className="stagger mt-10 grid gap-6 sm:grid-cols-3 sm:gap-5">
+      <ol className="stagger mt-10 grid gap-5 xl:grid-cols-3">
         {stages.map((s, i) => (
-          <li key={s.label} className="flex flex-col">
-            <div className="flex h-[196px] items-center justify-center rounded-xl border border-line bg-sunken/50 px-4">
+          <li key={s.label} className="flex flex-col sm:flex-row sm:items-center sm:gap-6 xl:flex-col xl:items-stretch xl:gap-0">
+            <div className="flex h-[196px] items-center justify-center rounded-xl border border-line bg-sunken/50 px-4 sm:w-[240px] sm:shrink-0 xl:w-auto">
               <div className="w-full max-w-[180px]">{s.art}</div>
             </div>
-            <p className="mt-4 flex items-baseline gap-2 text-sm font-semibold">
+            <div><p className="mt-4 flex items-baseline gap-2 text-sm font-semibold sm:mt-0 xl:mt-4">
               <span className="text-xs font-medium text-subtle tabular">0{i + 1}</span>
               {s.label}
             </p>
-            <p className="mt-1 text-sm leading-relaxed text-muted">{s.text}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted">{s.text}</p></div>
           </li>
         ))}
       </ol>
@@ -317,6 +317,7 @@ export default function WelcomePage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [finishing, setFinishing] = useState(false);
+  const [skipped, setSkipped] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) void navigate("/login", { replace: true });
@@ -372,7 +373,7 @@ export default function WelcomePage() {
                           : "border-paper/20 bg-ink text-paper/40"
                     }`}
                   >
-                    {done ? <CheckIcon width={14} height={14} /> : `0${String(i + 1)}`}
+                    {done && skipped && i === 2 ? "–" : done ? <CheckIcon width={14} height={14} /> : `0${String(i + 1)}`}
                   </span>
                   <span>
                     <span className={`block text-sm font-medium ${current ? "text-paper" : done ? "text-paper/75" : "text-paper/40"}`}>
@@ -419,7 +420,13 @@ export default function WelcomePage() {
             </p>
             {step === 0 ? <WelcomeStep user={user} /> : null}
             {step === 1 ? <DetailsStep user={user} /> : null}
-            {step === 2 ? <PasswordStep admin={admin} onDone={forward} /> : null}
+            {step === 2 ? <PasswordStep
+                admin={admin}
+                onDone={() => {
+                  setSkipped(false);
+                  forward();
+                }}
+              /> : null}
             {step === 3 ? <ReadyStep user={user} /> : null}
           </div>
         </main>
@@ -435,7 +442,14 @@ export default function WelcomePage() {
           </Button>
           <div className="flex gap-2">
             {step === 2 ? (
-              <Button type="button" variant="secondary" onClick={forward}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setSkipped(true);
+                  forward();
+                }}
+              >
                 Later
               </Button>
             ) : null}

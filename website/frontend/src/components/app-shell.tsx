@@ -214,7 +214,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[260px_1fr]">
+    <div className="min-h-screen md:grid md:grid-cols-[260px_minmax(0,1fr)]">
       <aside className="hidden border-r border-line md:sticky md:top-0 md:flex md:h-screen md:flex-col md:px-4 md:pb-4 md:pt-5">
         <Link to="/" className="mb-6 flex px-2" aria-label="XPNS home">
           <Logo />
@@ -262,7 +262,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       ) : null}
 
-      <main className={`mx-auto w-full max-w-6xl px-4 py-7 md:px-10 md:py-12 ${hideAddButton ? "" : "pb-28 md:pb-12"}`}>
+      <main className={`mx-auto w-full min-w-0 max-w-6xl px-4 py-7 md:px-10 md:py-12 ${hideAddButton ? "" : "pb-28 md:pb-12"}`}>
         <div key={pathname} className="page-enter">
           {children}
         </div>

@@ -27,11 +27,11 @@ function Demonstration() {
     ["GSTIN", "27AAPFU0939F1ZV"],
   ];
   return (
-    <div className="relative mx-auto flex w-full max-w-[560px] items-center gap-6" aria-hidden="true">
-      <div className="relative w-[240px] shrink-0 -rotate-[2.5deg]">
+    <div className="relative mx-auto flex w-full max-w-[560px] items-center gap-5 xl:gap-6" aria-hidden="true">
+      <div className="relative w-[200px] shrink-0 -rotate-[2.5deg] xl:w-[240px]">
         <div className="torn-edge relative overflow-hidden rounded-t-md bg-paper px-5 pb-9 pt-5 font-mono text-[11px] text-ink/80 shadow-[0_40px_70px_-30px_rgb(0_0_0/0.7)]">
           <span className="scan-line absolute inset-x-0 h-[2px] bg-[#7fb8a4] shadow-[0_0_0_4px_rgb(127_184_164/0.15)]" />
-          <p className="text-center font-sans text-[12px] font-semibold tracking-[0.12em] text-ink">VAISHALI RESTAURANT</p>
+          <p className="whitespace-nowrap text-center font-sans text-[11px] font-semibold tracking-[0.08em] text-ink xl:text-[12px] xl:tracking-[0.12em]">VAISHALI RESTAURANT</p>
           <p className="mt-0.5 text-center text-[10px] text-ink/50">FC Road, Pune · GSTIN 27AAPFU0939F1ZV</p>
           <div className="my-3.5 border-t border-dashed border-ink/25" />
           {rows.map(([item, amount]) => (
@@ -54,7 +54,7 @@ function Demonstration() {
           <p className="mb-2.5 text-[11px] font-medium uppercase tracking-[0.14em] text-paper/45">Read from the bill</p>
           {fields.map(([k, v], i) => (
             <div key={k} className="flex items-baseline justify-between gap-3 border-b border-white/[0.07] py-1.5 text-[12.5px] last:border-0">
-              <span className="text-paper/45">{k}</span>
+              <span className="shrink-0 whitespace-nowrap text-paper/45">{k}</span>
               <span className="type-in truncate font-medium text-paper" style={{ animationDelay: `${String(500 + i * 300)}ms` }}>
                 {v}
               </span>
