@@ -367,7 +367,7 @@ export default function WelcomePage() {
                   <span
                     className={`relative z-10 flex size-[31px] shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular transition-colors duration-300 ${
                       current
-                        ? "border-signal bg-[#0d3b47] text-white shadow-[0_0_0_4px_rgb(0_191_255/0.12)]"
+                        ? "border-signal bg-[#0d3b47] text-white"
                         : done
                           ? "border-white/40 bg-ink text-white"
                           : "border-white/[0.15] bg-ink text-white/40"

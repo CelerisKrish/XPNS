@@ -18,17 +18,14 @@ const FIELDS: { key: string; value: string; sure: boolean; mono?: boolean }[] = 
   { key: "Amount", value: "₹336.00", sure: false, mono: true },
 ];
 
+/** How sure the reading is, said in words: a fine tick when it is clear, a plain note when a person should look. */
 function Confidence({ sure }: { sure: boolean }) {
   return sure ? (
-    <span className="flex items-center gap-1.5 text-[11.5px] text-[#7fdcff]">
-      <span className="size-1.5 rounded-full bg-signal" aria-hidden="true" />
-      Clear
-    </span>
+    <svg width="14" height="14" viewBox="0 0 14 14" className="shrink-0 text-white/40" aria-label="Read clearly">
+      <path d="m3 7.25 2.5 2.5L11 4.25" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   ) : (
-    <span className="flex items-center gap-1.5 text-[11.5px] text-[#f2c46d]">
-      <span className="size-1.5 rounded-full bg-[#f2b544]" aria-hidden="true" />
-      Check total
-    </span>
+    <span className="text-[12px] text-[#f0c36b]">Matches the items?</span>
   );
 }
 
@@ -55,17 +52,14 @@ function Demonstration() {
             </svg>
             vaishali-bill.jpg
           </span>
-          <span className="flex items-center gap-1.5 rounded-full border border-signal/30 bg-signal/10 py-[3px] pl-[7px] pr-[9px] text-[11.5px] font-medium text-[#7fdcff]">
-            <span className="size-1.5 rounded-full bg-signal" />
-            {STAGES[stage]}
-          </span>
+          <span className="text-[12px] text-white/40 tabular">05 Dec · 13:42</span>
         </div>
         <div className="px-3.5 pb-1">
           {FIELDS.map((f) => (
             <div key={f.key} className="border-t border-white/[0.08] py-[11px]">
-              <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-white/45">{f.key}</p>
+              <p className="text-[11px] text-white/45">{f.key}</p>
               <div className="mt-1 flex items-center justify-between gap-4">
-                <span className={`text-[14px] font-medium text-white ${f.mono ? "tabular" : ""}`}>{f.value}</span>
+                <span className={`text-[14.5px] font-medium tracking-[-0.005em] text-white ${f.mono ? "tabular" : ""}`}>{f.value}</span>
                 <Confidence sure={f.sure} />
               </div>
             </div>
@@ -79,7 +73,7 @@ function Demonstration() {
             <span
               key={s}
               className={`h-[3px] flex-1 rounded-full transition-colors duration-500 ${
-                i < stage ? "bg-white/40" : i === stage ? "bg-signal shadow-[0_0_0_1px_rgb(0_191_255/0.22)]" : "bg-white/[0.12]"
+                i < stage ? "bg-white/40" : i === stage ? "bg-signal" : "bg-white/[0.12]"
               }`}
             />
           ))}
