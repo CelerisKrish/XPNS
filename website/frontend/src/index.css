@@ -97,8 +97,59 @@ h3 {
   color: var(--accent-strong);
 }
 
-:focus-visible {
-  outline-color: var(--brand-blue);
+@layer base {
+  :focus-visible {
+    outline-color: var(--brand-blue);
+    outline-offset: 2px;
+  }
+
+  html {
+    scroll-padding-top: 96px; /* jump links land below the sticky top bar */
+    text-rendering: optimizeLegibility;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  /* Slim, quiet scrollbars that match the palette instead of the browser's grey slab. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(131 145 169 / 0.45) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(131 145 169 / 0.4);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(47 107 255 / 0.55);
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* Every press gives a small, quick give, so the app feels physical. */
+  @media (prefers-reduced-motion: no-preference) {
+    button:not(:disabled),
+    a[role="button"],
+    .btn-primary {
+      transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+      transition-duration: 160ms;
+      transition-timing-function: var(--ease-out);
+    }
+    button:not(:disabled):active,
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+  }
 }
 
 .tabular {
@@ -292,6 +343,9 @@ h3 {
   }
   .fade-in {
     animation: xpns-fade 0.3s ease-out both;
+  }
+  .row-in {
+    animation: xpns-enter 0.45s var(--ease-out) both;
   }
   .pop-in {
     animation: xpns-pop 0.34s var(--ease-out) both;
