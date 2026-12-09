@@ -85,12 +85,13 @@ function Approvals() {
         <button
           type="button"
           onClick={() => { setTab("submitted"); }}
-          className={`rounded-xl border bg-surface p-4 text-left shadow-card transition-colors sm:p-6 ${tab === "submitted" ? "border-accent/40 ring-1 ring-accent/20" : "border-line hover:border-line-strong"}`}
+          aria-pressed={tab === "submitted"}
+          className={`rounded-xl border p-4 text-left shadow-card transition-colors sm:p-6 ${tab === "submitted" ? "brand-panel border-transparent text-white" : "border-line bg-surface hover:border-line-strong"}`}
         >
-          <p className="text-xs text-muted">Waiting for approval</p>
+          <p className={`text-xs ${tab === "submitted" ? "text-white/60" : "text-muted"}`}>Waiting for approval</p>
           <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
-            <span className="text-[22px] font-semibold tracking-[-0.03em] text-accent sm:text-[30px]"><Money value={waiting.total} /></span>
-            <span className="text-sm text-muted tabular">
+            <span className="text-[22px] font-semibold tracking-[-0.03em] sm:text-[30px]"><Money value={waiting.total} /></span>
+            <span className={`text-sm tabular ${tab === "submitted" ? "text-white/55" : "text-muted"}`}>
               {waiting.count} {waiting.count === 1 ? "bill" : "bills"}
             </span>
           </p>
@@ -98,12 +99,13 @@ function Approvals() {
         <button
           type="button"
           onClick={() => { setTab("approved"); }}
-          className={`rounded-xl border bg-surface p-4 text-left shadow-card transition-colors sm:p-6 ${tab === "approved" ? "border-accent/40 ring-1 ring-accent/20" : "border-line hover:border-line-strong"}`}
+          aria-pressed={tab === "approved"}
+          className={`rounded-xl border p-4 text-left shadow-card transition-colors sm:p-6 ${tab === "approved" ? "brand-panel border-transparent text-white" : "border-line bg-surface hover:border-line-strong"}`}
         >
-          <p className="text-xs text-muted">Approved, to pay</p>
+          <p className={`text-xs ${tab === "approved" ? "text-white/60" : "text-muted"}`}>Approved, to pay</p>
           <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
             <span className="text-[22px] font-semibold tracking-[-0.03em] sm:text-[30px]"><Money value={toPay.total} /></span>
-            <span className="text-sm text-muted tabular">
+            <span className={`text-sm tabular ${tab === "approved" ? "text-white/55" : "text-muted"}`}>
               {toPay.count} {toPay.count === 1 ? "bill" : "bills"}
             </span>
           </p>

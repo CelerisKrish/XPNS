@@ -1,10 +1,10 @@
-import { useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
+import { useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 
 import { Input } from "./field";
 import { EyeIcon, EyeOffIcon } from "./icons";
 
 /** A password box with a show/hide switch and a Caps Lock warning. */
-export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+export function PasswordInput({ leading, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { leading?: ReactNode }) {
   const [visible, setVisible] = useState(false);
   const [caps, setCaps] = useState(false);
   const watchCaps = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -13,7 +13,14 @@ export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>,
   return (
     <>
       <span className="relative block">
-        <Input {...props} type={visible ? "text" : "password"} onKeyUp={watchCaps} onKeyDown={watchCaps} className={`pr-11 ${props.className ?? ""}`} />
+        {leading ? <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-subtle">{leading}</span> : null}
+        <Input
+          {...props}
+          type={visible ? "text" : "password"}
+          onKeyUp={watchCaps}
+          onKeyDown={watchCaps}
+          className={`pr-11 ${leading ? "pl-10" : ""} ${props.className ?? ""}`}
+        />
         <button
           type="button"
           onClick={() => { setVisible((v) => !v); }}

@@ -21,11 +21,11 @@ function greeting(): string {
 
 /** Where this month's money is, as one ruled bar split by stage. */
 const STAGES: { status: ExpenseStatus; label: string; tone: string }[] = [
-  { status: "draft", label: "Not sent", tone: "bg-line-strong" },
-  { status: "sent_back", label: "Sent back", tone: "bg-warning/70" },
+  { status: "draft", label: "Not sent", tone: "bg-white/30" },
+  { status: "sent_back", label: "Sent back", tone: "bg-[#f0b44c]" },
   { status: "submitted", label: "Waiting", tone: "bg-signal" },
-  { status: "approved", label: "Approved", tone: "bg-accent" },
-  { status: "paid", label: "Paid", tone: "bg-success" },
+  { status: "approved", label: "Approved", tone: "bg-white" },
+  { status: "paid", label: "Paid", tone: "bg-[#3ecf8e]" },
 ];
 
 function StageBar({ summary }: { summary: MonthSummary | null }) {
@@ -33,7 +33,7 @@ function StageBar({ summary }: { summary: MonthSummary | null }) {
   const total = values.reduce((sum, s) => sum + s.amount, 0);
   return (
     <div>
-      <div className="flex h-2 gap-[3px] overflow-hidden rounded-full bg-sunken">
+      <div className="flex h-1.5 gap-[3px] overflow-hidden rounded-full bg-white/10">
         {values.map((s) => (
           <span key={s.status} className={`grow-x h-full ${s.tone}`} style={{ width: `${String((s.amount / total) * 100)}%` }} />
         ))}
@@ -41,7 +41,7 @@ function StageBar({ summary }: { summary: MonthSummary | null }) {
       <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap">
         {(values.length ? values : STAGES.slice(2, 5).map((s) => ({ ...s, amount: 0 }))).map((s) => (
           <div key={s.status} className="min-w-0">
-            <dt className="flex items-center gap-2 text-xs text-muted">
+            <dt className="flex items-center gap-2 text-xs text-white/55">
               <span className={`size-2 rounded-full ${s.tone}`} aria-hidden="true" />
               {s.label}
             </dt>
@@ -143,24 +143,24 @@ export default function MyExpensesPage() {
         actions={<MonthPicker value={month} onChange={setMonth} />}
       />
 
-      <Card className="mb-6 grid overflow-hidden lg:grid-cols-[1.1fr_1fr]">
-        <div className="p-6 sm:p-7">
-          <p className="text-[13px] text-muted">Claimed in {monthLabel(month)}</p>
+      <Card className="mb-6 grid overflow-hidden border-0 lg:grid-cols-[1.1fr_1fr]">
+        <div className="brand-panel p-6 text-white sm:p-8">
+          <p className="text-[13px] text-white/60">Claimed in {monthLabel(month)}</p>
           {loading ? (
-            <Skeleton className="mt-3 h-11 w-48" />
+            <Skeleton className="mt-3 h-11 w-48 !bg-white/10" />
           ) : (
             <p className="mt-2 text-[40px] font-semibold leading-none tracking-[-0.035em] sm:text-[46px]">
               <Money value={summary?.total_inr ?? 0} />
             </p>
           )}
-          <p className="mt-2 text-sm text-muted">
+          <p className="mt-2 text-sm text-white/55">
             {summary?.count ? `${String(summary.count)} ${summary.count === 1 ? "bill" : "bills"}` : "No bills yet"}
           </p>
           <div className="mt-7">
             <StageBar summary={summary} />
           </div>
         </div>
-        <div className="flex flex-col justify-between gap-7 border-t border-line bg-sunken/35 p-6 sm:p-7 lg:border-l lg:border-t-0">
+        <div className="flex flex-col justify-between gap-7 p-6 sm:p-8">
           <div>
             <p className="mb-3 text-[13px] text-muted">Day by day</p>
             <DailyBars month={month} expenses={expenses ?? []} />

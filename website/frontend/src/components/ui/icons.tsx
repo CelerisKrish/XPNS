@@ -131,3 +131,15 @@ export const SheetIcon = (p: P) => (
     <path d="M3 7.75h14M3 12.25h14M8 7.75V17" />
   </Icon>
 );
+export const MailIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="2.75" y="4.5" width="14.5" height="11" rx="2" />
+    <path d="m3.5 5.5 6.5 5 6.5-5" />
+  </Icon>
+);
+export const LockIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="4" y="8.75" width="12" height="8.5" rx="2" />
+    <path d="M6.75 8.75V6.5a3.25 3.25 0 0 1 6.5 0v2.25" />
+  </Icon>
+);
