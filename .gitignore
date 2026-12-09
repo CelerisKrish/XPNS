@@ -25,3 +25,19 @@ Thumbs.db
 
 # Local accuracy-test datasets (never committed)
 .eval-data/
+
+# Local AI & Private Tracking Files (Never commit to Git)
+.trace/
+ARCHITECTURE.md
+CONSTRAINTS.md
+DECISIONS.md
+FEATURE.md
+FLOW.md
+HANDOVER.md
+ROLLBACK.md
+TEST_CHECKLIST.md
+.agents/
+.cursor/
+.codex/
+.impeccable/
+.jetro/

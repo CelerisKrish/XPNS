@@ -1,0 +1,307 @@
+import { Link, useNavigate, useParams } from "react-router";
+import { useState } from "react";
+import { useUser } from "@/components/auth";
+import { CategorySelect } from "@/components/expense/category-select";
+import { ReceiptPreview } from "@/components/expense/receipt-preview";
+import { StatusLabel } from "@/components/status-label";
+import { Button } from "@/components/ui/button";
+import { BackLink, Card, CardHeader, Detail, Details, FormFooter, PageHeader } from "@/components/ui/card";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Money } from "@/components/ui/money";
+import { Notice } from "@/components/ui/notice";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { ApiError, api } from "@/lib/api";
+import { CATEGORY_LABEL, CURRENCIES, STATUS_LABEL, formatDate, formatINR, formatMoney, todayISO } from "@/lib/format";
+import { useApi } from "@/lib/use-api";
+import { useMyTrips } from "@/lib/use-trips";
+const PAYMENT_LABEL = { upi: "UPI", cash: "Cash", card: "Card", bank_transfer: "Bank transfer", other: "Other" };
+export default function ExpensePage() {
+    const { id } = useParams();
+    const user = useUser();
+    const navigate = useNavigate();
+    const expenseQuery = useApi(`/expenses/${id}`);
+    const historyQuery = useApi(`/expenses/${id}/history`);
+    const expense = expenseQuery.data ?? null;
+    const history = historyQuery.data ?? [];
+    const [error, setError] = useState(null);
+    const [notice, setNotice] = useState([]);
+    const [editing, setEditing] = useState(false);
+    const load = async () => {
+        await Promise.all([expenseQuery.mutate(), historyQuery.mutate()]);
+    };
+    if (expenseQuery.error && !expense) {
+        return <Notice tone="error">{expenseQuery.error instanceof ApiError ? expenseQuery.error.message : "Could not load this expense."}</Notice>;
+    }
+    if (!expense)
+        return <Card><ListSkeleton rows={5}/></Card>;
+    const mine = expense.user_id === user.id;
+    const editable = mine && (expense.status === "draft" || expense.status === "sent_back");
+    const isAdmin = user.role === "admin";
+    async function act(run) {
+        setError(null);
+        setNotice([]);
+        try {
+            const result = await run();
+            if (result && typeof result === "object" && "warnings" in result)
+                setNotice(result.warnings);
+            await load();
+        }
+        catch (err) {
+            setError(err instanceof ApiError ? err.message : "That did not work.");
+        }
+    }
+    return (<div>
+      <PageHeader eyebrow={<BackLink to={isAdmin && !mine ? "/admin" : "/"}>{isAdmin && !mine ? "Approvals" : "My expenses"}</BackLink>} title={expense.paid_to} description={`${formatDate(expense.bill_date)} · ${CATEGORY_LABEL[expense.category]}${isAdmin && !mine ? ` · ${expense.owner_name}` : ""}`} actions={<div className="flex flex-col items-start gap-1.5 sm:items-end">
+            <span className="text-[28px] font-semibold leading-none tracking-[-0.03em]">
+              <Money value={expense.amount_inr}/>
+            </span>
+            <StatusLabel status={expense.status}/>
+          </div>}/>
+
+      <div className="mb-4 space-y-2">
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        {notice.map((n) => (<Notice key={n} tone="warning">
+            {n}
+          </Notice>))}
+        {expense.review_note && (expense.status === "sent_back" || expense.status === "rejected") ? (<Notice tone="warning">Founder&apos;s note: {expense.review_note}</Notice>) : null}
+        {expense.possible_duplicate_of ? (<Notice tone="error">
+            This looks like a bill that was already claimed
+            {isAdmin ? (<>
+                {" "}
+                (<Link className="underline" to={`/expenses/${expense.possible_duplicate_of}`}>see the other one</Link>)
+              </>) : null}
+            .
+          </Notice>) : null}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div>
+          {expense.receipt_id ? (<ReceiptPreview src={`/api/receipts/${expense.receipt_id}/file`} mime={expense.receipt_mime ?? "image/jpeg"}/>) : (<Card className="p-6 text-sm text-muted">No bill attached.</Card>)}
+        </div>
+
+        <div className="space-y-6">
+          {editing ? (<EditForm expense={expense} onDone={async (warnings) => {
+                setEditing(false);
+                setNotice(warnings);
+                await load();
+            }} onCancel={() => { setEditing(false); }}/>) : (<Card>
+              <CardHeader title="Bill details"/>
+              <Details>
+                <Detail label="Amount">
+                  <span className="font-medium"><Money value={expense.amount_inr}/></span>
+                  {expense.currency !== "INR" ? (<span className="ml-2 text-muted">
+                      {formatMoney(expense.amount_original, expense.currency)} at {Number(expense.fx_rate)}
+                    </span>) : null}
+                </Detail>
+                <Detail label="Trip">
+                  {expense.trip_id ? <Link className="text-accent hover:underline" to={`/trips/${expense.trip_id}`}>{expense.trip_name}</Link> : null}
+                </Detail>
+                <Detail label="Project / client">{expense.project_client}</Detail>
+                <Detail label="Description">{expense.description}</Detail>
+                <Detail label="Bill available">{expense.bill_available ? "Yes" : "No"}</Detail>
+                <Detail label="Paid by">{PAYMENT_LABEL[expense.payment_mode] ?? expense.payment_mode}</Detail>
+                <Detail label="Invoice number">{expense.invoice_number}</Detail>
+                <Detail label="GSTIN">{expense.gstin}</Detail>
+                <Detail label="CGST / SGST / IGST">
+                  {[expense.cgst, expense.sgst, expense.igst].some(Boolean)
+                ? [expense.cgst, expense.sgst, expense.igst].map((t) => (t ? formatINR(t) : "—")).join(" / ")
+                : null}
+                </Detail>
+                <Detail label="Read by">
+                  {{ local: "This device", cloud: "Cloud reader", manual: "Entered by hand" }[expense.extraction_source]}
+                </Detail>
+                {expense.split_group ? <Detail label="Split bill">This bill was split into several rows.</Detail> : null}
+                {expense.paid_at ? (<Detail label="Paid">
+                    {formatDate(expense.paid_at)} {expense.payment_reference ? `· ${expense.payment_reference}` : ""}
+                  </Detail>) : null}
+              </Details>
+            </Card>)}
+
+          {editable && !editing ? (<div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={() => void act(() => api.post(`/expenses/${expense.id}/submit`))}>
+                Submit for approval
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => { setEditing(true); }}>
+                Edit
+              </Button>
+              {expense.status === "draft" ? (<Button type="button" variant="danger" onClick={async () => {
+                    if (!window.confirm("Delete this draft? This cannot be undone."))
+                        return;
+                    await act(() => api.del(`/expenses/${expense.id}`));
+                    void navigate("/");
+                }}>
+                  Delete draft
+                </Button>) : null}
+            </div>) : null}
+
+          {isAdmin && expense.status === "submitted" ? <ReviewPanel expense={expense} act={act}/> : null}
+          {isAdmin && expense.status === "approved" ? <PaidPanel expense={expense} act={act}/> : null}
+
+          <Card>
+            <CardHeader title="History"/>
+            {history.length === 0 ? (<p className="px-5 py-4 text-sm text-muted">Not submitted yet.</p>) : (<ol className="space-y-4 px-5 py-5 text-sm">
+                {history.map((h, i) => (<li key={i} className="relative pl-6">
+                    <span aria-hidden="true" className={`absolute left-0 top-[5px] size-2.5 rounded-full border-2 ${i === history.length - 1 ? "border-accent bg-accent" : "border-line-strong bg-surface"}`}/>
+                    {i < history.length - 1 ? <span aria-hidden="true" className="absolute left-[4.5px] top-4 h-[calc(100%+4px)] w-px bg-line"/> : null}
+                    <span className="font-medium">{STATUS_LABEL[h.to]}</span>
+                    <span className="text-muted">
+                      {" "}
+                      by {h.by}, {new Date(h.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                    </span>
+                    {h.note ? <span className="block text-muted">“{h.note}”</span> : null}
+                  </li>))}
+              </ol>)}
+          </Card>
+        </div>
+      </div>
+    </div>);
+}
+function ReviewPanel({ expense, act }) {
+    const [note, setNote] = useState("");
+    const review = (action) => act(() => api.post(`/expenses/${expense.id}/review`, { action, note }));
+    return (<Card className="overflow-hidden">
+      <CardHeader title="Review" description="Check the photo against the details before deciding."/>
+      <div className="p-5">
+        <Field label="Note to the employee" hint="Needed when rejecting or sending back.">
+          <Textarea rows={2} maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }}/>
+        </Field>
+      </div>
+      <FormFooter>
+        <Button type="button" variant="danger" disabled={!note.trim()} onClick={() => void review("reject")}>
+          Reject
+        </Button>
+        <Button type="button" variant="secondary" disabled={!note.trim()} onClick={() => void review("send_back")}>
+          Send back for changes
+        </Button>
+        <Button type="button" onClick={() => void review("approve")}>
+          Approve
+        </Button>
+      </FormFooter>
+    </Card>);
+}
+function PaidPanel({ expense, act }) {
+    const [paidAt, setPaidAt] = useState(todayISO());
+    const [reference, setReference] = useState("");
+    return (<Card className="overflow-hidden">
+      <CardHeader title="Mark as paid" description="Record when the money reached them, and the bank reference."/>
+      <form className="grid gap-3 p-5 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end" onSubmit={(e) => {
+            e.preventDefault();
+            void act(() => api.post(`/expenses/${expense.id}/paid`, { paid_at: paidAt, payment_reference: reference }));
+        }}>
+        <Field label="Paid on">
+          <Input type="date" required value={paidAt} max={todayISO()} onChange={(e) => { setPaidAt(e.target.value); }}/>
+        </Field>
+        <Field label="UTR / reference">
+          <Input maxLength={100} value={reference} onChange={(e) => { setReference(e.target.value); }}/>
+        </Field>
+        <Button type="submit">Mark as paid</Button>
+      </form>
+    </Card>);
+}
+function EditForm({ expense, onDone, onCancel, }) {
+    const user = useUser();
+    const trips = useMyTrips(user.id);
+    const [form, setForm] = useState({
+        trip_id: expense.trip_id ? String(expense.trip_id) : "",
+        bill_date: expense.bill_date,
+        paid_to: expense.paid_to,
+        project_client: expense.project_client,
+        description: expense.description,
+        category: expense.category,
+        currency: expense.currency,
+        amount_original: expense.amount_original,
+        fx_rate: expense.fx_rate,
+        payment_mode: expense.payment_mode,
+        invoice_number: expense.invoice_number,
+        gstin: expense.gstin,
+        cgst: expense.cgst ?? "",
+        sgst: expense.sgst ?? "",
+        igst: expense.igst ?? "",
+    });
+    const [error, setError] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const set = (patch) => { setForm((f) => ({ ...f, ...patch })); };
+    async function save(event) {
+        event.preventDefault();
+        setBusy(true);
+        setError(null);
+        try {
+            const result = await api.put(`/expenses/${expense.id}`, {
+                ...form,
+                trip_id: form.trip_id ? Number(form.trip_id) : null,
+                cgst: form.cgst || null,
+                sgst: form.sgst || null,
+                igst: form.igst || null,
+            });
+            await onDone(result.warnings);
+        }
+        catch (err) {
+            setError(err instanceof ApiError ? err.message : "Could not save.");
+            setBusy(false);
+        }
+    }
+    return (<Card className="p-5">
+      <form onSubmit={(e) => void save(e)} className="grid gap-4 sm:grid-cols-2">
+        <Field label="Trip">
+          <Select value={form.trip_id} onChange={(e) => { set({ trip_id: e.target.value }); }}>
+            <option value="">No trip</option>
+            {trips.map((t) => (<option key={t.id} value={t.id}>
+                {t.name}
+              </option>))}
+          </Select>
+        </Field>
+        <Field label="Bill date">
+          <Input type="date" required max={todayISO()} value={form.bill_date} onChange={(e) => { set({ bill_date: e.target.value }); }}/>
+        </Field>
+        <Field label="Paid to">
+          <Input required value={form.paid_to} onChange={(e) => { set({ paid_to: e.target.value }); }}/>
+        </Field>
+        <Field label="Category">
+          <CategorySelect value={form.category} onChange={(category) => { set({ category }); }}/>
+        </Field>
+        <Field label="Currency">
+          <Select value={form.currency} onChange={(e) => { set({ currency: e.target.value }); }}>
+            {CURRENCIES.map((c) => (<option key={c}>{c}</option>))}
+          </Select>
+        </Field>
+        <Field label={`Amount (${form.currency})`}>
+          <Input type="number" step="0.01" min="0.01" required value={form.amount_original} onChange={(e) => { set({ amount_original: e.target.value }); }}/>
+        </Field>
+        {form.currency !== "INR" ? (<Field label={`1 ${form.currency} in ₹`}>
+            <Input type="number" step="0.000001" min="0.000001" required value={form.fx_rate} onChange={(e) => { set({ fx_rate: e.target.value }); }}/>
+          </Field>) : null}
+        <Field label="Project / client">
+          <Input value={form.project_client} onChange={(e) => { set({ project_client: e.target.value }); }}/>
+        </Field>
+        <Field label="Description" className="sm:col-span-2">
+          <Input value={form.description} onChange={(e) => { set({ description: e.target.value }); }}/>
+        </Field>
+        <Field label="Invoice number">
+          <Input value={form.invoice_number} onChange={(e) => { set({ invoice_number: e.target.value }); }}/>
+        </Field>
+        <Field label="Vendor GSTIN">
+          <Input maxLength={15} value={form.gstin} onChange={(e) => { set({ gstin: e.target.value.toUpperCase() }); }}/>
+        </Field>
+        <Field label="CGST">
+          <Input type="number" step="0.01" min="0" value={form.cgst} onChange={(e) => { set({ cgst: e.target.value }); }}/>
+        </Field>
+        <Field label="SGST / UTGST">
+          <Input type="number" step="0.01" min="0" value={form.sgst} onChange={(e) => { set({ sgst: e.target.value }); }}/>
+        </Field>
+        <Field label="IGST">
+          <Input type="number" step="0.01" min="0" value={form.igst} onChange={(e) => { set({ igst: e.target.value }); }}/>
+        </Field>
+        {error ? (<div className="sm:col-span-2">
+            <Notice tone="error">{error}</Notice>
+          </div>) : null}
+        <div className="flex justify-end gap-2 sm:col-span-2">
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button type="submit" busy={busy}>
+            Save changes
+          </Button>
+        </div>
+      </form>
+    </Card>);
+}
