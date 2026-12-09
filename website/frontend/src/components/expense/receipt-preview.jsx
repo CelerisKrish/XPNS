@@ -73,8 +73,30 @@ function PdfPages({ src }) {
 }
 
 /** The bill beside its details: a framed, scrollable panel that fits photos and PDFs alike. */
+const DOCUMENTS = {
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel",
+    "message/rfc822": "Email",
+};
 export function ReceiptPreview({ src, mime }) {
     const isPdf = mime === "application/pdf";
+    const document = DOCUMENTS[mime];
+    if (document) {
+        // Browsers cannot show Word, Excel or email files inside a page: offer the file itself.
+        return (<figure className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+        <figcaption className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-[13px] font-semibold">
+          Bill
+          <span className="rounded bg-sunken px-1.5 py-px font-mono text-[10.5px] font-medium uppercase text-subtle ring-1 ring-inset ring-line">{document}</span>
+        </figcaption>
+        <div className="flex flex-col items-center gap-3 bg-sunken/70 px-6 py-12 text-center">
+          <p className="text-sm text-muted">This bill is a {document} file. XPNS read its text; open it to compare.</p>
+          <a href={src} className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:text-brand-blue">
+            Download the {document} file
+            <ArrowRightIcon width={13} height={13}/>
+          </a>
+        </div>
+      </figure>);
+    }
     return (<figure className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
       <figcaption className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
         <span className="flex items-center gap-2 text-[13px] font-semibold">

@@ -8,7 +8,7 @@ automatically and keeps every bill, with all its details, in a downloadable JSON
 
 - **Sign in only.** No sign-up: the founder creates each person's account with their company email and their own password.
 - **Private by default.** Employees see only their own bills. The founder sees everyone's. Bill images are served only to their owner and the founder.
-- **Read the bill.** Photo, upload, PDF or "no bill" (auto fares). Printed, kaccha and UPI screenshots.
+- **Read the bill.** Photos (JPG, PNG, WebP, iPhone HEIC), PDFs (digital or scanned), Word and Excel files, forwarded emails (.eml, the attached bill is used), or "no bill" (auto fares). Several files at once, checked one by one. Printed, kaccha and UPI screenshots.
 - **Reading the bill.** A digital PDF is read from its own text layer and stays on the server when every check passes.
   Photos and scans go to the AI reader (Gemini) when it is switched on; when it is off or out of quota, the bill is read on
   the device (Tesseract.js). Every reading is checked: total found, valid date, items + charges add up, GSTIN check

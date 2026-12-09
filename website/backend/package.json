@@ -17,12 +17,14 @@
   "dependencies": {
     "cookie-parser": "^1.4.7",
     "express": "^5.3.0",
+    "heic-convert": "^2.1.0",
     "helmet": "^8.3.0",
     "jose": "^6.3.0",
     "jszip": "^3.10.2",
     "kysely": "^0.29.9",
     "multer": "^2.5.0",
     "pdfjs-dist": "^6.5.438",
+    "postal-mime": "^2.7.6",
     "sharp": "^0.35.6",
     "tesseract.js": "^7.0.0",
     "zod": "^4.6.7"

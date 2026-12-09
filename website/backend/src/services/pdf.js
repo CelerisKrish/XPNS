@@ -1,8 +1,10 @@
 /**
  * Reads the text layer of a PDF bill (e-invoices, airline and hotel PDFs), rebuilt line by line
- * so the same bill parser can read it. Scanned PDFs have no text layer: the browser OCRs those.
+ * so the same bill parser can read it. Scanned PDFs have no text layer: pdfPageImage hands their
+ * page picture to the photo reader instead.
  */
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { OPS, getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import sharp from "sharp";
 const MAX_PAGES = 3;
 const MAX_CHARS = 20_000;
 function isTextItem(item) {
@@ -46,6 +48,63 @@ export async function pdfText(data) {
     }
     catch {
         return null; // damaged or encrypted PDF: the employee fills it in by hand
+    }
+    finally {
+        await task.destroy();
+    }
+}
+
+/** Waits for a decoded image of the page; pdf.js resolves it through a callback. */
+function pageObject(page, name) {
+    return new Promise((resolve) => {
+        const store = name.startsWith("g_") ? page.commonObjs : page.objs;
+        store.get(name, resolve);
+    });
+}
+/**
+ * A scanned PDF is a photo inside a PDF. Returns the largest picture on its first page as PNG,
+ * for the photo reader, or null when the page holds no picture.
+ */
+export async function pdfPageImage(data) {
+    const task = getDocument({
+        data: new Uint8Array(data),
+        disableFontFace: true,
+        useSystemFonts: false,
+        isOffscreenCanvasSupported: false,
+        verbosity: 0,
+    });
+    try {
+        const doc = await task.promise;
+        const page = await doc.getPage(1);
+        const ops = await page.getOperatorList();
+        let best = null;
+        for (let i = 0; i < ops.fnArray.length; i++) {
+            if (ops.fnArray[i] !== OPS.paintImageXObject)
+                continue;
+            const image = await pageObject(page, ops.argsArray[i][0]);
+            if (!image?.data || !image.width || !image.height)
+                continue;
+            if (!best || image.width * image.height > best.width * best.height)
+                best = image;
+        }
+        if (!best || best.width < 200 || best.height < 200)
+            return null;
+        // kind: 1 = 1 bit per pixel, 2 = RGB, 3 = RGBA.
+        if (best.kind === 1) {
+            const rowBytes = Math.ceil(best.width / 8);
+            const gray = Buffer.alloc(best.width * best.height);
+            for (let y = 0; y < best.height; y++)
+                for (let x = 0; x < best.width; x++)
+                    gray[y * best.width + x] = (best.data[y * rowBytes + (x >> 3)] >> (7 - (x & 7))) & 1 ? 255 : 0;
+            return await sharp(gray, { raw: { width: best.width, height: best.height, channels: 1 } }).png().toBuffer();
+        }
+        const channels = best.kind === 3 ? 4 : 3;
+        return await sharp(Buffer.from(best.data.buffer, best.data.byteOffset, best.width * best.height * channels), { raw: { width: best.width, height: best.height, channels } })
+            .png()
+            .toBuffer();
+    }
+    catch {
+        return null;
     }
     finally {
         await task.destroy();

@@ -23,7 +23,7 @@ const PAYMENT_MODES = [
 ];
 const ITEMS_PAGE_ONE = 4;
 const ITEMS_PER_EXTRA_PAGE = 6;
-export function ConfirmForm({ prefill, onCancel, }) {
+export function ConfirmForm({ prefill, onCancel, onNext = null, waiting = 0, }) {
     const navigate = useNavigate();
     const { mutate } = useSWRConfig();
     const x = prefill.extraction;
@@ -164,9 +164,11 @@ export function ConfirmForm({ prefill, onCancel, }) {
             {w}
           </Notice>))}
         <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={onCancel}>
-            Add another bill
-          </Button>
+          {onNext ? (<Button type="button" onClick={onNext}>
+              Next bill ({waiting} left)
+            </Button>) : (<Button type="button" onClick={onCancel}>
+              Add another bill
+            </Button>)}
           <Button type="button" variant="secondary" onClick={() => void navigate(`/expenses/${saved.expenses[0]?.id ?? ""}`)}>
             View this expense
           </Button>
@@ -360,7 +362,7 @@ export function ConfirmForm({ prefill, onCancel, }) {
         <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface/95 px-5 py-3.5 backdrop-blur sm:static sm:bg-sunken/40 sm:backdrop-blur-none">
           <div className="flex gap-2">
             {currentPage === 1 ? (<Button type="button" variant="ghost" onClick={onCancel}>
-                Start over
+                {waiting ? "Skip this bill" : "Start over"}
               </Button>) : (<Button type="button" variant="ghost" onClick={() => { setError(null); setPage((p) => Math.max(1, p - 1)); }}>
                 Previous
               </Button>)}

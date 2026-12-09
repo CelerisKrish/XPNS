@@ -18,6 +18,7 @@ import { ROW_LIMIT, monthRowWarning, toBillLines, toOut } from "../services/expe
 import { RateUnavailable, rateToInr } from "../services/fx.js";
 import { CloudUnavailable, cloudConfigured, extract, remainingToday } from "../services/gemini.js";
 import { extractReceipt } from "../services/ocr/extract.js";
+import { TEXT_DOCUMENTS, normalizeUpload } from "../services/documents.js";
 import { pdfText } from "../services/pdf.js";
 import * as storage from "../services/storage.js";
 export const expensesRouter = Router();
@@ -78,15 +79,22 @@ expensesRouter.post("/receipts", upload.single("file"), async (req, res) => {
     const file = req.file;
     if (!file)
         throw badRequest("Choose a file to upload.");
-    const mime = file.mimetype.toLowerCase();
-    if (!(mime in storage.ALLOWED_TYPES))
-        throw new HttpError(415, "Upload a JPG, PNG, WebP photo or a PDF.");
-    if (!storage.sniffMatches(mime, file.buffer))
-        throw new HttpError(415, "This file is not a valid image or PDF.");
-    const { key, sha256 } = await storage.save(file.buffer, mime);
+    // The type comes from the file's own bytes. iPhone photos become JPEG; an emailed bill
+    // becomes its attachment; a Word file that is only a pasted photo becomes that photo.
+    let kept;
+    try {
+        kept = await normalizeUpload(file.buffer);
+    }
+    catch {
+        kept = null;
+    }
+    if (!kept || !(kept.mime in storage.ALLOWED_TYPES))
+        throw new HttpError(415, "Upload a photo (JPG, PNG, WebP, HEIC), a PDF, a Word or Excel file, or an email (.eml).");
+    const mime = kept.mime;
+    const { key, sha256 } = await storage.save(kept.data, mime);
     const receipt = await db()
         .insertInto("receipts")
-        .values({ user_id: user.id, storage_key: key, mime, size_bytes: file.size, sha256, created_at: nowISO() })
+        .values({ user_id: user.id, storage_key: key, mime, size_bytes: kept.data.length, sha256, created_at: nowISO() })
         .returningAll()
         .executeTakeFirstOrThrow();
     const duplicate = await receiptAlreadyUsed(sha256, receipt.id);
@@ -98,7 +106,7 @@ expensesRouter.post("/receipts", upload.single("file"), async (req, res) => {
         created_at: receipt.created_at,
         duplicate_warning: duplicate ? "This exact file was already submitted. It cannot be claimed twice." : null,
         // Text layer of digital PDFs, read here; it is returned to the uploader only and not logged.
-        pdf_text: mime === "application/pdf" ? await pdfText(file.buffer) : null,
+        pdf_text: mime === "application/pdf" ? await pdfText(kept.data) : null,
         cloud_available: cloudConfigured() && (await remainingToday()) > 0,
     });
 });
@@ -108,6 +116,9 @@ expensesRouter.get("/receipts/:id/file", async (req, res) => {
         throw notFound();
     ensureCanView(me(res), receipt.user_id);
     res.set({ "Content-Type": receipt.mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
+    // Word, Excel and email files download instead of opening in the browser.
+    if (TEXT_DOCUMENTS.includes(receipt.mime))
+        res.attachment(`bill-${String(receipt.id)}${storage.ALLOWED_TYPES[receipt.mime] ?? ""}`);
     res.send(await storage.read(receipt.storage_key));
 });
 expensesRouter.post("/receipts/:id/extract", async (req, res) => {

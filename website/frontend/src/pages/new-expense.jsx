@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { ConfirmForm } from "@/components/expense/confirm-form";
 import { Button } from "@/components/ui/button";
-import { CameraIcon, UploadIcon } from "@/components/ui/icons";
+import { CameraIcon, PencilIcon, UploadIcon } from "@/components/ui/icons";
 import { Card, CardHeader, FormSection, PageHeader } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
@@ -11,7 +11,21 @@ import { useToast } from "@/components/ui/toast";
 import { ApiError, api } from "@/lib/api";
 import { todayISO } from "@/lib/format";
 import { listOfflineBills, queueOfflineBill, syncOfflineBills } from "@/lib/offline-queue";
-const ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
+/** What the file picker offers. The server decides from the file's own bytes; this only guides the picker. */
+const ACCEPT = [
+    "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "message/rfc822",
+    ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".pdf", ".docx", ".xlsx", ".eml",
+].join(",");
+const EXTENSIONS = /\.(jpe?g|png|webp|heic|heif|pdf|docx|xlsx|eml)$/i;
+/** Images this browser can show while the bill is read. HEIC is converted on the server first. */
+const SHOWABLE = ["image/jpeg", "image/png", "image/webp"];
+function kindOf(file) {
+    const ext = /\.([a-z]+)$/i.exec(file.name)?.[1]?.toLowerCase() ?? "";
+    return { pdf: "PDF", docx: "Word", xlsx: "Excel", eml: "Email", heic: "iPhone photo", heif: "iPhone photo" }[ext] ?? "Bill";
+}
 const EMPTY = {
     vendor: null,
     bill_date: null,
@@ -67,6 +81,7 @@ export default function NewExpensePage() {
     const [queuedCount, setQueuedCount] = useState(0);
     const [syncing, setSyncing] = useState(false);
     const [readingPreview, setReadingPreview] = useState(null);
+    const [readingKind, setReadingKind] = useState("Bill");
     const [dragging, setDragging] = useState(false);
     const cameraInput = useRef(null);
     const fileInput = useRef(null);
@@ -122,24 +137,45 @@ export default function NewExpensePage() {
                 URL.revokeObjectURL(readingPreview);
         };
     }, [readingPreview]);
+    /** Several bills chosen at once are read one after another; each is checked before the next. */
+    const [waiting, setWaiting] = useState([]);
+    function handleFiles(list) {
+        const files = Array.from(list ?? []);
+        if (!files.length)
+            return;
+        setWaiting(files.slice(1));
+        void handleFile(files[0]);
+    }
+    function nextBill() {
+        const [file, ...rest] = waiting;
+        setPrefill(null);
+        setWaiting(rest);
+        if (file)
+            void handleFile(file);
+        else
+            setStep("pick");
+    }
     async function handleFile(file) {
         setError(null);
         setInfo(null);
-        if (!ACCEPT.split(",").includes(file.type)) {
-            setError("Use a JPG, PNG or WebP photo, or a PDF. iPhone HEIC photos: set the camera to 'Most Compatible'.");
+        if (!EXTENSIONS.test(file.name) && !SHOWABLE.includes(file.type)) {
+            setError(`${file.name}: use a photo (JPG, PNG, WebP, HEIC), a PDF, a Word or Excel file, or an email (.eml).`);
+            setStep("pick");
             return;
         }
         if (file.size > 10 * 1024 * 1024) {
-            setError("Files must be under 10 MB.");
+            setError(`${file.name}: files must be under 10 MB.`);
+            setStep("pick");
             return;
         }
         if (!navigator.onLine) {
             setOfflineFile(file);
-            setReadingPreview(file.type.startsWith("image/") ? URL.createObjectURL(file) : null);
+            setReadingPreview(SHOWABLE.includes(file.type) ? URL.createObjectURL(file) : null);
             setStep("offline");
             return;
         }
-        setReadingPreview(file.type.startsWith("image/") ? URL.createObjectURL(file) : null);
+        setReadingKind(kindOf(file));
+        setReadingPreview(SHOWABLE.includes(file.type) ? URL.createObjectURL(file) : null);
         setStep("reading");
         setProgress("Uploading the bill…");
         let receipt;
@@ -154,12 +190,12 @@ export default function NewExpensePage() {
                 setStep("offline");
                 return;
             }
-            setError(err.message);
+            setError(`${file.name}: ${err.message}`);
             setStep("pick");
             return;
         }
         if (receipt.duplicate_warning) {
-            setError(receipt.duplicate_warning);
+            setError(`${file.name}: ${receipt.duplicate_warning}`);
             setStep("pick");
             return;
         }
@@ -184,7 +220,8 @@ export default function NewExpensePage() {
             gate,
             cloudNote,
             receipt,
-            previewUrl: URL.createObjectURL(file),
+            // What the server kept: an iPhone photo becomes JPEG, an emailed bill its attachment.
+            previewUrl: `/api/receipts/${String(receipt.id)}/file`,
         });
         setStep("confirm");
     }
@@ -218,9 +255,16 @@ export default function NewExpensePage() {
             setError(err instanceof Error ? err.message : "Could not save offline.");
         }
     }
+    function startManual() {
+        setError(null);
+        setWaiting([]);
+        setPrefill({ extraction: EMPTY, source: "manual", gate: null, cloudNote: null, receipt: null, previewUrl: null });
+        setStep("confirm");
+    }
     function reset() {
         setPrefill(null);
         setOfflineFile(null);
+        setWaiting([]);
         setStep("pick");
     }
     return (<div>
@@ -245,9 +289,7 @@ export default function NewExpensePage() {
           <div onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => { setDragging(false); }} onDrop={(e) => {
                 e.preventDefault();
                 setDragging(false);
-                const file = e.dataTransfer.files[0];
-                if (file)
-                    void handleFile(file);
+                handleFiles(e.dataTransfer.files);
             }} className={`flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-dashed px-6 py-12 text-center transition-colors ${dragging ? "border-accent bg-accent-soft/60" : "border-line-strong bg-surface hover:border-accent/50"}`}>
             <div aria-hidden="true" className={`relative mb-6 h-[84px] w-[120px] transition-transform duration-300 ${dragging ? "-translate-y-1.5" : ""}`}>
               <div className="torn-edge absolute left-2 top-2 h-[72px] w-[56px] -rotate-[8deg] rounded-t-[4px] border border-b-0 border-line-strong/60 bg-paper"/>
@@ -262,8 +304,10 @@ export default function NewExpensePage() {
                 <UploadIcon width={15} height={15}/>
               </span>
             </div>
-            <p className="text-base font-semibold tracking-[-0.01em]">Drop the bill here</p>
-            <p className="mt-1 text-sm text-muted">A photo or a PDF, up to 10 MB. XPNS reads it and fills the form.</p>
+            <p className="text-base font-semibold tracking-[-0.01em]">Drop bills here</p>
+            <p className="mt-1 max-w-md text-sm text-muted">
+              Photos (JPG, PNG, WebP, iPhone HEIC), PDFs, Word or Excel files, or a forwarded email (.eml). Up to 10 MB each. Choose several at once and check them one by one.
+            </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               <Button type="button" onClick={() => cameraInput.current?.click()}>
                 <CameraIcon /> Take a photo
@@ -274,6 +318,11 @@ export default function NewExpensePage() {
             </div>
             {error ? (<div className="mt-6 w-full max-w-md text-left">
                 <Notice tone="error">{error}</Notice>
+              </div>) : null}
+            {waiting.length ? (<div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm">
+                <span className="text-muted">{waiting.length} more {waiting.length === 1 ? "bill" : "bills"} waiting.</span>
+                <Button type="button" size="sm" variant="secondary" onClick={nextBill}>Continue with the next</Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => { setWaiting([]); setError(null); }}>Drop them</Button>
               </div>) : null}
           </div>
 
@@ -287,20 +336,30 @@ export default function NewExpensePage() {
                     </li>))}
               </ol>
             </Card>
+            <button type="button" onClick={startManual} className="lift group flex items-center gap-3 rounded-xl border border-line bg-surface p-4 text-left shadow-card hover:border-line-strong">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-sunken text-muted ring-1 ring-inset ring-line transition-colors group-hover:text-brand-blue">
+                <PencilIcon />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">No bill?</span>
+                <span className="block text-xs text-muted">Auto fare, tip, parking: enter it by hand.</span>
+              </span>
+            </button>
           </div>
 
-          <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => e.target.files?.[0] && void handleFile(e.target.files[0])}/>
-          <input ref={fileInput} type="file" accept={ACCEPT} className="sr-only" onChange={(e) => e.target.files?.[0] && void handleFile(e.target.files[0])}/>
+          <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }}/>
+          <input ref={fileInput} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }}/>
         </div>) : null}
 
       {step === "reading" ? (<Card className="flex flex-col items-center gap-8 px-6 py-12 sm:flex-row sm:justify-center sm:gap-12">
           <div className="relative h-[260px] w-[190px] overflow-hidden rounded-lg border border-line bg-sunken">
-            {readingPreview ? (<img src={readingPreview} alt="" className="size-full object-cover"/>) : (<div className="flex size-full items-center justify-center text-xs text-subtle">PDF</div>)}
+            {readingPreview ? (<img src={readingPreview} alt="" className="size-full object-cover"/>) : (<div className="flex size-full items-center justify-center text-xs text-subtle">{readingKind}</div>)}
             <div className="scan-line absolute inset-x-0 h-0.5 bg-signal" aria-hidden="true"/>
           </div>
           <div className="max-w-xs text-center sm:text-left" role="status">
             <p className="text-base font-semibold tracking-[-0.01em]">{progress}</p>
             <p className="mt-1.5 text-sm text-muted">Usually under ten seconds. You check every field before anything is submitted.</p>
+            {waiting.length ? <p className="mt-3 text-sm font-medium text-accent">{waiting.length} more {waiting.length === 1 ? "bill" : "bills"} after this one.</p> : null}
           </div>
         </Card>) : null}
 
@@ -335,7 +394,7 @@ export default function NewExpensePage() {
           </form>
         </Card>) : null}
 
-      {step === "confirm" && prefill ? (<ConfirmForm prefill={prefill} onCancel={reset}/>) : null}
+      {step === "confirm" && prefill ? (<ConfirmForm key={prefill.receipt?.id ?? "manual"} prefill={prefill} onCancel={waiting.length ? nextBill : reset} onNext={waiting.length ? nextBill : null} waiting={waiting.length}/>) : null}
 
       {step === "pick" ? (<p className="mt-6 text-sm text-muted">
           Already saved a draft? Find it in <Link to="/" className="text-accent underline">My expenses</Link>.
