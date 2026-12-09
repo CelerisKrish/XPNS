@@ -23,7 +23,7 @@ export function Dialog({ title, description, children, confirm, tone = "primary"
         }} onClick={(e) => {
             if (e.target === e.currentTarget && !busy)
                 onClose();
-        }} className="pop-in m-auto w-[calc(100%-2rem)] max-w-[440px] overflow-hidden rounded-xl border border-line bg-surface p-0 text-foreground shadow-[0_24px_64px_-16px_rgb(8_22_42/0.35)] backdrop:bg-[#0b2429]/45 backdrop:backdrop-blur-[2px]">
+        }} className="pop-in m-auto w-[calc(100%-2rem)] max-w-[440px] overflow-hidden rounded-xl border border-line bg-surface p-0 text-foreground shadow-[0_24px_64px_-16px_rgb(8_22_42/0.35)] backdrop:bg-[#091834]/50 backdrop:backdrop-blur-[2px]">
       <form onSubmit={submit}>
         <div className="px-5 pb-5 pt-5">
           <h2 id={titleId} className="text-[16px] font-semibold tracking-[-0.012em]">

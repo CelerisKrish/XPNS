@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { LogoMark } from "@/components/brand/logo";
+import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { ArrowRightIcon, LockIcon, MailIcon } from "@/components/ui/icons";
@@ -113,7 +113,7 @@ function Story() {
     }, []);
     return (<div className="relative w-full max-w-[480px]" aria-hidden="true">
       {/* The bill itself, tucked behind the card. */}
-      <div className="absolute -right-10 -top-[150px] w-[168px] rotate-[6deg] xl:-right-24">
+      <div className="float absolute -right-10 -top-[150px] w-[168px] rotate-[6deg] xl:-right-24">
         <div className="torn-edge relative overflow-hidden rounded-t-[5px] bg-[#f7f4ec] px-4 pb-7 pt-4 font-mono text-[9.5px] leading-[1.55] text-[#2b3335]/75 shadow-[0_30px_60px_-24px_rgb(0_0_0/0.65)]">
           {stage === 1 ? <span className="scan-line absolute inset-x-0 h-[2px] bg-signal/80"/> : null}
           <p className="text-center font-sans text-[10px] font-semibold tracking-[0.1em] text-[#13201f]">VAISHALI</p>
@@ -136,7 +136,7 @@ function Story() {
         </div>
       </div>
 
-      <div className="relative overflow-hidden rounded-xl border border-white/[0.13] bg-[#0e2b32] shadow-[0_24px_60px_-28px_rgb(0_0_0/0.8)]">
+      <div className="relative overflow-hidden rounded-xl border border-white/[0.13] bg-[#102a52]/90 backdrop-blur-sm shadow-[0_24px_60px_-28px_rgb(0_0_0/0.8)]">
         <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
           <span className="flex items-center gap-2 font-mono text-[12px] text-white/70">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2">
@@ -154,7 +154,7 @@ function Story() {
 
       <div className="mt-5">
         <div className="flex gap-1.5">
-          {STAGES.map((s, i) => (<span key={s} className={`h-[3px] flex-1 rounded-full transition-colors duration-500 ${i < stage ? "bg-white/40" : i === stage ? "bg-signal" : "bg-white/[0.12]"}`}/>))}
+          {STAGES.map((s, i) => (<span key={s} className={`h-[3px] flex-1 rounded-full transition-colors duration-500 ${i < stage ? "bg-white/40" : i === stage ? "bg-gradient-brand shadow-[0_0_10px_rgb(0_191_255/0.7)]" : "bg-white/[0.12]"}`}/>))}
         </div>
         <div className="mt-2.5 flex justify-between text-[12.5px]">
           <span className="text-white/75">{STAGES[stage]}</span>
@@ -188,15 +188,14 @@ export default function LoginPage() {
     return (<main className="grid min-h-screen bg-surface lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <section className="brand-panel relative hidden flex-col justify-between overflow-hidden p-[52px] text-white lg:flex">
         <div className="flex items-center gap-2.5">
-          <LogoMark size={32} className="[--brand-ink:#ffffff] [--brand-paper:#0b2429]"/>
-          <span className="text-[15px] font-semibold tracking-[0.06em]">XPNS</span>
+          <Logo onDark/>
         </div>
 
         <div className="max-w-[480px]">
-          <h2 className="text-[36px] font-semibold leading-[1.12] tracking-[-0.028em]">
+          <h2 className="text-[40px] font-bold leading-[1.1] tracking-[-0.035em]">
             From paper bill to Excel,
             <br />
-            <span className="text-white/55">without typing a thing.</span>
+            <span className="text-gradient">without typing a thing.</span>
           </h2>
           <p className="mt-4 max-w-[380px] text-[15px] leading-relaxed text-white/[0.62]">
             XPNS reads every bill, checks the numbers and fills the Celeris reimbursement form. The founder approves each one.
@@ -212,11 +211,10 @@ export default function LoginPage() {
         </div>
       </section>
 
-      <section className="relative flex flex-col px-6 py-8 sm:px-10">
+      <section className="app-canvas relative flex flex-col px-6 py-8 sm:px-10">
         <div className="flex items-center justify-between lg:justify-end">
           <span className="flex items-center gap-2.5 lg:hidden">
-            <LogoMark size={30}/>
-            <span className="text-[15px] font-semibold tracking-[0.06em]">XPNS</span>
+            <Logo />
           </span>
           <span className="text-[13px] text-subtle">
             Need access? <span className="font-medium text-foreground">Ask the founder</span>
@@ -225,7 +223,7 @@ export default function LoginPage() {
 
         <div className="flex flex-1 items-center justify-center py-12">
           <div className="page-enter w-full max-w-[380px]">
-            <h1 className="text-[28px] font-semibold tracking-[-0.025em] text-foreground">Sign in</h1>
+            <h1 className="text-[32px] font-bold tracking-[-0.035em] text-foreground">Sign in</h1>
             <p className="mt-1.5 text-[14.5px] text-muted">Welcome back. Your bills are waiting where you left them.</p>
 
             <form onSubmit={onSubmit} className="mt-9 space-y-5">

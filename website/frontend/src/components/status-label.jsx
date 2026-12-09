@@ -1,11 +1,11 @@
 import { STATUS_LABEL } from "@/lib/format";
 const color = {
-    draft: "text-muted",
-    submitted: "text-[#0b7fa8]",
-    sent_back: "text-warning",
-    approved: "text-accent",
-    rejected: "text-danger",
-    paid: "text-success",
+    draft: "text-muted bg-sunken ring-line-strong/60",
+    submitted: "text-[#0277b0] bg-[#e3f6fd] ring-[#b4e6f9]",
+    sent_back: "text-[#b45f08] bg-[#fff3e2] ring-[#f9d9ad]",
+    approved: "text-[#2a55d6] bg-[#ebf0ff] ring-[#c8d6fd]",
+    rejected: "text-danger bg-[#ffeeec] ring-[#f9c9c4]",
+    paid: "text-[#0b8456] bg-[#e5f7ef] ring-[#b6e6cf]",
 };
 /** How far along the claim is, drawn as a circle that fills up: empty, half, full, full with a tick. */
 function Progress({ status }) {
@@ -20,7 +20,7 @@ function Progress({ status }) {
     </svg>);
 }
 export function StatusLabel({ status }) {
-    return (<span className={`inline-flex items-center gap-2 text-sm font-medium ${color[status]}`}>
+    return (<span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-[12.5px] font-semibold ring-1 ring-inset ${color[status]}`}>
       <Progress status={status}/>
       {STATUS_LABEL[status]}
     </span>);

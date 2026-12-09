@@ -3,9 +3,9 @@ import { useState } from "react";
 import { useUser } from "@/components/auth";
 import { ExpenseTable } from "@/components/expense/expense-table";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { BackLink, Card, CardHeader, Detail, Details, Empty, PageHeader, SectionHeading, Stat, StatRow } from "@/components/ui/card";
+import { Card, CardHeader, Detail, Details, Empty, PageHeader, SectionHeading, Stat, StatRow } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
-import { PlusIcon } from "@/components/ui/icons";
+import { AlertIcon, CheckCircleIcon, PlusIcon, ReceiptIcon, WalletIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
 import { ListSkeleton } from "@/components/ui/skeleton";
@@ -39,14 +39,14 @@ export default function TripPage() {
         !mine ? trip.owner_name : "",
     ].filter(Boolean);
     return (<div>
-      <PageHeader eyebrow={<BackLink to="/trips">Trips · {PHASE_LABEL[tripPhase(trip)]}</BackLink>} title={trip.name} description={details.join(" · ")} actions={mine ? (<ButtonLink to={`/expenses/new?trip=${trip.id}`}>
+      <PageHeader eyebrow={PHASE_LABEL[tripPhase(trip)]} title={trip.name} description={details.join(" · ")} actions={mine ? (<ButtonLink to={`/expenses/new?trip=${trip.id}`}>
               <PlusIcon /> Add a bill
             </ButtonLink>) : null}/>
 
       <StatRow>
-        <Stat primary label="Spent on this trip" value={<Money value={trip.total_inr}/>} detail={`${String(trip.expense_count)} ${trip.expense_count === 1 ? "bill" : "bills"}`}/>
-        <Stat label="Cash advance received" value={<Money value={trip.advance_inr}/>}/>
-        <Stat label={balance >= 0 ? "Company owes" : "To return to the company"} value={<Money value={Math.abs(balance)}/>}/>
+        <Stat icon={ReceiptIcon} tone="slate" label="Spent" sub="On this trip" value={<Money value={trip.total_inr} animate/>} foot={`${String(trip.expense_count)} ${trip.expense_count === 1 ? "bill" : "bills"}`}/>
+        <Stat icon={WalletIcon} tone="blue" label="Cash advance" sub="Received" value={<Money value={trip.advance_inr} animate/>} foot={`${String(advances.length)} ${advances.length === 1 ? "advance" : "advances"}`}/>
+        <Stat icon={balance >= 0 ? CheckCircleIcon : AlertIcon} tone={balance >= 0 ? "green" : "amber"} label={balance >= 0 ? "Company owes" : "To return"} sub="Spent less advance" value={<Money value={Math.abs(balance)} animate/>} foot={balance >= 0 ? "Paid with the month's claim" : "Back to the company"}/>
       </StatRow>
 
       {trip.project_client || trip.purpose ? (<Card>

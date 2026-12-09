@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { mutate } from "swr";
 import { useAuth } from "@/components/auth";
-import { Logo, LogoMark } from "@/components/brand/logo";
+import { Logo, LogoLoader } from "@/components/brand/logo";
 import { Button, Kbd } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { CheckIcon } from "@/components/ui/icons";
@@ -272,9 +272,7 @@ export default function WelcomePage() {
             void navigate("/login", { replace: true });
     }, [loading, user, navigate]);
     if (!user) {
-        return (<div className="flex min-h-screen items-center justify-center">
-        <LogoMark size={36} className="skeleton !bg-transparent"/>
-      </div>);
+        return (<LogoLoader />);
     }
     const admin = user.role === "admin";
     const last = step === STEPS.length - 1;
@@ -289,8 +287,7 @@ export default function WelcomePage() {
       {/* Progress rail */}
       <aside className="brand-panel relative hidden flex-col justify-between overflow-hidden px-10 py-10 text-white lg:flex">
         <div className="flex items-center gap-2.5">
-          <LogoMark size={32} className="[--brand-ink:#ffffff] [--brand-paper:#0b2429]"/>
-          <span className="text-[15px] font-semibold tracking-[0.06em]">XPNS</span>
+          <Logo onDark/>
         </div>
         <ol className="relative space-y-1">
           <span aria-hidden="true" className="absolute bottom-6 left-[15px] top-6 w-px bg-white/[0.12]"/>
@@ -300,7 +297,7 @@ export default function WelcomePage() {
             return (<li key={s.title}>
                 <button type="button" disabled={i > step} onClick={() => { setStep(i); }} className="relative flex w-full items-center gap-4 rounded-lg py-3 text-left disabled:cursor-default">
                   <span className={`relative z-10 flex size-[31px] shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular transition-colors duration-300 ${current
-                    ? "border-signal bg-[#0d3b47] text-white"
+                    ? "border-signal bg-[#173a78] text-white"
                     : done
                         ? "border-white/40 bg-ink text-white"
                         : "border-white/[0.15] bg-ink text-white/40"}`}>
@@ -326,7 +323,7 @@ export default function WelcomePage() {
       {/* Content */}
       <div className="flex min-h-screen flex-col">
         <header className="flex items-center justify-between px-5 pt-5 sm:px-10 sm:pt-8 lg:justify-end">
-          <Logo size={26} className="lg:hidden"/>
+          <Logo className="lg:hidden"/>
           <button type="button" onClick={() => void finish(admin ? "/admin" : "/")} className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline">
             Skip intro
           </button>
@@ -339,7 +336,7 @@ export default function WelcomePage() {
 
         <main className="flex flex-1 items-start px-5 py-10 sm:px-10 lg:items-center lg:px-16 xl:px-24">
           <div key={step} className="page-enter w-full max-w-3xl">
-            <p className="mb-4 text-[13px] font-medium text-[#0b7fa8]">
+            <p className="mb-4 text-[13px] font-medium text-brand-blue">
               Step {step + 1} of {STEPS.length}
             </p>
             {step === 0 ? <WelcomeStep user={user}/> : null}

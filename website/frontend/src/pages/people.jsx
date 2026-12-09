@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader, Stat, StatRow } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
-import { PlusIcon } from "@/components/ui/icons";
+import { CheckCircleIcon, LockIcon, PlusIcon, UsersIcon } from "@/components/ui/icons";
+import { Count } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
 import { PasswordStrength } from "@/components/ui/password";
 import { ListSkeleton } from "@/components/ui/skeleton";
@@ -64,7 +65,7 @@ function People() {
         await mutate();
     }
     return (<div>
-      <PageHeader eyebrow="Founder" title="People" description="Only people listed here can sign in. Each person gets their own password." actions={adding ? null : (<Button type="button" onClick={() => { setAdding(true); }}>
+      <PageHeader title="People" description="Only people listed here can sign in. Each person gets their own password." actions={adding ? null : (<Button type="button" onClick={() => { setAdding(true); }}>
               <PlusIcon /> Add a person
             </Button>)}/>
       {adding ? (<AddPerson onCancel={() => { setAdding(false); }} onAdded={async (name) => {
@@ -77,9 +78,9 @@ function People() {
         </div>) : null}
 
       <StatRow>
-        <Stat primary label="Can sign in" value={people ? active : "–"} detail={active === 1 ? "person" : "people"}/>
-        <Stat label="Founders" value={people ? founders : "–"} detail="approve bills"/>
-        <Stat label="Deactivated" value={people ? people.length - active : "–"} detail="cannot sign in"/>
+        <Stat icon={UsersIcon} tone="blue" label="Can sign in" sub="Active accounts" value={people ? <Count value={active}/> : "–"} foot={active === 1 ? "1 person" : `${String(active)} people`}/>
+        <Stat icon={CheckCircleIcon} tone="green" label="Founders" sub="Approve bills" value={people ? <Count value={founders}/> : "–"} foot="See every bill"/>
+        <Stat icon={LockIcon} tone="red" label="Deactivated" sub="Cannot sign in" value={people ? <Count value={people.length - active}/> : "–"} foot="Bills kept on record"/>
       </StatRow>
       <Card className="overflow-hidden">
         <CardHeader title="Everyone" description="Sorted by name. Deactivated people stay listed so their bills keep a name."/>

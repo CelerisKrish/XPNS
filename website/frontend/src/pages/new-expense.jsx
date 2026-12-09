@@ -4,7 +4,7 @@ import { useUser } from "@/components/auth";
 import { ConfirmForm } from "@/components/expense/confirm-form";
 import { Button } from "@/components/ui/button";
 import { CameraIcon, PencilIcon, UploadIcon } from "@/components/ui/icons";
-import { BackLink, Card, CardHeader, PageHeader } from "@/components/ui/card";
+import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { ApiError, api } from "@/lib/api";
 import { useMyTrips } from "@/lib/use-trips";
@@ -39,7 +39,7 @@ function FlowSteps({ step }) {
     return (<ol className="flex items-center gap-2 text-[13px]" aria-label="Progress">
       {FLOW.map((f, i) => (<li key={f.key} className="flex items-center gap-2" aria-current={i === at ? "step" : undefined}>
           {i > 0 ? <span aria-hidden="true" className={`h-px w-5 ${i <= at ? "bg-accent" : "bg-line-strong"}`}/> : null}
-          <span className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular transition-colors ${i < at ? "bg-accent text-white" : i === at ? "bg-signal/15 text-[#0b7fa8] ring-1 ring-signal/60" : "border border-line-strong text-subtle"}`}>
+          <span className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular transition-colors ${i < at ? "bg-accent text-white" : i === at ? "bg-signal/15 text-brand-blue ring-1 ring-signal/60" : "border border-line-strong text-subtle"}`}>
             {i < at ? "✓" : i + 1}
           </span>
           <span className={i === at ? "font-medium" : "text-muted"}>{f.label}</span>
@@ -134,7 +134,7 @@ export default function NewExpensePage() {
         setStep("pick");
     }
     return (<div>
-      <PageHeader eyebrow={<BackLink to="/">My expenses</BackLink>} title="Add a bill" description="Take a photo or upload the bill. XPNS fills in the details; you check them before submitting." actions={<FlowSteps step={step}/>}/>
+      <PageHeader title="Add a bill" description="Take a photo or upload the bill. XPNS fills in the details; you check them before submitting." actions={<FlowSteps step={step}/>}/>
 
       {step === "pick" ? (<div className="grid gap-4 lg:grid-cols-[1fr_280px]">
           <div onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => { setDragging(false); }} onDrop={(e) => {

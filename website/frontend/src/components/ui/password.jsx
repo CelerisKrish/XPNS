@@ -12,7 +12,7 @@ export function PasswordInput({ leading, ...props }) {
       <span className="relative block">
         {leading ? <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-subtle">{leading}</span> : null}
         <Input {...props} type={visible ? "text" : "password"} onKeyUp={watchCaps} onKeyDown={watchCaps} className={`pr-11 ${leading ? "pl-10" : ""} ${props.className ?? ""}`}/>
-        <button type="button" onClick={() => { setVisible((v) => !v); }} aria-label={visible ? "Hide password" : "Show password"} aria-pressed={visible} className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-subtle hover:text-foreground">
+        <button type="button" onClick={() => { setVisible((v) => !v); }} aria-label={visible ? "Hide password" : "Show password"} aria-pressed={visible} className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-subtle hover:text-foreground">
           {visible ? <EyeOffIcon width={17} height={17}/> : <EyeIcon width={17} height={17}/>}
         </button>
       </span>

@@ -1,77 +1,119 @@
 import { Link, useLocation, useNavigate } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "./auth";
-import { Logo, LogoMark } from "./brand/logo";
+import { Logo, LogoLoader } from "./brand/logo";
 import { CommandMenu, isTyping } from "./command-menu";
 import { Avatar } from "./ui/avatar";
 import { Kbd } from "./ui/button";
-import { ArrowRightIcon, BriefcaseIcon, DownloadIcon, InboxIcon, KeyIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UsersIcon, } from "./ui/icons";
+import { ArrowRightIcon, BriefcaseIcon, ChevronDownIcon, ChevronRightIcon, DownloadIcon, HelpIcon, HomeIcon, InboxIcon, KeyIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
 import { useApi } from "@/lib/use-api";
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
-function NavLink({ item, active, onNavigate }) {
+function NavLink({ item, onNavigate }) {
     const Icon = item.icon;
-    return (<Link to={item.href} onClick={onNavigate} aria-current={active ? "page" : undefined} className={`group relative flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors ${active ? "bg-white/[0.09] font-medium text-white" : "text-white/65 hover:bg-white/[0.05] hover:text-white"}`}>
-      {active ? <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-signal" aria-hidden="true"/> : null}
-      <Icon className={active ? "text-signal" : "text-white/45 transition-colors group-hover:text-white/75"}/>
+    return (<Link to={item.href} onClick={onNavigate} aria-current={item.active ? "page" : undefined} className={`group relative mx-3 flex h-11 items-center gap-3.5 rounded-lg px-3.5 text-[14.5px] transition-[background-color,color] duration-200 ${item.active
+            ? "bg-gradient-to-r from-[#00bfff]/[0.18] via-[#2f6bff]/[0.10] to-transparent font-semibold text-white"
+            : "font-medium text-white/70 hover:bg-white/[0.05] hover:text-white"}`}>
+      {item.active ? (<span className="absolute -left-3 inset-y-1.5 w-[3px] rounded-r-full bg-gradient-to-b from-[#00bfff] to-[#2f6bff] shadow-[0_0_12px_rgb(0_191_255/0.8)]" aria-hidden="true"/>) : null}
+      <Icon width={19} height={19} className={`transition-[color,transform] duration-200 ${item.active ? "text-signal" : "text-white/50 group-hover:translate-x-0.5 group-hover:text-white/85"}`}/>
       <span className="flex-1">{item.label}</span>
-      {item.count ? (<span className={`text-xs tabular ${active ? "text-signal" : "text-white/55"}`} aria-label={`${String(item.count)} waiting`}>
+      {item.count ? (<span className="min-w-6 rounded-full bg-signal/15 px-2 py-0.5 text-center text-[11.5px] font-semibold text-signal tabular" aria-label={`${String(item.count)} waiting`}>
           {item.count}
         </span>) : null}
     </Link>);
 }
-/** The signed-in person, with their account actions in a small menu. */
-function AccountMenu({ onNavigate }) {
-    const { user, signOut } = useAuth();
-    const [open, setOpen] = useState(false);
+function NavGroup({ title, items, onNavigate }) {
+    return (<div>
+      <p className="px-6 pb-2 font-display text-[10.5px] font-bold uppercase tracking-[0.16em] text-white/40">{title}</p>
+      {items.map((item) => (<NavLink key={item.href} item={item} onNavigate={onNavigate}/>))}
+    </div>);
+}
+/** Closes a popover on an outside click or Escape. */
+function useDismiss(open, close) {
     const box = useRef(null);
     useEffect(() => {
         if (!open)
             return;
-        const close = (event) => {
+        const handler = (event) => {
             if (event instanceof KeyboardEvent ? event.key === "Escape" : !box.current?.contains(event.target))
-                setOpen(false);
+                close();
         };
-        document.addEventListener("mousedown", close);
-        document.addEventListener("keydown", close);
+        document.addEventListener("mousedown", handler);
+        document.addEventListener("keydown", handler);
         return () => {
-            document.removeEventListener("mousedown", close);
-            document.removeEventListener("keydown", close);
+            document.removeEventListener("mousedown", handler);
+            document.removeEventListener("keydown", handler);
         };
-    }, [open]);
+    }, [open, close]);
+    return box;
+}
+/** The signed-in person at the right of the top bar, with their account actions below. */
+function AccountMenu() {
+    const { user, signOut } = useAuth();
+    const [open, setOpen] = useState(false);
+    const box = useDismiss(open, () => { setOpen(false); });
     if (!user)
         return null;
     const item = "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-muted hover:bg-sunken hover:text-foreground";
-    const pick = () => {
-        setOpen(false);
-        onNavigate?.();
-    };
+    const pick = () => { setOpen(false); };
     return (<div ref={box} className="relative">
-      {open ? (<div role="menu" className="pop-in absolute inset-x-0 bottom-full mb-2 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
-          <Link role="menuitem" to="/account" onClick={pick} className={item}>
-            <KeyIcon className="text-subtle"/>
-            Change password
-          </Link>
-          <Link role="menuitem" to="/welcome" onClick={pick} className={item}>
-            <ArrowRightIcon className="text-subtle"/>
-            Show the welcome again
-          </Link>
-          <div className="my-1 border-t border-line"/>
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen((v) => !v); }} className="flex items-center gap-3 rounded-lg py-1.5 pl-1.5 pr-2 text-left transition-colors hover:bg-sunken">
+        <Avatar name={user.full_name} size={36} solid/>
+        <span className="hidden min-w-0 lg:block">
+          <span className="block max-w-40 truncate font-display text-[14px] font-bold leading-tight">{user.full_name}</span>
+          <span className="block max-w-40 truncate text-[12.5px] leading-tight text-muted">
+            {user.role === "admin" ? "Founder" : user.designation || "Employee"}
+          </span>
+        </span>
+        <ChevronDownIcon width={16} height={16} className={`text-subtle transition-transform ${open ? "rotate-180" : ""}`}/>
+      </button>
+      {open ? (<div role="menu" className="pop-in absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
+          <div className="border-b border-line px-3 pb-3 pt-2">
+            <p className="truncate text-sm font-semibold">{user.full_name}</p>
+            <p className="truncate text-xs text-muted">{user.email}</p>
+          </div>
+          <div className="pt-1.5">
+            <Link role="menuitem" to="/account" onClick={pick} className={item}>
+              <UserIcon className="text-subtle"/>
+              Account
+            </Link>
+            <Link role="menuitem" to="/account" onClick={pick} className={item}>
+              <KeyIcon className="text-subtle"/>
+              Change password
+            </Link>
+            <Link role="menuitem" to="/welcome" onClick={pick} className={item}>
+              <ArrowRightIcon className="text-subtle"/>
+              Show the welcome again
+            </Link>
+          </div>
+          <div className="my-1.5 border-t border-line"/>
           <button role="menuitem" type="button" onClick={() => void signOut()} className={item}>
             <LogoutIcon className="text-subtle"/>
             Sign out
           </button>
         </div>) : null}
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen((v) => !v); }} className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-white transition-colors hover:bg-white/[0.06]">
-        <Avatar name={user.full_name} onDark/>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{user.full_name}</span>
-          <span className="block truncate text-xs text-white/55">{user.designation || user.email}</span>
-        </span>
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="shrink-0 text-white/45">
-          <path d="m4 5.5 3-3 3 3M4 8.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
-      </button>
     </div>);
+}
+/** Where the page sits, from home down: shown at the left of the top bar. */
+function crumbs(pathname, isAdmin) {
+    if (pathname === "/")
+        return [{ label: "My expenses" }];
+    if (pathname === "/expenses/new")
+        return [{ label: "My expenses", to: "/" }, { label: "Add a bill" }];
+    if (/^\/expenses\/\d+/.test(pathname))
+        return [isAdmin ? { label: "Bills", to: "/admin" } : { label: "My expenses", to: "/" }, { label: "Bill" }];
+    if (pathname === "/trips")
+        return [{ label: "Trips" }];
+    if (/^\/trips\/\d+/.test(pathname))
+        return [{ label: "Trips", to: "/trips" }, { label: "Trip" }];
+    if (pathname === "/downloads")
+        return [{ label: "Downloads" }];
+    if (pathname === "/account")
+        return [{ label: "Account" }];
+    if (pathname === "/admin")
+        return [{ label: "Approvals" }];
+    if (pathname === "/admin/people")
+        return [{ label: "People" }];
+    return [{ label: "Not found" }];
 }
 export function AppShell({ children }) {
     const { user, loading } = useAuth();
@@ -103,93 +145,129 @@ export function AppShell({ children }) {
         window.addEventListener("keydown", onKey);
         return () => { window.removeEventListener("keydown", onKey); };
     }, [navigate]);
-    if (loading || !user || !user.onboarded) {
-        return (<div className="flex min-h-screen items-center justify-center">
-        <LogoMark size={36} className="skeleton !bg-transparent"/>
-      </div>);
-    }
+    if (loading || !user || !user.onboarded)
+        return <LogoLoader />;
     // Hidden while adding a bill, and on a trip page, which has its own button that files the bill under the trip.
     const hideAddButton = pathname.startsWith("/expenses/new") || /^\/trips\/\d+/.test(pathname);
-    const isActive = (href) => (href === "/" ? pathname === "/" || /^\/expenses\/\d+/.test(pathname) : pathname.startsWith(href));
-    const adminActive = (href) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
-    const employeeNav = [
-        { href: "/", label: "My expenses", icon: ReceiptIcon },
-        { href: "/trips", label: "Trips", icon: BriefcaseIcon },
-        { href: "/downloads", label: "Downloads", icon: DownloadIcon },
+    const onBill = /^\/expenses\/\d+/.test(pathname);
+    const main = [
+        { href: "/", label: "My expenses", icon: ReceiptIcon, active: pathname === "/" || (onBill && !isAdmin) },
+        { href: "/expenses/new", label: "Add a bill", icon: PlusIcon, active: pathname === "/expenses/new" },
+        { href: "/trips", label: "Trips", icon: BriefcaseIcon, active: pathname.startsWith("/trips") },
     ];
-    const adminNav = [
-        { href: "/admin", label: "Approvals", icon: InboxIcon, count: waiting },
-        { href: "/admin/people", label: "People", icon: UsersIcon },
+    const records = [{ href: "/downloads", label: "Downloads", icon: DownloadIcon, active: pathname === "/downloads" }];
+    const founder = [
+        { href: "/admin", label: "Approvals", icon: InboxIcon, count: waiting, active: pathname === "/admin" || (onBill && isAdmin) },
+        { href: "/admin/people", label: "People", icon: UsersIcon, active: pathname.startsWith("/admin/people") },
     ];
-    const search = (<button type="button" onClick={() => { setPaletteOpen(true); }} className="flex h-9 w-full items-center gap-2.5 rounded-md border border-white/[0.12] bg-white/[0.05] px-3 text-sm text-white/55 transition-colors hover:border-white/20 hover:text-white/80">
-      <SearchIcon width={16} height={16}/>
-      <span className="flex-1 text-left">Search</span>
-      <span className="flex gap-0.5">
-        <Kbd>{isMac ? "⌘" : "Ctrl"}</Kbd>
-        <Kbd>K</Kbd>
-      </span>
-    </button>);
-    const nav = (<nav className="flex flex-col gap-6" aria-label="Main">
-      <Link to="/expenses/new" onClick={close} className="group flex h-10 items-center gap-2.5 rounded-md bg-white px-3 text-sm font-semibold text-accent shadow-card transition-colors hover:bg-white/90">
-        <PlusIcon />
-        <span className="flex-1">Add a bill</span>
-        <Kbd className="hidden md:inline-flex">N</Kbd>
-      </Link>
-      <div className="space-y-0.5">
-        {employeeNav.map((item) => (<NavLink key={item.href} item={item} active={isActive(item.href)} onNavigate={close}/>))}
-      </div>
-      {isAdmin ? (<div className="space-y-0.5">
-          <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.1em] text-white/40">Founder</p>
-          {adminNav.map((item) => (<NavLink key={item.href} item={item} active={adminActive(item.href)} onNavigate={close}/>))}
-        </div>) : null}
+    const settings = [{ href: "/account", label: "Account", icon: UserIcon, active: pathname === "/account" }];
+    const nav = (<nav className="flex flex-col gap-7 py-6" aria-label="Main">
+      <NavGroup title="Main" items={main} onNavigate={close}/>
+      <NavGroup title="Records" items={records} onNavigate={close}/>
+      {isAdmin ? <NavGroup title="Founder" items={founder} onNavigate={close}/> : null}
+      <NavGroup title="Settings" items={settings} onNavigate={close}/>
     </nav>);
-    return (<div className="min-h-screen md:grid md:grid-cols-[260px_minmax(0,1fr)]">
-      <aside className="brand-panel hidden md:sticky md:top-0 md:flex md:h-screen md:flex-col md:px-4 md:pb-4 md:pt-5">
-        <Link to="/" className="mb-6 flex px-2" aria-label="XPNS home">
-          <Logo onDark/>
+    const trail = crumbs(pathname, isAdmin);
+    return (<div className="min-h-screen md:grid md:grid-cols-[272px_minmax(0,1fr)]">
+      <aside className="nav-surface hidden md:sticky md:top-0 md:flex md:h-screen md:flex-col">
+        <Link to="/" className="flex h-[76px] shrink-0 items-center border-b border-white/[0.08] px-6" aria-label="XPNS home">
+          <Logo onDark tagline="Expense reimbursements"/>
         </Link>
-        <div className="mb-5">{search}</div>
         <div className="flex-1 overflow-y-auto">{nav}</div>
-        <div className="border-t border-white/10 pt-3">
-          <AccountMenu />
-        </div>
+        <p className="border-t border-white/[0.08] px-6 py-4 text-[12px] text-white/40">Celeris Venture Systems</p>
       </aside>
 
-      <header className="brand-panel sticky top-0 z-20 flex items-center justify-between px-4 py-2.5 md:hidden">
-        <Link to="/" aria-label="XPNS home">
-          <Logo size={26} onDark/>
-        </Link>
-        <div className="flex gap-1.5">
-          <button type="button" aria-label="Search" onClick={() => { setPaletteOpen(true); }} className="flex size-10 items-center justify-center rounded-md text-white/70 hover:bg-white/[0.06]">
-            <SearchIcon />
-          </button>
-          <button type="button" aria-expanded={menuOpen} aria-label={menuOpen ? "Close menu" : "Open menu"} onClick={() => { setMenuOpen((open) => !open); }} className="flex size-10 items-center justify-center rounded-md border border-white/[0.15] text-white/80">
-            <MenuIcon />
-          </button>
-        </div>
-      </header>
-      {menuOpen ? (<div className="fixed inset-0 top-[61px] z-20 md:hidden">
-          <div className="fade-in absolute inset-0 bg-ink/20" onClick={close} aria-hidden="true"/>
-          <div className="brand-panel pop-in relative space-y-5 px-4 pb-4 pt-5 shadow-raised">
-            {nav}
-            <div className="border-t border-white/10 pt-3">
-              <AccountMenu onNavigate={close}/>
-            </div>
+      <div className="app-canvas flex min-w-0 flex-col">
+        {/* Top bar: on phones a navy strip with the menu; from tablets up, white with the trail and the account. */}
+        <header className="nav-surface sticky top-0 z-20 flex h-[60px] items-center justify-between px-4 md:hidden">
+          <Link to="/" aria-label="XPNS home">
+            <Logo onDark/>
+          </Link>
+          <div className="flex gap-1.5">
+            <button type="button" aria-label="Search" onClick={() => { setPaletteOpen(true); }} className="flex size-10 items-center justify-center rounded-md text-white/75 hover:bg-white/[0.06]">
+              <SearchIcon />
+            </button>
+            <button type="button" aria-expanded={menuOpen} aria-label={menuOpen ? "Close menu" : "Open menu"} onClick={() => { setMenuOpen((open) => !open); }} className="flex size-10 items-center justify-center rounded-md border border-white/[0.15] text-white/85">
+              <MenuIcon />
+            </button>
           </div>
-        </div>) : null}
+        </header>
 
-      <main className={`mx-auto w-full min-w-0 max-w-6xl px-4 py-7 md:px-10 md:py-12 ${hideAddButton ? "" : "pb-28 md:pb-12"}`}>
-        <div key={pathname} className="page-enter">
-          {children}
-        </div>
-      </main>
+        <header className="sticky top-0 z-20 hidden h-[76px] items-center justify-between gap-6 border-b border-line/80 bg-white/75 px-8 backdrop-blur-xl backdrop-saturate-150 md:flex lg:px-10">
+          <nav aria-label="You are here" className="flex min-w-0 items-center gap-2.5 text-[14.5px]">
+            <Link to="/" aria-label="Home" className="text-subtle transition-colors hover:text-foreground">
+              <HomeIcon width={18} height={18}/>
+            </Link>
+            {trail.map((c, i) => (<span key={c.label} className="flex min-w-0 items-center gap-2.5">
+                <ChevronRightIcon width={15} height={15} className="shrink-0 text-line-strong"/>
+                {c.to ? (<Link to={c.to} className="truncate text-muted transition-colors hover:text-foreground">
+                    {c.label}
+                  </Link>) : (<span className={`truncate ${i === trail.length - 1 ? "font-semibold text-foreground" : "text-muted"}`}>{c.label}</span>)}
+              </span>))}
+          </nav>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <button type="button" onClick={() => { setPaletteOpen(true); }} className="hidden h-10 w-60 items-center gap-2.5 rounded-lg border border-line-strong/80 bg-surface px-3 text-sm text-subtle shadow-card transition-colors hover:border-line-strong hover:text-muted lg:flex">
+              <SearchIcon width={16} height={16}/>
+              <span className="flex-1 text-left">Search bills</span>
+              <span className="flex gap-0.5">
+                <Kbd>{isMac ? "⌘" : "Ctrl"}</Kbd>
+                <Kbd>K</Kbd>
+              </span>
+            </button>
+            <button type="button" aria-label="Search" onClick={() => { setPaletteOpen(true); }} className="flex size-10 items-center justify-center rounded-lg text-muted hover:bg-sunken hover:text-foreground lg:hidden">
+              <SearchIcon />
+            </button>
+            <Link to="/welcome" aria-label="How XPNS works" title="How XPNS works" className="flex size-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-sunken hover:text-foreground">
+              <HelpIcon width={20} height={20}/>
+            </Link>
+            {hideAddButton ? null : (<Link to="/expenses/new" className="btn-primary ml-1 flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold transition-shadow">
+                <PlusIcon width={17} height={17}/>
+                Add a bill
+              </Link>)}
+            <span className="mx-2 h-8 w-px bg-line" aria-hidden="true"/>
+            <AccountMenu />
+          </div>
+        </header>
+
+        {menuOpen ? (<div className="fixed inset-0 top-[60px] z-20 md:hidden">
+            <div className="fade-in absolute inset-0 bg-nav-2/40" onClick={close} aria-hidden="true"/>
+            <div className="nav-surface pop-in relative max-h-[calc(100vh-60px)] overflow-y-auto shadow-raised">
+              {nav}
+              <MobileAccount />
+            </div>
+          </div>) : null}
+
+        <main className={`mx-auto w-full min-w-0 max-w-[1240px] flex-1 px-4 py-7 md:px-8 md:py-10 lg:px-10 ${hideAddButton ? "" : "pb-28 md:pb-12"}`}>
+          <div key={pathname} className="page-enter">
+            {children}
+          </div>
+        </main>
+      </div>
 
       {/* On phones, adding a bill is one thumb away from every screen. */}
-      {hideAddButton || menuOpen ? null : (<Link to="/expenses/new" aria-label="Add a bill" className="fixed bottom-5 right-5 z-30 flex h-14 items-center gap-2 rounded-full bg-accent pl-5 pr-6 text-sm font-medium text-white shadow-[0_10px_30px_-8px_rgb(15_33_56/0.6)] transition-colors hover:bg-accent-strong active:translate-y-px md:hidden">
+      {hideAddButton || menuOpen ? null : (<Link to="/expenses/new" aria-label="Add a bill" className="btn-primary fixed bottom-5 right-5 z-30 flex h-14 items-center gap-2 rounded-full pl-5 pr-6 text-sm font-semibold active:translate-y-px md:hidden">
           <PlusIcon width={20} height={20}/>
           Add a bill
         </Link>)}
 
       <CommandMenu open={paletteOpen} onClose={() => { setPaletteOpen(false); }}/>
+    </div>);
+}
+/** On phones the account sits at the foot of the menu panel. */
+function MobileAccount() {
+    const { user, signOut } = useAuth();
+    if (!user)
+        return null;
+    return (<div className="flex items-center gap-3 border-t border-white/[0.08] px-6 py-4 text-white">
+      <Avatar name={user.full_name} size={36} onDark/>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold">{user.full_name}</span>
+        <span className="block truncate text-xs text-white/55">{user.email}</span>
+      </span>
+      <button type="button" onClick={() => void signOut()} className="flex h-9 items-center gap-2 rounded-md border border-white/15 px-3 text-sm text-white/85 hover:bg-white/[0.06]">
+        <LogoutIcon width={16} height={16}/>
+        Sign out
+      </button>
     </div>);
 }

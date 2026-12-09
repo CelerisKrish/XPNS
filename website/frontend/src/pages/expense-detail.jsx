@@ -5,7 +5,7 @@ import { CategorySelect } from "@/components/expense/category-select";
 import { ReceiptPreview } from "@/components/expense/receipt-preview";
 import { StatusLabel } from "@/components/status-label";
 import { Button } from "@/components/ui/button";
-import { BackLink, Card, CardHeader, Detail, Details, FormFooter, PageHeader } from "@/components/ui/card";
+import { Card, CardHeader, Detail, Details, FormFooter, PageHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
@@ -51,7 +51,7 @@ export default function ExpensePage() {
         }
     }
     return (<div>
-      <PageHeader eyebrow={<BackLink to={isAdmin && !mine ? "/admin" : "/"}>{isAdmin && !mine ? "Approvals" : "My expenses"}</BackLink>} title={expense.paid_to} description={`${formatDate(expense.bill_date)} · ${CATEGORY_LABEL[expense.category]}${isAdmin && !mine ? ` · ${expense.owner_name}` : ""}`} actions={<div className="flex flex-col items-start gap-1.5 sm:items-end">
+      <PageHeader eyebrow={<span>{isAdmin && !mine ? `Sent by ${expense.owner_name}` : "Your bill"}</span>} title={expense.paid_to} description={`${formatDate(expense.bill_date)} · ${CATEGORY_LABEL[expense.category]}${isAdmin && !mine ? ` · ${expense.owner_name}` : ""}`} actions={<div className="flex flex-col items-start gap-1.5 sm:items-end">
             <span className="text-[28px] font-semibold leading-none tracking-[-0.03em]">
               <Money value={expense.amount_inr}/>
             </span>

@@ -1,34 +1,40 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/plus-jakarta-sans";
 @import "@fontsource-variable/geist-mono";
 
 /*
- * XPNS visual system: deep teal brand surfaces, cool white workspace, navy actions,
- * one bright cyan signal for "in progress / reading". Inter for text, tabular figures for money.
+ * XPNS visual system.
+ * Navy for structure, one electric cyan-to-blue for life, a cool white canvas lit from the top.
+ * Plus Jakarta Sans for headings and figures, Inter for everything you read in rows.
  */
 :root {
-  --background: #f6f8f8;
+  --background: #f2f5fb;
   --surface: #ffffff;
-  --surface-sunken: #f1f5f5;
-  --foreground: #0f1a1c;
-  --muted: #4a5a5c;
-  --subtle: #7a898c;
-  --line: #e6ecec;
-  --line-strong: #d3dcdc;
-  --accent: #0f2138;
-  --accent-strong: #08162a;
-  --accent-soft: #e9eff6;
+  --surface-sunken: #eef2f9;
+  --foreground: #0b1730;
+  --muted: #4b5873;
+  --subtle: #8391a9;
+  --line: #e2e8f2;
+  --line-strong: #cdd6e6;
+  --accent: #14305e;
+  --accent-strong: #0b2049;
+  --accent-soft: #e7eefc;
+  --brand-blue: #2f6bff;
   --signal: #00bfff;
-  --danger: #c4321f;
-  --warning: #b7791f;
-  --success: #0f8a5f;
-  --brand-ink: #0b2429;
-  --brand-ink-2: #10333b;
+  --danger: #d63a3a;
+  --warning: #c27410;
+  --success: #12935f;
+  --nav: #0f2347;
+  --nav-2: #091834;
+  --brand-ink: #0c1d3d;
+  --brand-ink-2: #14306a;
   --brand-paper: #f7fafa;
-  --shadow-card: 0 1px 2px rgb(15 26 28 / 0.05);
-  --shadow-raised: 0 1px 2px rgb(15 26 28 / 0.05), 0 12px 32px -16px rgb(15 26 28 / 0.2);
-  --shadow-overlay: 0 0 0 1px rgb(15 26 28 / 0.06), 0 24px 64px -24px rgb(15 26 28 / 0.35);
+  --shadow-card: 0 1px 2px rgb(11 23 48 / 0.04), 0 2px 6px -2px rgb(11 23 48 / 0.05);
+  --shadow-raised: 0 1px 2px rgb(11 23 48 / 0.05), 0 16px 36px -14px rgb(20 48 94 / 0.22);
+  --shadow-overlay: 0 0 0 1px rgb(11 23 48 / 0.06), 0 28px 70px -24px rgb(11 23 48 / 0.4);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @theme inline {
@@ -43,10 +49,13 @@
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
   --color-accent-soft: var(--accent-soft);
+  --color-brand-blue: var(--brand-blue);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
   --color-success: var(--success);
   --color-signal: var(--signal);
+  --color-nav: var(--nav);
+  --color-nav-2: var(--nav-2);
   --color-ink-2: var(--brand-ink-2);
   --color-ink: var(--brand-ink);
   --color-paper: var(--brand-paper);
@@ -55,6 +64,7 @@
   --shadow-overlay: var(--shadow-overlay);
   --ease-out: var(--ease-out);
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 }
 
@@ -74,13 +84,120 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Headings use the display face everywhere, so no page can forget it. */
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
 ::selection {
-  background: var(--accent-soft);
+  background: rgb(0 191 255 / 0.2);
   color: var(--accent-strong);
+}
+
+:focus-visible {
+  outline-color: var(--brand-blue);
 }
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* ------------------------------------------------------------------ */
+/* Surfaces                                                            */
+/* ------------------------------------------------------------------ */
+
+/* The workspace canvas: cool white, lit by two soft washes of brand colour along the top. */
+.app-canvas {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(900px 340px at 12% -120px, rgb(0 191 255 / 0.13), transparent 70%),
+    radial-gradient(800px 320px at 88% -140px, rgb(47 107 255 / 0.12), transparent 70%);
+  background-repeat: no-repeat;
+}
+
+/* The navigation: deep navy, a cyan glow behind the logo, the faintest dot grid. */
+.nav-surface {
+  background-color: var(--nav);
+  background-image:
+    radial-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1.2px),
+    radial-gradient(420px 260px at 0% 0%, rgb(0 191 255 / 0.16), transparent 70%),
+    radial-gradient(380px 300px at 100% 100%, rgb(47 107 255 / 0.14), transparent 70%),
+    linear-gradient(180deg, #13295a 0%, var(--nav) 45%, var(--nav-2) 100%);
+  background-size: 20px 20px, auto, auto, auto;
+}
+
+/* The brand surface of sign-in and welcome: the same navy, lit more strongly. */
+.brand-panel {
+  background-color: var(--nav);
+  background-image:
+    radial-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1.2px),
+    radial-gradient(70% 55% at 10% 0%, rgb(0 191 255 / 0.22), transparent 70%),
+    radial-gradient(60% 60% at 100% 100%, rgb(47 107 255 / 0.25), transparent 70%),
+    linear-gradient(160deg, #14306a 0%, var(--nav) 50%, var(--nav-2) 100%);
+  background-size: 22px 22px, auto, auto, auto;
+}
+
+/* Cyan running into blue: for the one word or bar on a screen that should glow. */
+.text-gradient {
+  background: linear-gradient(92deg, #00b4f5 0%, var(--brand-blue) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.bg-gradient-brand {
+  background-image: linear-gradient(90deg, #00bfff 0%, var(--brand-blue) 100%);
+}
+
+/* The main action: navy with a lit top edge and a soft blue shadow; a sheen passes on hover. */
+.btn-primary {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  background-image: linear-gradient(180deg, #1f4285 0%, var(--accent) 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    0 1px 2px rgb(11 23 48 / 0.2),
+    0 8px 18px -8px rgb(20 48 94 / 0.55);
+}
+.btn-primary:hover {
+  background-image: linear-gradient(180deg, #2650a0 0%, #183a74 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 1px 2px rgb(11 23 48 / 0.2),
+    0 12px 24px -10px rgb(47 107 255 / 0.6);
+}
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.22) 50%, transparent 65%);
+  transform: translateX(-120%);
+}
+.btn-primary:disabled {
+  background-image: none;
+  background-color: rgb(20 48 94 / 0.4);
+  box-shadow: none;
+}
+
+/* Cards rise a little under the pointer. */
+.lift {
+  transition:
+    transform 0.25s var(--ease-out),
+    box-shadow 0.25s var(--ease-out),
+    border-color 0.25s var(--ease-out);
+}
+.lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-raised);
 }
 
 /* The torn edge of a paper bill. */
@@ -90,57 +207,80 @@ body {
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
 }
 
-/* The brand surface: deep teal lit from the top left, with a faint dot grid. */
-.brand-panel {
-  background-color: var(--brand-ink);
-  background-image:
-    radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.2px),
-    radial-gradient(116% 88% at 16% 8%, var(--brand-ink-2) 0%, var(--brand-ink) 74%);
-  background-size: 22px 22px, auto;
-}
-
 .skeleton {
   border-radius: 6px;
-  background: var(--surface-sunken);
+  background: linear-gradient(90deg, var(--surface-sunken) 0%, #f7f9fd 50%, var(--surface-sunken) 100%);
+  background-size: 200% 100%;
 }
+
+/* ------------------------------------------------------------------ */
+/* Motion. Everything below is skipped for people who ask for less.    */
+/* ------------------------------------------------------------------ */
 
 @keyframes xpns-scan {
   from { top: 0%; }
   to { top: 100%; }
 }
-
 @keyframes xpns-enter {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
-
 @keyframes xpns-fade {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-
 @keyframes xpns-pop {
-  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
   to { opacity: 1; transform: none; }
 }
-
-@keyframes xpns-pulse {
-  50% { opacity: 0.45; }
+@keyframes xpns-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
 }
-
 @keyframes xpns-type {
   from { clip-path: inset(0 100% 0 0); }
   to { clip-path: inset(0 0 0 0); }
 }
-
 @keyframes xpns-grow {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
-
 @keyframes xpns-rise {
   from { transform: scaleY(0); }
   to { transform: scaleY(1); }
+}
+@keyframes xpns-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes xpns-sign {
+  from { stroke-dashoffset: 260; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes xpns-sheen {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(120%); }
+}
+@keyframes xpns-breathe {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.94); }
+}
+@keyframes xpns-float {
+  0%, 100% { transform: translateY(0) rotate(6deg); }
+  50% { transform: translateY(-8px) rotate(5deg); }
+}
+@keyframes xpns-glow {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+/* Lines that draw themselves need a dash set up front, with or without motion. */
+.draw-path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.draw-line {
+  stroke-dasharray: 260;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -148,25 +288,16 @@ body {
     animation: xpns-scan 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
   }
   .page-enter {
-    animation: xpns-enter 0.42s var(--ease-out) both;
+    animation: xpns-enter 0.5s var(--ease-out) both;
   }
   .fade-in {
-    animation: xpns-fade 0.25s ease-out both;
+    animation: xpns-fade 0.3s ease-out both;
   }
   .pop-in {
-    animation: xpns-pop 0.32s var(--ease-out) both;
+    animation: xpns-pop 0.34s var(--ease-out) both;
   }
-  /* The brand surface: deep teal lit from the top left, with a faint dot grid. */
-.brand-panel {
-  background-color: var(--brand-ink);
-  background-image:
-    radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.2px),
-    radial-gradient(116% 88% at 16% 8%, var(--brand-ink-2) 0%, var(--brand-ink) 74%);
-  background-size: 22px 22px, auto;
-}
-
-.skeleton {
-    animation: xpns-pulse 1.6s ease-in-out infinite;
+  .skeleton {
+    animation: xpns-shimmer 1.4s linear infinite;
   }
   .type-in {
     animation: xpns-type 0.6s steps(16, end) both;
@@ -177,29 +308,45 @@ body {
   }
   .rise-y {
     transform-origin: bottom;
-    animation: xpns-rise 0.7s var(--ease-out) both;
+    animation: xpns-rise 0.8s var(--ease-out) both;
   }
-  /* Children appear one after another. */
+  .draw-path {
+    stroke-dashoffset: 1;
+    animation: xpns-draw 1.2s 0.25s var(--ease-out) forwards;
+  }
+  .draw-line {
+    animation: xpns-sign 1.4s 0.5s var(--ease-out) both;
+  }
+  .btn-primary:hover::after {
+    animation: xpns-sheen 0.75s var(--ease-out);
+  }
+  .logo-breathe {
+    animation: xpns-breathe 1.6s ease-in-out infinite;
+  }
+  .float {
+    animation: xpns-float 6s ease-in-out infinite;
+  }
+  .glow-pulse {
+    animation: xpns-glow 2.4s ease-in-out infinite;
+  }
+  /* Children arrive one after another. */
   .stagger > * {
-    animation: xpns-enter 0.5s var(--ease-out) both;
+    animation: xpns-enter 0.55s var(--ease-out) both;
   }
-  .stagger > :nth-child(2) { animation-delay: 60ms; }
-  .stagger > :nth-child(3) { animation-delay: 120ms; }
-  .stagger > :nth-child(4) { animation-delay: 180ms; }
-  .stagger > :nth-child(5) { animation-delay: 240ms; }
-  .stagger > :nth-child(n + 6) { animation-delay: 300ms; }
+  .stagger > :nth-child(2) { animation-delay: 50ms; }
+  .stagger > :nth-child(3) { animation-delay: 100ms; }
+  .stagger > :nth-child(4) { animation-delay: 150ms; }
+  .stagger > :nth-child(5) { animation-delay: 200ms; }
+  .stagger > :nth-child(6) { animation-delay: 250ms; }
+  .stagger > :nth-child(n + 7) { animation-delay: 300ms; }
 }
 
-/* A signature being written. */
-@keyframes xpns-draw {
-  from { stroke-dashoffset: 260; }
-  to { stroke-dashoffset: 0; }
-}
-.draw-line {
-  stroke-dasharray: 260;
+/* A ring chart's slices sweep round into place. */
+@keyframes xpns-sweep {
+  from { stroke-dasharray: 0 400; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .draw-line {
-    animation: xpns-draw 1.4s 0.5s var(--ease-out) both;
+  .ring-slice {
+    animation: xpns-sweep 1s var(--ease-out) both;
   }
 }

@@ -3,83 +3,129 @@ import { useUser } from "@/components/auth";
 import { ExpenseTable } from "@/components/expense/expense-table";
 import { MonthPicker } from "@/components/month-picker";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Card, CardHeader, Empty, PageHeader } from "@/components/ui/card";
+import { Card, CardHeader, Empty, PageHeader, Stat, StatRow } from "@/components/ui/card";
+import { CheckCircleIcon, ClockIcon, DraftIcon, ReceiptIcon, SheetIcon, WalletIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { ApiError, api, query } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import { currentMonth, formatINR, monthLabel, todayISO } from "@/lib/format";
-function greeting() {
-    const hour = new Date().getHours();
-    return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-}
-/** Where this month's money is, as one ruled bar split by stage. */
-const STAGES = [
-    { status: "draft", label: "Not sent", tone: "bg-white/30" },
-    { status: "sent_back", label: "Sent back", tone: "bg-[#f0b44c]" },
-    { status: "submitted", label: "Waiting", tone: "bg-signal" },
-    { status: "approved", label: "Approved", tone: "bg-white" },
-    { status: "paid", label: "Paid", tone: "bg-[#3ecf8e]" },
-];
-function StageBar({ summary }) {
-    const values = STAGES.map((s) => ({ ...s, amount: Number(summary?.by_status[s.status] ?? 0) })).filter((s) => s.amount > 0);
-    const total = values.reduce((sum, s) => sum + s.amount, 0);
-    return (<div>
-      <div className="flex h-1.5 gap-[3px] overflow-hidden rounded-full bg-white/10">
-        {values.map((s) => (<span key={s.status} className={`grow-x h-full ${s.tone}`} style={{ width: `${String((s.amount / total) * 100)}%` }}/>))}
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap">
-        {(values.length ? values : STAGES.slice(2, 5).map((s) => ({ ...s, amount: 0 }))).map((s) => (<div key={s.status} className="min-w-0">
-            <dt className="flex items-center gap-2 text-xs text-white/55">
-              <span className={`size-2 rounded-full ${s.tone}`} aria-hidden="true"/>
-              {s.label}
-            </dt>
-            <dd className="mt-0.5 text-sm font-medium">
-              <Money value={s.amount}/>
-            </dd>
-          </div>))}
-      </dl>
-    </div>);
-}
-/** One bar per day of the month, so a heavy trip week is visible at a glance. */
-function DailyBars({ month, expenses }) {
+import { CATEGORY_LABEL, currentMonth, formatINR, monthLabel, todayISO } from "@/lib/format";
+function perDay(month, expenses) {
     const [y = 1970, m = 1] = month.split("-").map(Number);
-    const days = new Date(y, m, 0).getDate();
-    const perDay = Array.from({ length: days }, () => 0);
+    const out = Array.from({ length: new Date(y, m, 0).getDate() }, () => 0);
     for (const e of expenses) {
+        if (!e.bill_date.startsWith(month))
+            continue;
         const day = Number(e.bill_date.slice(8, 10)) - 1;
-        if (e.bill_date.startsWith(month))
-            perDay[day] = (perDay[day] ?? 0) + Number(e.amount_inr);
+        out[day] = (out[day] ?? 0) + Number(e.amount_inr);
     }
-    const max = Math.max(...perDay, 1);
+    return out;
+}
+/** Running total through the month: the shape of the trend line on each figure. */
+function running(values) {
+    let sum = 0;
+    return values.map((v) => (sum += v));
+}
+const SLICE_COLORS = ["#2f6bff", "#00bfff", "#7c5cff", "#12b076", "#ef8f1f"];
+/** Where the month's money went: a ring that draws itself, with the total in the middle and a legend below. */
+function ByCategory({ expenses }) {
+    const totals = new Map();
+    for (const e of expenses)
+        totals.set(e.category, (totals.get(e.category) ?? 0) + Number(e.amount_inr));
+    const sorted = [...totals.entries()].sort((a, b) => b[1] - a[1]);
+    const rows = sorted.slice(0, 4);
+    const rest = sorted.slice(4).reduce((sum, [, v]) => sum + v, 0);
+    if (rest > 0)
+        rows.push(["other", rest]);
+    const all = sorted.reduce((sum, [, v]) => sum + v, 0);
+    const r = 54;
+    const c = 2 * Math.PI * r;
+    const starts = rows.map((_, i) => rows.slice(0, i).reduce((sum, [, v]) => sum + (all ? v / all : 0), 0) * c);
+    return (<div className="flex flex-col items-center gap-6">
+      <div className="relative size-[168px]">
+        <svg viewBox="0 0 140 140" className="size-full -rotate-90" aria-hidden="true">
+          <circle cx="70" cy="70" r={r} fill="none" stroke="var(--surface-sunken)" strokeWidth="16"/>
+          {rows.map(([category, amount], i) => {
+            const share = all ? amount / all : 0;
+            const dash = Math.max(0, share * c - (rows.length > 1 ? 2 : 0));
+            return (<circle key={category} cx="70" cy="70" r={r} fill="none" stroke={SLICE_COLORS[i % SLICE_COLORS.length]} strokeWidth="16" strokeDasharray={`${String(dash)} ${String(c)}`} strokeDashoffset={-(starts[i] ?? 0)} className="ring-slice" style={{ animationDelay: `${String(i * 120)}ms` }}/>);
+        })}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-subtle">Total</span>
+          <span className="font-display text-[19px] font-bold tracking-[-0.02em]">
+            <Money value={all} animate/>
+          </span>
+        </div>
+      </div>
+      {rows.length ? (<ul className="w-full space-y-2.5">
+          {rows.map(([category, amount], i) => (<li key={category} className="flex items-center gap-3 text-sm">
+              <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: SLICE_COLORS[i % SLICE_COLORS.length] }} aria-hidden="true"/>
+              <span className="min-w-0 flex-1 truncate">{category === "other" ? "Everything else" : CATEGORY_LABEL[category]}</span>
+              <span className="text-xs text-subtle tabular">{all ? Math.round((amount / all) * 100) : 0}%</span>
+              <span className="w-24 shrink-0 text-right font-medium">
+                <Money value={amount}/>
+              </span>
+            </li>))}
+        </ul>) : (<p className="text-sm text-muted">Nothing claimed this month yet.</p>)}
+    </div>);
+}
+/** One bar per day of the month on a ruled grid, so a heavy trip week stands out. Hover a bar for its amount. */
+function DailyBars({ month, expenses }) {
+    const days = perDay(month, expenses);
+    const max = Math.max(...days, 1);
+    const top = niceCeil(max);
     const today = todayISO().startsWith(month) ? Number(todayISO().slice(8, 10)) : 0;
-    return (<div>
-      <div className="flex h-24 items-end gap-[3px]" role="img" aria-label="Amount spent on each day of the month">
-        {perDay.map((amount, i) => (<span key={i} title={amount ? `${String(i + 1)}: ${formatINR(amount)}` : undefined} className={`rise-y flex-1 rounded-t-[2px] ${amount ? "bg-accent" : i + 1 === today ? "bg-line-strong" : "bg-line"}`} style={{ height: amount ? `${String(Math.max(8, (amount / max) * 100))}%` : "3px", animationDelay: `${String(i * 12)}ms` }}/>))}
+    return (<div className="flex gap-3">
+      <div className="flex h-52 flex-col justify-between pb-6 text-right text-[11px] text-subtle tabular">
+        <span>{compactINR(top)}</span>
+        <span>{compactINR(top / 2)}</span>
+        <span>0</span>
       </div>
-      <div className="mt-2 flex justify-between text-[11px] text-subtle tabular">
-        <span>1</span>
-        <span>{Math.round(days / 2)}</span>
-        <span>{days}</span>
+      <div className="min-w-0 flex-1">
+        <div className="relative h-[184px]" role="img" aria-label="Amount spent on each day of the month">
+          {[0, 50, 100].map((p) => (<span key={p} className="absolute inset-x-0 border-t border-dashed border-line" style={{ bottom: `${String(p)}%` }} aria-hidden="true"/>))}
+          <div className="absolute inset-0 flex items-end gap-[3px]">
+            {days.map((amount, i) => (<span key={i} className="group relative flex h-full flex-1 items-end justify-center">
+                <span className={`rise-y w-full max-w-[18px] rounded-t-[4px] transition-[filter] duration-200 group-hover:brightness-110 ${amount ? "bg-gradient-to-t from-[#2f6bff] to-[#00bfff] shadow-[0_6px_14px_-6px_rgb(47_107_255/0.6)]" : i + 1 === today ? "bg-line-strong" : "bg-transparent"}`} style={{ height: amount ? `${String(Math.max(6, (amount / top) * 100))}%` : "3px", animationDelay: `${String(i * 14)}ms` }}/>
+                {amount ? (<span className="pointer-events-none absolute bottom-full z-10 mb-2 hidden whitespace-nowrap rounded-md bg-nav px-2 py-1 text-[11px] font-medium text-white shadow-overlay group-hover:block">
+                    {String(i + 1)} · {formatINR(amount)}
+                  </span>) : null}
+              </span>))}
+          </div>
+        </div>
+        <div className="mt-2 flex justify-between text-[11px] text-subtle tabular">
+          <span>1</span>
+          <span>{Math.round(days.length / 2)}</span>
+          <span>{days.length}</span>
+        </div>
       </div>
     </div>);
 }
-/** The 16 lines of the month's reimbursement sheet, filled as bills are approved. */
-function SheetRows({ used, limit }) {
-    return (<div>
-      <div className="flex items-baseline justify-between text-xs">
-        <span className="text-muted">Excel rows this month</span>
-        <span className={`font-medium tabular ${used > limit ? "text-warning" : ""}`}>
-          {used} / {limit}
-        </span>
-      </div>
-      <div className="mt-2 grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${String(limit)}, minmax(0, 1fr))` }} aria-hidden="true">
-        {Array.from({ length: limit }, (_, i) => (<span key={i} className={`h-3 rounded-[2px] ${i < used ? "bg-ink" : "border border-line-strong/70"}`}/>))}
-      </div>
-    </div>);
+/** A round number just above `n`, for the top line of a chart. */
+function niceCeil(n) {
+    const step = Math.pow(10, Math.floor(Math.log10(n)));
+    for (const m of [1, 2, 2.5, 5, 10])
+        if (m * step >= n)
+            return m * step;
+    return 10 * step;
 }
+function compactINR(n) {
+    if (n >= 100000)
+        return `₹${String(Math.round(n / 1000) / 100)}L`;
+    if (n >= 1000)
+        return `₹${String(Math.round(n / 100) / 10)}k`;
+    return `₹${String(Math.round(n))}`;
+}
+const FIGURES = [
+    { label: "Claimed", sub: "This month", statuses: ["draft", "sent_back", "submitted", "approved", "paid"], icon: ReceiptIcon, tone: "slate" },
+    { label: "Not sent", sub: "Drafts", statuses: ["draft", "sent_back"], icon: DraftIcon, tone: "amber" },
+    { label: "Waiting", sub: "For approval", statuses: ["submitted"], icon: ClockIcon, tone: "cyan" },
+    { label: "Approved", sub: "To be paid", statuses: ["approved"], icon: CheckCircleIcon, tone: "blue" },
+    { label: "Paid", sub: "Reimbursed", statuses: ["paid"], icon: WalletIcon, tone: "green" },
+];
 export default function MyExpensesPage() {
     const user = useUser();
     const toast = useToast();
@@ -109,29 +155,45 @@ export default function MyExpensesPage() {
     const waiting = expenses?.filter((e) => e.status === "draft" || e.status === "sent_back") ?? [];
     const sentBack = waiting.filter((e) => e.status === "sent_back").length;
     return (<div>
-      <PageHeader eyebrow={`${greeting()}, ${user.full_name.split(" ")[0] ?? ""}`} title="My expenses" description="Only you and the founder can see these." actions={<MonthPicker value={month} onChange={setMonth}/>}/>
+      <PageHeader title={<>
+            Welcome back, <span className="text-gradient">{user.full_name.split(" ")[0] ?? ""}</span>
+          </>} description="Here's where your bills stand. Only you and the founder can see them."/>
 
-      <Card className="mb-6 grid overflow-hidden border-0 lg:grid-cols-[1.1fr_1fr]">
-        <div className="brand-panel p-6 text-white sm:p-8">
-          <p className="text-[13px] text-white/60">Claimed in {monthLabel(month)}</p>
-          {loading ? (<Skeleton className="mt-3 h-11 w-48 !bg-white/10"/>) : (<p className="mt-2 text-[40px] font-semibold leading-none tracking-[-0.035em] sm:text-[46px]">
-              <Money value={summary?.total_inr ?? 0}/>
-            </p>)}
-          <p className="mt-2 text-sm text-white/55">
-            {summary?.count ? `${String(summary.count)} ${summary.count === 1 ? "bill" : "bills"}` : "No bills yet"}
-          </p>
-          <div className="mt-7">
-            <StageBar summary={summary}/>
-          </div>
-        </div>
-        <div className="flex flex-col justify-between gap-7 p-6 sm:p-8">
+      <section className="mb-6 rounded-2xl border border-white bg-white/55 p-3 shadow-[0_1px_0_rgb(255_255_255),0_20px_50px_-30px_rgb(20_48_94/0.35)] backdrop-blur-sm sm:p-6">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="mb-3 text-[13px] text-muted">Day by day</p>
+            <h2 className="text-[21px] font-bold">Overview</h2>
+            <p className="mt-1 text-sm text-muted">What you claimed in {monthLabel(month)}, and where each rupee is.</p>
+          </div>
+          <MonthPicker value={month} onChange={setMonth}/>
+        </div>
+
+        <StatRow className="!mb-0">
+          {FIGURES.map((f) => {
+            const rows = (expenses ?? []).filter((e) => f.statuses.includes(e.status));
+            const amount = f.statuses.reduce((sum, st) => sum + Number(summary?.by_status[st] ?? 0), 0);
+            return (<Stat key={f.label} icon={f.icon} tone={f.tone} label={f.label} sub={f.sub} value={loading ? <Skeleton className="h-7 w-24"/> : <Money value={f.label === "Claimed" ? (summary?.total_inr ?? 0) : amount} animate/>} foot={`${String(rows.length)} ${rows.length === 1 ? "bill" : "bills"}`} trend={running(perDay(month, rows))}/>);
+        })}
+          <Stat icon={SheetIcon} tone="violet" label="Excel rows" sub="This month" value={loading ? <Skeleton className="h-7 w-16"/> : `${String(summary?.excel_rows ?? 0)} / ${String(summary?.row_limit ?? 16)}`} foot={summary && summary.excel_rows > summary.row_limit
+            ? "Over; bills combined"
+            : `${String(Math.max(0, (summary?.row_limit ?? 16) - (summary?.excel_rows ?? 0)))} left`}/>
+        </StatRow>
+      </section>
+
+      <div className="stagger mb-6 grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <Card>
+          <CardHeader title="Spending by day" description={`Bill dates in ${monthLabel(month)}`}/>
+          <div className="p-5">
             <DailyBars month={month} expenses={expenses ?? []}/>
           </div>
-          <SheetRows used={summary?.excel_rows ?? 0} limit={summary?.row_limit ?? 16}/>
-        </div>
-      </Card>
+        </Card>
+        <Card>
+          <CardHeader title="By category" description="Largest first"/>
+          <div className="p-5">
+            <ByCategory expenses={expenses ?? []}/>
+          </div>
+        </Card>
+      </div>
 
       <div className="mb-6 space-y-3 empty:hidden">
         {list.error ? <Notice tone="error">Could not load your expenses.</Notice> : null}

@@ -40,7 +40,7 @@ export default function AccountPage() {
         }
     }
     return (<div className="max-w-3xl">
-      <PageHeader eyebrow="Settings" title="Account" description="Your details on the reimbursement form, and your password."/>
+      <PageHeader title="Account" description="Your details on the reimbursement form, and your password."/>
 
       <Card className="mb-6 overflow-hidden">
         <div className="brand-panel flex items-center gap-4 px-5 py-6 text-white">

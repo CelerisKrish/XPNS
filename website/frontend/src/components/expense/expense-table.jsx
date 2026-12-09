@@ -29,7 +29,7 @@ export function ExpenseTable({ expenses, showOwner = false, actions, }) {
       <div className="hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[720px] text-sm">
           <thead>
-            <tr className="border-b border-line bg-sunken/60 text-left text-[11px] uppercase tracking-[0.1em] text-subtle">
+            <tr className="border-b border-line bg-sunken/70 text-left font-display text-[10.5px] font-bold uppercase tracking-[0.12em] text-subtle">
               <th className="py-3 pl-5 pr-4 font-medium">Date</th>
               {showOwner ? <th className="px-4 py-3 font-medium">Person</th> : null}
               <th className="px-4 py-3 font-medium">Paid to</th>
@@ -41,11 +41,14 @@ export function ExpenseTable({ expenses, showOwner = false, actions, }) {
             </tr>
           </thead>
           <tbody>
-            {expenses.map((e) => (<tr key={e.id} className="group relative border-b border-line transition-colors last:border-0 hover:bg-sunken/40">
-                <td className="whitespace-nowrap py-3.5 pl-5 pr-4 text-muted tabular">{formatDate(e.bill_date)}</td>
+            {expenses.map((e) => (<tr key={e.id} className="group relative border-b border-line transition-colors duration-200 last:border-0 hover:bg-[#f5f8ff]">
+                <td className="relative whitespace-nowrap py-3.5 pl-5 pr-4 text-muted tabular">
+                  <span aria-hidden="true" className="bg-gradient-brand absolute inset-y-2 left-0 w-[3px] origin-center scale-y-0 rounded-r-full transition-transform duration-200 group-hover:scale-y-100"/>
+                  {formatDate(e.bill_date)}
+                </td>
                 {showOwner ? <td className="px-4 py-3">{e.owner_name}</td> : null}
                 <td className="px-4 py-3">
-                  <Link to={`/expenses/${String(e.id)}`} className="font-medium underline-offset-4 after:absolute after:inset-0 hover:text-accent hover:underline">
+                  <Link to={`/expenses/${String(e.id)}`} className="font-semibold after:absolute after:inset-0 group-hover:text-brand-blue">
                     {e.paid_to}
                   </Link>
                   {e.description ? <span className="block text-xs text-muted">{e.description}</span> : null}

@@ -5,11 +5,12 @@ import { ExpenseTable } from "@/components/expense/expense-table";
 import { Button } from "@/components/ui/button";
 import { Card, Empty, PageHeader, SectionHeading, Stat, StatRow, Tabs } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/field";
-import { CheckIcon, DownloadIcon } from "@/components/ui/icons";
+import { AlertIcon, CheckCircleIcon, CheckIcon, ClockIcon, DownloadIcon, SendIcon, WalletIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { ApiError, api, download, query } from "@/lib/api";
+import { weeklyTrend } from "@/lib/trend";
 import { useApi } from "@/lib/use-api";
 const TABS = [
     { value: "submitted", label: "Waiting" },
@@ -18,6 +19,13 @@ const TABS = [
     { value: "paid", label: "Paid" },
     { value: "rejected", label: "Rejected" },
     { value: "all", label: "All" },
+];
+const STAT_VIEWS = [
+    { value: "submitted", label: "Waiting", sub: "To review", icon: ClockIcon, tone: "cyan" },
+    { value: "sent_back", label: "Sent back", sub: "To the employee", icon: AlertIcon, tone: "amber" },
+    { value: "approved", label: "To pay", sub: "Approved", icon: WalletIcon, tone: "blue" },
+    { value: "paid", label: "Paid", sub: "Reimbursed", icon: CheckCircleIcon, tone: "green" },
+    { value: "rejected", label: "Rejected", sub: "Not reimbursed", icon: SendIcon, tone: "red" },
 ];
 export default function ApprovalsPage() {
     return (<AdminOnly>
@@ -41,11 +49,8 @@ function Approvals() {
     const shown = everything?.filter((e) => tab === "all" || e.status === tab) ?? null;
     const countOf = (value) => {
         const rows = everything?.filter((e) => value === "all" || e.status === value) ?? [];
-        return { count: rows.length, total: rows.reduce((sum, e) => sum + Number(e.amount_inr), 0) };
+        return { count: rows.length, total: rows.reduce((sum, e) => sum + Number(e.amount_inr), 0), rows };
     };
-    const waiting = countOf("submitted");
-    const toPay = countOf("approved");
-    const paid = countOf("paid");
     async function approve(expense) {
         setError(null);
         setApproving(expense.id);
@@ -64,12 +69,13 @@ function Approvals() {
     const filtered = Boolean(filters.user_id || filters.date_from || filters.date_to);
     const exportParams = { ...scope, status: tab === "all" ? undefined : tab };
     return (<div>
-      <PageHeader eyebrow="Founder" title="Approvals" description="Every submitted bill from every person. Open a bill to see its photo before approving."/>
+      <PageHeader title="Approvals" description="Every submitted bill from every person. Open a bill to see its photo before approving."/>
 
       <StatRow>
-        <Stat label="Waiting for approval" value={<Money value={waiting.total}/>} detail={`${String(waiting.count)} ${waiting.count === 1 ? "bill" : "bills"}`} active={tab === "submitted"} onClick={() => { setTab("submitted"); }}/>
-        <Stat label="Approved, to pay" value={<Money value={toPay.total}/>} detail={`${String(toPay.count)} ${toPay.count === 1 ? "bill" : "bills"}`} active={tab === "approved"} onClick={() => { setTab("approved"); }}/>
-        <Stat label="Paid" value={<Money value={paid.total}/>} detail={`${String(paid.count)} ${paid.count === 1 ? "bill" : "bills"}`} active={tab === "paid"} onClick={() => { setTab("paid"); }}/>
+        {STAT_VIEWS.map((v) => {
+            const { count, total, rows } = countOf(v.value);
+            return (<Stat key={v.value} icon={v.icon} tone={v.tone} label={v.label} sub={v.sub} value={<Money value={total} animate/>} foot={everything ? `${String(count)} ${count === 1 ? "bill" : "bills"}` : "Loading"} trend={weeklyTrend(rows)} active={tab === v.value} onClick={() => { setTab(v.value); }}/>);
+        })}
       </StatRow>
 
       <Card className="overflow-hidden">

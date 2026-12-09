@@ -1,4 +1,4 @@
-const control = "block w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-foreground shadow-card transition-[border-color,box-shadow] duration-150 placeholder:text-subtle hover:border-[#c2cdcd] focus:border-[#7fa9c9] focus:outline-none focus:ring-[3px] focus:ring-[#00bfff]/15 disabled:bg-sunken disabled:text-muted";
+const control = "block w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-foreground shadow-card transition-[border-color,box-shadow] duration-200 placeholder:text-subtle hover:border-[#b9c4d8] focus:border-brand-blue/60 focus:outline-none focus:ring-4 focus:ring-brand-blue/12 disabled:bg-sunken disabled:text-muted";
 export function Field({ label, hint, error, children, className = "" }) {
     return (<label className={`block ${className}`}>
       <span className="mb-1.5 block text-[13px] font-medium text-muted">{label}</span>

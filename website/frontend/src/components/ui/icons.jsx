@@ -80,3 +80,48 @@ export const LockIcon = (p) => (<Icon {...p}>
     <rect x="4" y="8.75" width="12" height="8.5" rx="2"/>
     <path d="M6.75 8.75V6.5a3.25 3.25 0 0 1 6.5 0v2.25"/>
   </Icon>);
+export const HomeIcon = (p) => (<Icon {...p}>
+    <path d="M3.25 8.75 10 3.25l6.75 5.5"/>
+    <path d="M5 7.5v8.75h3.75V12h2.5v4.25H15V7.5"/>
+  </Icon>);
+export const ChevronDownIcon = (p) => (<Icon {...p}>
+    <path d="m5.5 8 4.5 4.5L14.5 8"/>
+  </Icon>);
+export const HelpIcon = (p) => (<Icon {...p}>
+    <circle cx="10" cy="10" r="7.25"/>
+    <path d="M7.9 7.9a2.15 2.15 0 0 1 4.2.6c0 1.45-2.1 1.9-2.1 3.1"/>
+    <path d="M10 14.25h.01" strokeWidth="2.2"/>
+  </Icon>);
+export const ClockIcon = (p) => (<Icon {...p}>
+    <circle cx="10" cy="10" r="7.25"/>
+    <path d="M10 6.25V10l2.5 1.75"/>
+  </Icon>);
+export const CheckCircleIcon = (p) => (<Icon {...p}>
+    <circle cx="10" cy="10" r="7.25"/>
+    <path d="m7 10.25 2 2 4-4.25"/>
+  </Icon>);
+export const AlertIcon = (p) => (<Icon {...p}>
+    <path d="M10 3.5 17 16H3z"/>
+    <path d="M10 8.5v3"/>
+    <path d="M10 13.75h.01" strokeWidth="2.2"/>
+  </Icon>);
+export const WalletIcon = (p) => (<Icon {...p}>
+    <path d="M15.5 6.5V5a1.25 1.25 0 0 0-1.25-1.25H4.5A1.75 1.75 0 0 0 2.75 5.5v9A1.75 1.75 0 0 0 4.5 16.25h11a1.25 1.25 0 0 0 1.25-1.25v-7.25a1.25 1.25 0 0 0-1.25-1.25H4.5"/>
+    <path d="M13.5 11.25h.01" strokeWidth="2.2"/>
+  </Icon>);
+export const SendIcon = (p) => (<Icon {...p}>
+    <path d="M16.75 3.25 8.5 11.5"/>
+    <path d="m16.75 3.25-5 13.5-3.25-5.25-5.25-3.25z"/>
+  </Icon>);
+export const DraftIcon = (p) => (<Icon {...p}>
+    <path d="M11.5 2.75H5.25A1.5 1.5 0 0 0 3.75 4.25v11.5a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V7.5z"/>
+    <path d="M11.5 2.75V7.5h4.75M7 11h6M7 14h4"/>
+  </Icon>);
+export const UserIcon = (p) => (<Icon {...p}>
+    <circle cx="10" cy="7" r="3.25"/>
+    <path d="M3.75 16.75a6.25 6.25 0 0 1 12.5 0"/>
+  </Icon>);
+export const ChartIcon = (p) => (<Icon {...p}>
+    <path d="M3.25 3.25v13.5h13.5"/>
+    <path d="M6.5 13V9.75M10 13V6.5M13.5 13v-4.5"/>
+  </Icon>);

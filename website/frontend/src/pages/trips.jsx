@@ -16,9 +16,9 @@ function TripCard({ trip }) {
     const phase = tripPhase(trip);
     const days = tripDays(trip);
     const balance = Number(trip.total_inr) - Number(trip.advance_inr);
-    return (<Link to={`/trips/${trip.id}`} className="group flex flex-col rounded-xl border border-line bg-surface shadow-card transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-raised">
+    return (<Link to={`/trips/${trip.id}`} className="lift group flex flex-col rounded-xl border border-line bg-surface shadow-card hover:border-line-strong">
       <div className="flex-1 px-5 pb-4 pt-5">
-        <p className={`text-[11px] font-medium uppercase tracking-[0.12em] ${phase === "now" ? "text-[#0b7fa8]" : "text-subtle"}`}>
+        <p className={`text-[11px] font-medium uppercase tracking-[0.12em] ${phase === "now" ? "text-brand-blue" : "text-subtle"}`}>
           {PHASE_LABEL[phase]}
         </p>
         <h2 className="mt-1.5 text-base font-semibold tracking-[-0.01em] group-hover:text-accent">{trip.name}</h2>
@@ -57,7 +57,7 @@ export default function TripsPage() {
     const order = { now: 0, upcoming: 1, past: 2 };
     const sorted = trips ? [...trips].sort((a, b) => order[tripPhase(a)] - order[tripPhase(b)] || b.start_date.localeCompare(a.start_date)) : null;
     return (<div>
-      <PageHeader eyebrow="Workspace" title="Trips" description="One trip per site visit. Bills dated inside a trip are put on it automatically." actions={creating ? null : (<Button type="button" onClick={() => { setCreating(true); }}>
+      <PageHeader title="Trips" description="One trip per site visit. Bills dated inside a trip are put on it automatically." actions={creating ? null : (<Button type="button" onClick={() => { setCreating(true); }}>
               <PlusIcon /> Create a trip
             </Button>)}/>
       {creating ? (<TripForm onCancel={() => { setCreating(false); }} onCreated={async () => {
