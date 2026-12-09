@@ -28,8 +28,8 @@ automatically and keeps every bill, with all its details, in a downloadable JSON
 
 | Folder | What |
 | --- | --- |
-| `website/backend/` | Node.js 24, Express 5, TypeScript, Kysely on SQLite (`node:sqlite`), zod. Auth, privacy rules, workflow, Excel and JSON exports. |
-| `website/frontend/` | React 19, Vite, React Router, Tailwind CSS 4, SWR. Employee and founder screens, in-browser OCR (Tesseract.js). |
+| `website/backend/` | Node.js 24, Express 5 (JavaScript), Kysely on SQLite (`node:sqlite`), zod. Auth, privacy rules, workflow, Excel and JSON exports, bill reading (Tesseract.js first, then Gemini). |
+| `website/frontend/` | React 19 (JSX), Vite, React Router, Tailwind CSS 4, SWR. Employee and founder screens. |
 | `docs/` | Decisions and open questions. |
 
 The mobile app (Android + iOS) comes next; it will use the same API with a Bearer token (`POST /api/auth/login` returns one).
@@ -53,7 +53,7 @@ npm install
 npm run dev                                           # http://localhost:5173, /api is proxied to :4000
 ```
 
-Demo accounts (local demo data only, see `website/backend/src/cli/seed-demo.ts`): `founder@xpns.test`, `asha@xpns.test`,
+Demo accounts (local demo data only, see `website/backend/src/cli/seed-demo.js`): `founder@xpns.test`, `asha@xpns.test`,
 `rohan@xpns.test`, password `xpns-demo-2026`.
 
 For a real deployment, create the founder's account instead of seeding (it asks for the password without echoing it):
@@ -76,10 +76,10 @@ never used for training):
 
 ```bash
 cd website
-backend/node_modules/.bin/tsx eval/download.ts 50 30          # SROIE (research use) + CORD v2 (CC BY 4.0) receipts
-backend/node_modules/.bin/tsx eval/download-invoices.ts       # Invoice Extraction Benchmark v1 (CC BY 4.0), 181 invoices
-backend/node_modules/.bin/tsx eval/run.ts local receipts      # on-device reader
-backend/node_modules/.bin/tsx --env-file=backend/.env eval/run.ts gemini invoices sample   # AI reader, quota-friendly sample
+node eval/download.js 50 30                                   # SROIE (research use) + CORD v2 (CC BY 4.0) receipts
+node eval/download-invoices.js                                # Invoice Extraction Benchmark v1 (CC BY 4.0), 181 invoices
+node eval/run.js local receipts                              # on-device reader
+node --env-file=backend/.env eval/run.js gemini invoices sample   # AI reader, quota-friendly sample
 ```
 
 ## Production
@@ -88,7 +88,7 @@ One Node process serves both the API and the built React app:
 
 ```bash
 cd website/frontend && npm ci && npm run build
-cd ../backend && npm ci && npm run build
+cd ../backend && npm ci
 NODE_ENV=production JWT_SECRET=... COOKIE_SECURE=true npm start      # serves ../frontend/dist and /api on PORT
 ```
 
@@ -97,8 +97,8 @@ Put it behind HTTPS. Back up `data/xpns.db` and `storage/` (bill images).
 ## Checks
 
 ```bash
-cd website/backend && npm run lint && npm run typecheck && npm test
-cd website/frontend && npm run lint && npm run typecheck && npm test && npm run build
+cd website/backend && npm run lint && npm test
+cd website/frontend && npm run lint && npm test && npm run build
 ```
 
 Backend tests run against a synthetic copy of the form (`test/fixtures/template.xlsx`); if the real template is present

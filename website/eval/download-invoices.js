@@ -3,7 +3,7 @@
  * digital PDFs, scans, damaged phone photos and handwritten invoice books, with answer keys.
  * For local accuracy testing only; .eval-data/ is git-ignored.
  *
- * Usage: npx tsx eval/download-invoices.ts
+ * Usage: node eval/download-invoices.js
  */
 import fs from "node:fs";
 import path from "node:path";

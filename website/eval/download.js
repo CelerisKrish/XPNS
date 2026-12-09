@@ -5,7 +5,7 @@
  *   SROIE (ICDAR 2019, research use): company, date and total of scanned receipts.
  *   CORD v2 (CC BY 4.0): restaurant receipts with line items and totals (Indonesian rupiah).
  *
- * Usage: npx tsx eval/download.ts [sroieCount] [cordCount]
+ * Usage: node eval/download.js [sroieCount] [cordCount]
  */
 import fs from "node:fs";
 import path from "node:path";

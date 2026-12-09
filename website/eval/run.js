@@ -1,7 +1,7 @@
 /**
  * Measures how accurately each reader extracts bills, field by field, on the downloaded datasets.
  *
- *   npx tsx eval/run.ts <local|gemini> <receipts|invoices> [limit|sample]
+ *   node eval/run.js <local|gemini> <receipts|invoices> [limit|sample]
  *
  *   local   on-device reading: Tesseract + XPNS parser for images, the PDF text layer for PDFs
  *   gemini  the AI reader; run with --env-file=backend/.env so GEMINI_API_KEY is set

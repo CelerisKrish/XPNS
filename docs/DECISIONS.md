@@ -20,7 +20,7 @@ Agreed with the company before building (December 2026).
 | Reading | Hybrid: on-device OCR first, kept only if every check passes; otherwise the cloud reader. The employee confirms before submitting. |
 | Cloud reader | Gemini API, free tier only. Off by default (`GEMINI_ENABLED=false`) until the founder approves the free-tier data terms. Daily cap; key on the server only, in a Google Cloud project with billing disabled. |
 | Platforms | Web app first; Android + iOS app next. Offline capture with later sync is a mobile-app requirement. |
-| Web stack | React (Vite) frontend and Node.js (Express, TypeScript) backend, in `website/frontend` and `website/backend`. |
+| Web stack | React (Vite) frontend and Node.js (Express) backend, both in plain JavaScript (JSX on the frontend), in `website/frontend` and `website/backend`. |
 | Money | Stored as integer paise; exchange rates as integer millionths; conversion rounds half-up. No floating point. |
 
 ## Open
