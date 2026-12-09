@@ -89,6 +89,11 @@ export default function NewExpensePage() {
             setStep("pick");
             return;
         }
+        if (receipt.duplicate_warning) {
+            setError(receipt.duplicate_warning);
+            setStep("pick");
+            return;
+        }
         let extraction = EMPTY;
         let gate = null;
         let source = "manual";

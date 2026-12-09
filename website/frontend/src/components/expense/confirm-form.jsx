@@ -100,9 +100,14 @@ export function ConfirmForm({ prefill, onCancel, }) {
     function updateLine(index, patch) {
         setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)));
     }
+    const isDuplicateReceipt = Boolean(prefill.receipt?.duplicate_warning);
     async function save(event, submit) {
         event.preventDefault();
         setError(null);
+        if (isDuplicateReceipt) {
+            setError(prefill.receipt?.duplicate_warning ?? "This exact file was already submitted. It cannot be claimed twice.");
+            return;
+        }
         if (!tripName.trim() || !paidTo.trim() || !projectClient.trim()) {
             setPage(1);
             setError("Fill in Trip, Paid to, and Project / client.");
@@ -361,7 +366,7 @@ export function ConfirmForm({ prefill, onCancel, }) {
               </Button>)}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="secondary" busy={busy === "draft"} disabled={busy !== null} onClick={(e) => {
+            <Button type="button" variant="secondary" busy={busy === "draft"} disabled={busy !== null || isDuplicateReceipt} onClick={(e) => {
                 const form = e.currentTarget.form;
                 if (form && !form.reportValidity())
                     return;
@@ -369,9 +374,9 @@ export function ConfirmForm({ prefill, onCancel, }) {
             }}>
               Save as draft
             </Button>
-            {isLastPage ? (<Button type="submit" busy={busy === "submit"} disabled={busy !== null}>
+            {isLastPage ? (<Button type="submit" busy={busy === "submit"} disabled={busy !== null || isDuplicateReceipt}>
                 Submit for approval
-              </Button>) : (<Button type="button" onClick={nextPage}>
+              </Button>) : (<Button type="button" disabled={isDuplicateReceipt} onClick={nextPage}>
                 Next
               </Button>)}
           </div>
