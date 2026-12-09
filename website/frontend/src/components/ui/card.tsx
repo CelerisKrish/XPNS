@@ -32,7 +32,7 @@ export function PageHeader({
     <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div className="min-w-0">
         {eyebrow ? <p className="mb-2 text-[13px] text-muted">{eyebrow}</p> : null}
-        <h1 className="text-[28px] font-semibold leading-[1.1] tracking-[-0.025em] sm:text-[32px]">{title}</h1>
+        <h1 className="text-[26px] font-semibold leading-[1.15] tracking-[-0.02em] sm:text-[28px]">{title}</h1>
         {description ? <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

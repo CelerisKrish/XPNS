@@ -1,7 +1,7 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
 const control =
-  "block w-full rounded-lg border border-line-strong/70 bg-surface px-3 text-sm text-foreground shadow-[inset_0_1px_1px_rgb(22_29_26/0.03)] transition-[border-color,box-shadow] duration-150 placeholder:text-subtle hover:border-line-strong focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15 disabled:bg-sunken disabled:text-muted";
+  "block w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-foreground shadow-card transition-[border-color,box-shadow] duration-150 placeholder:text-subtle hover:border-[#c2cdcd] focus:border-[#7fa9c9] focus:outline-none focus:ring-[3px] focus:ring-[#00bfff]/15 disabled:bg-sunken disabled:text-muted";
 
 interface FieldProps {
   label: string;
@@ -14,7 +14,7 @@ interface FieldProps {
 export function Field({ label, hint, error, children, className = "" }: FieldProps) {
   return (
     <label className={`block ${className}`}>
-      <span className="mb-1.5 block text-[13px] font-medium text-foreground">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-medium text-muted">{label}</span>
       {children}
       {error ? (
         <span className="mt-1.5 block text-xs text-danger">{error}</span>

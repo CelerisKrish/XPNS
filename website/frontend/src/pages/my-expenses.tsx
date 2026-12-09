@@ -23,7 +23,7 @@ function greeting(): string {
 const STAGES: { status: ExpenseStatus; label: string; tone: string }[] = [
   { status: "draft", label: "Not sent", tone: "bg-line-strong" },
   { status: "sent_back", label: "Sent back", tone: "bg-warning/70" },
-  { status: "submitted", label: "Waiting", tone: "bg-accent/40" },
+  { status: "submitted", label: "Waiting", tone: "bg-signal" },
   { status: "approved", label: "Approved", tone: "bg-accent" },
   { status: "paid", label: "Paid", tone: "bg-success" },
 ];

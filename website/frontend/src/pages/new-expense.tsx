@@ -56,7 +56,7 @@ function FlowSteps({ step }: { step: Step }) {
           {i > 0 ? <span aria-hidden="true" className={`h-px w-5 ${i <= at ? "bg-accent" : "bg-line-strong"}`} /> : null}
           <span
             className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular transition-colors ${
-              i < at ? "bg-accent text-white" : i === at ? "bg-ink text-paper" : "border border-line-strong text-subtle"
+              i < at ? "bg-accent text-white" : i === at ? "bg-signal/15 text-[#0b7fa8] ring-1 ring-signal/60" : "border border-line-strong text-subtle"
             }`}
           >
             {i < at ? "✓" : i + 1}

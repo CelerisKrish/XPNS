@@ -6,17 +6,17 @@ type Size = "md" | "sm" | "lg";
 
 const styles: Record<Variant, string> = {
   primary:
-    "bg-accent text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_2px_rgb(19_58_48/0.3)] hover:bg-accent-strong disabled:bg-accent/45 disabled:shadow-none",
+    "bg-accent text-white shadow-card hover:bg-accent-strong disabled:bg-accent/40 disabled:shadow-none",
   secondary:
-    "border border-line-strong/70 bg-surface text-foreground shadow-card hover:border-line-strong hover:bg-sunken/60 disabled:text-subtle",
+    "border border-line-strong bg-surface text-foreground shadow-card hover:bg-sunken disabled:text-subtle",
   danger: "border border-danger/25 bg-surface text-danger hover:bg-danger/5",
   ghost: "text-muted hover:bg-sunken hover:text-foreground",
 };
 
 const sizes: Record<Size, string> = {
   sm: "h-8 rounded-md px-3 text-[13px]",
-  md: "h-10 rounded-lg px-4 text-sm",
-  lg: "h-12 rounded-lg px-5 text-[15px]",
+  md: "h-10 rounded-md px-4 text-sm",
+  lg: "h-11 rounded-md px-5 text-sm",
 };
 
 const BASE =

@@ -19,7 +19,7 @@ export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>,
           onClick={() => { setVisible((v) => !v); }}
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
-          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-subtle hover:text-foreground"
+          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-subtle hover:text-foreground"
         >
           {visible ? <EyeOffIcon width={17} height={17} /> : <EyeIcon width={17} height={17} />}
         </button>

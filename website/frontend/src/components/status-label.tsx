@@ -3,7 +3,7 @@ import type { ExpenseStatus } from "@/lib/types";
 
 const color: Record<ExpenseStatus, string> = {
   draft: "text-muted",
-  submitted: "text-foreground",
+  submitted: "text-[#0b7fa8]",
   sent_back: "text-warning",
   approved: "text-accent",
   rejected: "text-danger",

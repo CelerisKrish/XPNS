@@ -38,14 +38,15 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
       to={item.href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      className={`group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors ${
-        active ? "bg-surface font-medium text-foreground shadow-card ring-1 ring-line" : "text-muted hover:bg-sunken/70 hover:text-foreground"
+      className={`group relative flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors ${
+        active ? "bg-white/[0.09] font-medium text-white" : "text-white/65 hover:bg-white/[0.05] hover:text-white"
       }`}
     >
-      <Icon className={active ? "text-accent" : "text-subtle transition-colors group-hover:text-muted"} />
+      {active ? <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-signal" aria-hidden="true" /> : null}
+      <Icon className={active ? "text-signal" : "text-white/45 transition-colors group-hover:text-white/75"} />
       <span className="flex-1">{item.label}</span>
       {item.count ? (
-        <span className={`text-xs tabular ${active ? "text-accent" : "text-subtle"}`} aria-label={`${String(item.count)} waiting`}>
+        <span className={`text-xs tabular ${active ? "text-signal" : "text-white/55"}`} aria-label={`${String(item.count)} waiting`}>
           {item.count}
         </span>
       ) : null}
@@ -103,14 +104,14 @@ function AccountMenu({ onNavigate }: { onNavigate?: () => void }) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => { setOpen((v) => !v); }}
-        className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-sunken/70"
+        className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-white transition-colors hover:bg-white/[0.06]"
       >
-        <Avatar name={user.full_name} />
+        <Avatar name={user.full_name} onDark />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{user.full_name}</span>
-          <span className="block truncate text-xs text-muted">{user.designation || user.email}</span>
+          <span className="block truncate text-xs text-white/55">{user.designation || user.email}</span>
         </span>
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="shrink-0 text-subtle">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="shrink-0 text-white/45">
           <path d="m4 5.5 3-3 3 3M4 8.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
@@ -175,7 +176,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <button
       type="button"
       onClick={() => { setPaletteOpen(true); }}
-      className="flex h-9 w-full items-center gap-2.5 rounded-lg border border-line bg-surface px-3 text-sm text-subtle shadow-card transition-colors hover:border-line-strong hover:text-muted"
+      className="flex h-9 w-full items-center gap-2.5 rounded-md border border-white/[0.12] bg-white/[0.05] px-3 text-sm text-white/55 transition-colors hover:border-white/20 hover:text-white/80"
     >
       <SearchIcon width={16} height={16} />
       <span className="flex-1 text-left">Search</span>
@@ -191,11 +192,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Link
         to="/expenses/new"
         onClick={close}
-        className="group flex h-10 items-center gap-2.5 rounded-lg bg-accent px-3 text-sm font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_2px_rgb(19_58_48/0.3)] transition-colors hover:bg-accent-strong"
+        className="group flex h-10 items-center gap-2.5 rounded-md bg-white px-3 text-sm font-semibold text-accent shadow-card transition-colors hover:bg-white/90"
       >
         <PlusIcon />
         <span className="flex-1">Add a bill</span>
-        <Kbd className="hidden border-white/30 md:inline-flex">N</Kbd>
+        <Kbd className="hidden md:inline-flex">N</Kbd>
       </Link>
       <div className="space-y-0.5">
         {employeeNav.map((item) => (
@@ -204,7 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       {isAdmin ? (
         <div className="space-y-0.5">
-          <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-subtle">Founder</p>
+          <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.1em] text-white/40">Founder</p>
           {adminNav.map((item) => (
             <NavLink key={item.href} item={item} active={adminActive(item.href)} onNavigate={close} />
           ))}
@@ -215,27 +216,27 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[260px_minmax(0,1fr)]">
-      <aside className="hidden border-r border-line md:sticky md:top-0 md:flex md:h-screen md:flex-col md:px-4 md:pb-4 md:pt-5">
+      <aside className="brand-panel hidden md:sticky md:top-0 md:flex md:h-screen md:flex-col md:px-4 md:pb-4 md:pt-5">
         <Link to="/" className="mb-6 flex px-2" aria-label="XPNS home">
-          <Logo />
+          <Logo onDark />
         </Link>
         <div className="mb-5">{search}</div>
         <div className="flex-1 overflow-y-auto">{nav}</div>
-        <div className="border-t border-line pt-3">
+        <div className="border-t border-white/10 pt-3">
           <AccountMenu />
         </div>
       </aside>
 
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-background/95 px-4 py-2.5 backdrop-blur md:hidden">
+      <header className="brand-panel sticky top-0 z-20 flex items-center justify-between px-4 py-2.5 md:hidden">
         <Link to="/" aria-label="XPNS home">
-          <Logo size={26} />
+          <Logo size={26} onDark />
         </Link>
         <div className="flex gap-1.5">
           <button
             type="button"
             aria-label="Search"
             onClick={() => { setPaletteOpen(true); }}
-            className="flex size-10 items-center justify-center rounded-lg text-muted hover:bg-sunken"
+            className="flex size-10 items-center justify-center rounded-md text-white/70 hover:bg-white/[0.06]"
           >
             <SearchIcon />
           </button>
@@ -244,7 +245,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-expanded={menuOpen}
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             onClick={() => { setMenuOpen((open) => !open); }}
-            className="flex size-10 items-center justify-center rounded-lg border border-line bg-surface text-muted"
+            className="flex size-10 items-center justify-center rounded-md border border-white/[0.15] text-white/80"
           >
             <MenuIcon />
           </button>
@@ -253,9 +254,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       {menuOpen ? (
         <div className="fixed inset-0 top-[61px] z-20 md:hidden">
           <div className="fade-in absolute inset-0 bg-ink/20" onClick={close} aria-hidden="true" />
-          <div className="pop-in relative space-y-5 border-b border-line bg-background px-4 pb-4 pt-5 shadow-raised">
+          <div className="brand-panel pop-in relative space-y-5 px-4 pb-4 pt-5 shadow-raised">
             {nav}
-            <div className="border-t border-line pt-3">
+            <div className="border-t border-white/10 pt-3">
               <AccountMenu onNavigate={close} />
             </div>
           </div>
@@ -273,7 +274,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link
           to="/expenses/new"
           aria-label="Add a bill"
-          className="fixed bottom-5 right-5 z-30 flex h-14 items-center gap-2 rounded-full bg-accent pl-5 pr-6 text-sm font-medium text-white shadow-[0_10px_30px_-8px_rgb(19_58_48/0.6)] transition-colors hover:bg-accent-strong active:translate-y-px md:hidden"
+          className="fixed bottom-5 right-5 z-30 flex h-14 items-center gap-2 rounded-full bg-accent pl-5 pr-6 text-sm font-medium text-white shadow-[0_10px_30px_-8px_rgb(15_33_56/0.6)] transition-colors hover:bg-accent-strong active:translate-y-px md:hidden"
         >
           <PlusIcon width={20} height={20} />
           Add a bill

@@ -55,7 +55,7 @@ function FlowReading() {
   ];
   return (
     <div className="relative overflow-hidden rounded-lg border border-line bg-surface p-3.5 shadow-raised">
-      <span aria-hidden="true" className="scan-line absolute inset-x-0 h-px bg-accent/50" />
+      <span aria-hidden="true" className="scan-line absolute inset-x-0 h-px bg-signal/70" />
       {rows.map(([k, v], i) => (
         <div key={k} className="flex items-center justify-between gap-3 border-b border-line py-1.5 text-[11.5px] last:border-0">
           <span className="shrink-0 whitespace-nowrap text-subtle">{k}</span>
@@ -346,13 +346,13 @@ export default function WelcomePage() {
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[minmax(320px,30%)_1fr]">
       {/* Progress rail */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-ink px-10 py-10 text-paper lg:flex">
+      <aside className="brand-panel relative hidden flex-col justify-between overflow-hidden px-10 py-10 text-white lg:flex">
         <div className="flex items-center gap-2.5">
-          <LogoMark size={30} className="[--brand-ink:#f4efe4] [--brand-paper:#12312b]" />
-          <span className="text-[17px] font-semibold tracking-[0.14em]">XPNS</span>
+          <LogoMark size={32} className="[--brand-ink:#ffffff] [--brand-paper:#0b2429]" />
+          <span className="text-[15px] font-semibold tracking-[0.06em]">XPNS</span>
         </div>
         <ol className="relative space-y-1">
-          <span aria-hidden="true" className="absolute bottom-6 left-[15px] top-6 w-px bg-paper/15" />
+          <span aria-hidden="true" className="absolute bottom-6 left-[15px] top-6 w-px bg-white/[0.12]" />
           {STEPS.map((s, i) => {
             const done = i < step;
             const current = i === step;
@@ -367,26 +367,26 @@ export default function WelcomePage() {
                   <span
                     className={`relative z-10 flex size-[31px] shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular transition-colors duration-300 ${
                       current
-                        ? "border-paper bg-paper text-ink"
+                        ? "border-signal bg-[#0d3b47] text-white shadow-[0_0_0_4px_rgb(0_191_255/0.12)]"
                         : done
-                          ? "border-paper/40 bg-ink text-paper"
-                          : "border-paper/20 bg-ink text-paper/40"
+                          ? "border-white/40 bg-ink text-white"
+                          : "border-white/[0.15] bg-ink text-white/40"
                     }`}
                   >
                     {done && skipped && i === 2 ? "–" : done ? <CheckIcon width={14} height={14} /> : `0${String(i + 1)}`}
                   </span>
                   <span>
-                    <span className={`block text-sm font-medium ${current ? "text-paper" : done ? "text-paper/75" : "text-paper/40"}`}>
+                    <span className={`block text-sm font-medium ${current ? "text-white" : done ? "text-white/75" : "text-white/40"}`}>
                       {s.title}
                     </span>
-                    <span className={`block text-xs ${current ? "text-paper/60" : "text-paper/30"}`}>{s.note}</span>
+                    <span className={`block text-xs ${current ? "text-white/[0.68]" : "text-white/30"}`}>{s.note}</span>
                   </span>
                 </button>
               </li>
             );
           })}
         </ol>
-        <p className="text-xs leading-relaxed text-paper/45">
+        <p className="text-xs leading-relaxed text-white/45">
           Celeris Venture Systems · internal
           <br />
           Only you and the founder see your bills.
@@ -409,13 +409,13 @@ export default function WelcomePage() {
         {/* Phone progress */}
         <div className="mt-6 flex gap-1.5 px-5 sm:px-10 lg:hidden" aria-hidden="true">
           {STEPS.map((s, i) => (
-            <span key={s.title} className={`h-1 flex-1 rounded-full transition-colors duration-300 ${i <= step ? "bg-accent" : "bg-line"}`} />
+            <span key={s.title} className={`h-1 flex-1 rounded-full transition-colors duration-300 ${i < step ? "bg-accent" : i === step ? "bg-signal" : "bg-line"}`} />
           ))}
         </div>
 
         <main className="flex flex-1 items-start px-5 py-10 sm:px-10 lg:items-center lg:px-16 xl:px-24">
           <div key={step} className="page-enter w-full max-w-3xl">
-            <p className="mb-4 text-[13px] font-medium text-accent">
+            <p className="mb-4 text-[13px] font-medium text-[#0b7fa8]">
               Step {step + 1} of {STEPS.length}
             </p>
             {step === 0 ? <WelcomeStep user={user} /> : null}

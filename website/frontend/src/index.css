@@ -1,32 +1,33 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/inter";
 @import "@fontsource-variable/geist-mono";
 
 /*
- * XPNS visual system: a ledger on warm paper.
- * One accent (ink green), hairline rules, tabular figures. No gradients or glass.
- * Depth comes from paper on paper: a lighter sheet over a warm desk, never from glow.
+ * XPNS visual system: deep teal brand surfaces, cool white workspace, navy actions,
+ * one bright cyan signal for "in progress / reading". Inter for text, tabular figures for money.
  */
 :root {
-  --background: #f4f2ec;
-  --surface: #fffefb;
-  --surface-sunken: #eeebe3;
-  --foreground: #14201c;
-  --muted: #5b6460;
-  --subtle: #8a918d;
-  --line: #e4e0d6;
-  --line-strong: #d0cabd;
-  --accent: #1d4a3e;
-  --accent-strong: #133a30;
-  --accent-soft: #e1ebe6;
-  --danger: #b42318;
-  --warning: #8f5a07;
-  --success: #1c6b45;
-  --brand-ink: #12312b;
-  --brand-paper: #f4efe4;
-  --shadow-card: 0 1px 0 rgb(20 32 28 / 0.03), 0 1px 2px rgb(20 32 28 / 0.04);
-  --shadow-raised: 0 1px 0 rgb(20 32 28 / 0.04), 0 12px 32px -16px rgb(20 32 28 / 0.22);
-  --shadow-overlay: 0 0 0 1px rgb(20 32 28 / 0.06), 0 24px 64px -24px rgb(20 32 28 / 0.35);
+  --background: #f6f8f8;
+  --surface: #ffffff;
+  --surface-sunken: #f1f5f5;
+  --foreground: #0f1a1c;
+  --muted: #4a5a5c;
+  --subtle: #7a898c;
+  --line: #e6ecec;
+  --line-strong: #d3dcdc;
+  --accent: #0f2138;
+  --accent-strong: #08162a;
+  --accent-soft: #e9eff6;
+  --signal: #00bfff;
+  --danger: #c4321f;
+  --warning: #b7791f;
+  --success: #0f8a5f;
+  --brand-ink: #0b2429;
+  --brand-ink-2: #10333b;
+  --brand-paper: #f7fafa;
+  --shadow-card: 0 1px 2px rgb(15 26 28 / 0.05);
+  --shadow-raised: 0 1px 2px rgb(15 26 28 / 0.05), 0 12px 32px -16px rgb(15 26 28 / 0.2);
+  --shadow-overlay: 0 0 0 1px rgb(15 26 28 / 0.06), 0 24px 64px -24px rgb(15 26 28 / 0.35);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -45,13 +46,15 @@
   --color-danger: var(--danger);
   --color-warning: var(--warning);
   --color-success: var(--success);
+  --color-signal: var(--signal);
+  --color-ink-2: var(--brand-ink-2);
   --color-ink: var(--brand-ink);
   --color-paper: var(--brand-paper);
   --shadow-card: var(--shadow-card);
   --shadow-raised: var(--shadow-raised);
   --shadow-overlay: var(--shadow-overlay);
   --ease-out: var(--ease-out);
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 }
 
@@ -82,6 +85,15 @@ body {
   --tooth: 12px;
   -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
+}
+
+/* The brand surface: deep teal lit from the top left, with a faint dot grid. */
+.brand-panel {
+  background-color: var(--brand-ink);
+  background-image:
+    radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.2px),
+    radial-gradient(116% 88% at 16% 8%, var(--brand-ink-2) 0%, var(--brand-ink) 74%);
+  background-size: 22px 22px, auto;
 }
 
 .skeleton {
@@ -141,7 +153,16 @@ body {
   .pop-in {
     animation: xpns-pop 0.32s var(--ease-out) both;
   }
-  .skeleton {
+  /* The brand surface: deep teal lit from the top left, with a faint dot grid. */
+.brand-panel {
+  background-color: var(--brand-ink);
+  background-image:
+    radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.2px),
+    radial-gradient(116% 88% at 16% 8%, var(--brand-ink-2) 0%, var(--brand-ink) 74%);
+  background-size: 22px 22px, auto;
+}
+
+.skeleton {
     animation: xpns-pulse 1.6s ease-in-out infinite;
   }
   .type-in {
