@@ -7,11 +7,6 @@ import { CameraIcon, PencilIcon, UploadIcon } from "@/components/ui/icons";
 import { BackLink, Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { ApiError, api } from "@/lib/api";
-import { todayISO } from "@/lib/format";
-import { runChecks } from "@/lib/ocr/checks";
-import { readImageLocally } from "@/lib/ocr/local";
-import { parseBillText } from "@/lib/ocr/parse";
-import { firstPageAsImage } from "@/lib/ocr/pdf-image";
 import { useMyTrips } from "@/lib/use-trips";
 const ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
 const EMPTY = {
@@ -107,47 +102,17 @@ export default function NewExpensePage() {
         let extraction = EMPTY;
         let gate = null;
         let source = "manual";
-        let cloudNote = null;
-        // 1. A digital PDF (e-invoice, airline, hotel) carries its own exact text. If every check passes,
-        //    nothing more is needed and the bill is not sent anywhere.
-        if (receipt.pdf_text) {
-            setProgress("Reading the PDF…");
-            extraction = parseBillText(receipt.pdf_text);
-            gate = runChecks(extraction, 95, todayISO());
-            if (gate.passed)
-                source = "local";
+        let cloudNote;
+        setProgress("Reading the bill on the server…");
+        try {
+            const result = await api.post(`/receipts/${receipt.id}/extract`);
+            extraction = result.extraction;
+            gate = result.gate;
+            source = result.source;
+            cloudNote = result.cloud_note;
         }
-        // 2. Photos and scans: the AI reader looks at the image itself, which is far more accurate than OCR.
-        if (source !== "local" && receipt.cloud_available) {
-            setProgress("Reading the bill…");
-            try {
-                const cloud = await api.post(`/receipts/${receipt.id}/cloud-extract`);
-                extraction = { ...cloud.extraction, raw_text: extraction.raw_text };
-                const checked = runChecks(extraction, 100, todayISO());
-                const checks = checked.checks.filter((c) => c.name !== "Clear reading");
-                gate = { checks, passed: checks.every((c) => c.ok) };
-                source = "cloud";
-            }
-            catch (err) {
-                cloudNote = err instanceof ApiError ? err.message : "The AI reader is not available.";
-            }
-        }
-        // 3. Fallback when the AI reader is off or busy: OCR on this device.
-        if (source === "manual" && !receipt.pdf_text) {
-            try {
-                const scanned = file.type === "application/pdf";
-                const label = scanned ? "Reading the scanned PDF on this device…" : "Reading the bill on this device…";
-                setProgress(label);
-                const image = scanned ? await firstPageAsImage(file) : file;
-                const reading = await readImageLocally(image, (f) => { setProgress(`${label} ${Math.round(f * 100)}%`); });
-                extraction = parseBillText(reading.text);
-                gate = runChecks(extraction, reading.confidence, todayISO());
-                if (gate.passed)
-                    source = "local";
-            }
-            catch {
-                gate = null;
-            }
+        catch (err) {
+            cloudNote = err instanceof ApiError ? err.message : "Could not read the bill automatically.";
         }
         setPrefill({
             extraction,

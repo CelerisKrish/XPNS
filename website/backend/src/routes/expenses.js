@@ -17,6 +17,7 @@ import { countRows } from "../services/excel/rows.js";
 import { ROW_LIMIT, monthRowWarning, toBillLines, toOut } from "../services/expense-view.js";
 import { RateUnavailable, rateToInr } from "../services/fx.js";
 import { CloudUnavailable, cloudConfigured, extract, remainingToday } from "../services/gemini.js";
+import { extractReceipt } from "../services/ocr/extract.js";
 import { pdfText } from "../services/pdf.js";
 import * as storage from "../services/storage.js";
 export const expensesRouter = Router();
@@ -108,6 +109,13 @@ expensesRouter.get("/receipts/:id/file", async (req, res) => {
     ensureCanView(me(res), receipt.user_id);
     res.set({ "Content-Type": receipt.mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
     res.send(await storage.read(receipt.storage_key));
+});
+expensesRouter.post("/receipts/:id/extract", async (req, res) => {
+    const receipt = await db().selectFrom("receipts").selectAll().where("id", "=", idParam.parse(req.params.id)).executeTakeFirst();
+    if (receipt?.user_id !== me(res).id)
+        throw notFound();
+    const result = await extractReceipt(await storage.read(receipt.storage_key), receipt.mime);
+    res.json(result);
 });
 expensesRouter.post("/receipts/:id/cloud-extract", async (req, res) => {
     const receipt = await db().selectFrom("receipts").selectAll().where("id", "=", idParam.parse(req.params.id)).executeTakeFirst();
