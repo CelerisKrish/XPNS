@@ -6,10 +6,9 @@ import { CategorySelect } from "@/components/expense/category-select";
 import { ReceiptPreview } from "@/components/expense/receipt-preview";
 import { StatusLabel } from "@/components/status-label";
 import { Button } from "@/components/ui/button";
-import { Card, PageHeader } from "@/components/ui/card";
+import { BackLink, Card, CardHeader, Detail, Details, FormFooter, PageHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Money } from "@/components/ui/money";
-import { ChevronLeftIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { ApiError, api } from "@/lib/api";
@@ -19,15 +18,6 @@ import { useApi } from "@/lib/use-api";
 import { useMyTrips } from "@/lib/use-trips";
 
 const PAYMENT_LABEL: Record<string, string> = { upi: "UPI", cash: "Cash", card: "Card", bank_transfer: "Bank transfer", other: "Other" };
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[150px_1fr] gap-3 border-b border-line py-2.5 text-sm last:border-0">
-      <dt className="text-muted">{label}</dt>
-      <dd>{children || <span className="text-muted">—</span>}</dd>
-    </div>
-  );
-}
 
 export default function ExpensePage() {
   const { id } = useParams<{ id: string }>();
@@ -69,13 +59,7 @@ export default function ExpensePage() {
     <div>
       <PageHeader
         eyebrow={
-          <Link
-            to={isAdmin && !mine ? "/admin" : "/"}
-            className="inline-flex items-center gap-1 text-muted transition-colors hover:text-foreground"
-          >
-            <ChevronLeftIcon width={15} height={15} />
-            {isAdmin && !mine ? "Approvals" : "My expenses"}
-          </Link>
+          <BackLink to={isAdmin && !mine ? "/admin" : "/"}>{isAdmin && !mine ? "Approvals" : "My expenses"}</BackLink>
         }
         title={expense.paid_to}
         description={`${formatDate(expense.bill_date)} · ${CATEGORY_LABEL[expense.category]}${isAdmin && !mine ? ` · ${expense.owner_name}` : ""}`}
@@ -137,40 +121,41 @@ export default function ExpensePage() {
               onCancel={() => { setEditing(false); }}
             />
           ) : (
-            <Card className="px-5 py-2">
-              <dl>
-                <Row label="Amount">
+            <Card>
+              <CardHeader title="Bill details" />
+              <Details>
+                <Detail label="Amount">
                   <span className="font-medium"><Money value={expense.amount_inr} /></span>
                   {expense.currency !== "INR" ? (
                     <span className="ml-2 text-muted">
                       {formatMoney(expense.amount_original, expense.currency)} at {Number(expense.fx_rate)}
                     </span>
                   ) : null}
-                </Row>
-                <Row label="Trip">
+                </Detail>
+                <Detail label="Trip">
                   {expense.trip_id ? <Link className="text-accent hover:underline" to={`/trips/${expense.trip_id}`}>{expense.trip_name}</Link> : null}
-                </Row>
-                <Row label="Project / client">{expense.project_client}</Row>
-                <Row label="Description">{expense.description}</Row>
-                <Row label="Bill available">{expense.bill_available ? "Yes" : "No"}</Row>
-                <Row label="Paid by">{PAYMENT_LABEL[expense.payment_mode] ?? expense.payment_mode}</Row>
-                <Row label="Invoice number">{expense.invoice_number}</Row>
-                <Row label="GSTIN">{expense.gstin}</Row>
-                <Row label="CGST / SGST / IGST">
+                </Detail>
+                <Detail label="Project / client">{expense.project_client}</Detail>
+                <Detail label="Description">{expense.description}</Detail>
+                <Detail label="Bill available">{expense.bill_available ? "Yes" : "No"}</Detail>
+                <Detail label="Paid by">{PAYMENT_LABEL[expense.payment_mode] ?? expense.payment_mode}</Detail>
+                <Detail label="Invoice number">{expense.invoice_number}</Detail>
+                <Detail label="GSTIN">{expense.gstin}</Detail>
+                <Detail label="CGST / SGST / IGST">
                   {[expense.cgst, expense.sgst, expense.igst].some(Boolean)
                     ? [expense.cgst, expense.sgst, expense.igst].map((t) => (t ? formatINR(t) : "—")).join(" / ")
                     : null}
-                </Row>
-                <Row label="Read by">
+                </Detail>
+                <Detail label="Read by">
                   {{ local: "This device", cloud: "Cloud reader", manual: "Entered by hand" }[expense.extraction_source]}
-                </Row>
-                {expense.split_group ? <Row label="Split bill">This bill was split into several rows.</Row> : null}
+                </Detail>
+                {expense.split_group ? <Detail label="Split bill">This bill was split into several rows.</Detail> : null}
                 {expense.paid_at ? (
-                  <Row label="Paid">
+                  <Detail label="Paid">
                     {formatDate(expense.paid_at)} {expense.payment_reference ? `· ${expense.payment_reference}` : ""}
-                  </Row>
+                  </Detail>
                 ) : null}
-              </dl>
+              </Details>
             </Card>
           )}
 
@@ -201,14 +186,19 @@ export default function ExpensePage() {
           {isAdmin && expense.status === "submitted" ? <ReviewPanel expense={expense} act={act} /> : null}
           {isAdmin && expense.status === "approved" ? <PaidPanel expense={expense} act={act} /> : null}
 
-          <Card className="p-5">
-            <h2 className="mb-3 text-sm font-medium">History</h2>
+          <Card>
+            <CardHeader title="History" />
             {history.length === 0 ? (
-              <p className="text-sm text-muted">Not submitted yet.</p>
+              <p className="px-5 py-4 text-sm text-muted">Not submitted yet.</p>
             ) : (
-              <ol className="space-y-2 text-sm">
+              <ol className="space-y-4 px-5 py-5 text-sm">
                 {history.map((h, i) => (
-                  <li key={i}>
+                  <li key={i} className="relative pl-6">
+                    <span
+                      aria-hidden="true"
+                      className={`absolute left-0 top-[5px] size-2.5 rounded-full border-2 ${i === history.length - 1 ? "border-accent bg-accent" : "border-line-strong bg-surface"}`}
+                    />
+                    {i < history.length - 1 ? <span aria-hidden="true" className="absolute left-[4.5px] top-4 h-[calc(100%+4px)] w-px bg-line" /> : null}
                     <span className="font-medium">{STATUS_LABEL[h.to]}</span>
                     <span className="text-muted">
                       {" "}
@@ -231,22 +221,24 @@ function ReviewPanel({ expense, act }: { expense: Expense; act: (run: () => Prom
   const review = (action: "approve" | "reject" | "send_back") =>
     act(() => api.post(`/expenses/${expense.id}/review`, { action, note }));
   return (
-    <Card className="space-y-3 p-5">
-      <h2 className="text-sm font-medium">Review</h2>
-      <Field label="Note to the employee" hint="Needed when rejecting or sending back.">
-        <Textarea rows={2} maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }} />
-      </Field>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={() => void review("approve")}>
-          Approve
+    <Card className="overflow-hidden">
+      <CardHeader title="Review" description="Check the photo against the details before deciding." />
+      <div className="p-5">
+        <Field label="Note to the employee" hint="Needed when rejecting or sending back.">
+          <Textarea rows={2} maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }} />
+        </Field>
+      </div>
+      <FormFooter>
+        <Button type="button" variant="danger" disabled={!note.trim()} onClick={() => void review("reject")}>
+          Reject
         </Button>
         <Button type="button" variant="secondary" disabled={!note.trim()} onClick={() => void review("send_back")}>
           Send back for changes
         </Button>
-        <Button type="button" variant="danger" disabled={!note.trim()} onClick={() => void review("reject")}>
-          Reject
+        <Button type="button" onClick={() => void review("approve")}>
+          Approve
         </Button>
-      </div>
+      </FormFooter>
     </Card>
   );
 }
@@ -255,9 +247,10 @@ function PaidPanel({ expense, act }: { expense: Expense; act: (run: () => Promis
   const [paidAt, setPaidAt] = useState(todayISO());
   const [reference, setReference] = useState("");
   return (
-    <Card className="p-5">
+    <Card className="overflow-hidden">
+      <CardHeader title="Mark as paid" description="Record when the money reached them, and the bank reference." />
       <form
-        className="grid gap-3 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end"
+        className="grid gap-3 p-5 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end"
         onSubmit={(e) => {
           e.preventDefault();
           void act(() => api.post(`/expenses/${expense.id}/paid`, { paid_at: paidAt, payment_reference: reference }));

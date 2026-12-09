@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Select } from "@/components/ui/field";
 import { DownloadIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
@@ -94,7 +94,9 @@ export function DownloadPanel({ people }: { people?: User[] }) {
 
   return (
     <div className="space-y-4">
-      <Card className="grid gap-4 p-5 sm:grid-cols-3">
+      <Card>
+        <CardHeader title="What to download" description="The Excel covers a whole year; the JSON can be one month." />
+        <div className="grid gap-4 p-5 sm:grid-cols-3">
         {people ? (
           <Field label="Person">
             <Select value={person} onChange={(e) => { setPerson(e.target.value); }} required>
@@ -125,6 +127,7 @@ export function DownloadPanel({ people }: { people?: User[] }) {
             ))}
           </Select>
         </Field>
+        </div>
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">

@@ -5,7 +5,7 @@ import { useUser } from "@/components/auth";
 import { ConfirmForm, type Prefill } from "@/components/expense/confirm-form";
 import { Button } from "@/components/ui/button";
 import { CameraIcon, PencilIcon, UploadIcon } from "@/components/ui/icons";
-import { Card, PageHeader } from "@/components/ui/card";
+import { BackLink, Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { ApiError, api } from "@/lib/api";
 import { todayISO } from "@/lib/format";
@@ -193,6 +193,7 @@ export default function NewExpensePage() {
   return (
     <div>
       <PageHeader
+        eyebrow={<BackLink to="/">My expenses</BackLink>}
         title="Add a bill"
         description="Take a photo or upload the bill. XPNS fills in the details; you check them before submitting."
         actions={<FlowSteps step={step} />}
@@ -244,9 +245,9 @@ export default function NewExpensePage() {
           </div>
 
           <div className="flex flex-col gap-4">
-            <Card className="p-5">
-              <p className="text-[13px] font-semibold">For a clean reading</p>
-              <ol className="mt-3 space-y-2.5 text-sm text-muted">
+            <Card>
+              <CardHeader title="For a clean reading" />
+              <ol className="space-y-2.5 px-5 py-4 text-sm text-muted">
                 {["Lay the bill flat on a dark surface.", "Fill the frame; keep all four edges in view.", "Avoid shadows and glare.", "One bill per photo. UPI screenshots work too."].map(
                   (tip, i) => (
                     <li key={tip} className="flex gap-3">
@@ -298,7 +299,7 @@ export default function NewExpensePage() {
             ) : (
               <div className="flex size-full items-center justify-center text-xs text-subtle">PDF</div>
             )}
-            <div className="scan-line absolute inset-x-0 h-0.5 bg-accent shadow-[0_0_12px_2px_rgb(29_74_62/0.45)]" aria-hidden="true" />
+            <div className="scan-line absolute inset-x-0 h-0.5 bg-signal" aria-hidden="true" />
           </div>
           <div className="max-w-xs text-center sm:text-left" role="status">
             <p className="text-base font-semibold tracking-[-0.01em]">{progress}</p>

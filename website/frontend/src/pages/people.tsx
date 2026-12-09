@@ -4,7 +4,7 @@ import { AdminOnly } from "@/components/admin-only";
 import { useUser } from "@/components/auth";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Card, PageHeader } from "@/components/ui/card";
+import { Card, CardHeader, PageHeader, Stat, StatRow } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
 import { PlusIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
@@ -71,6 +71,7 @@ function People() {
   const { data, mutate } = useApi<User[]>("/users");
   const people = data ?? null;
   const active = people?.filter((p) => p.is_active).length ?? 0;
+  const founders = people?.filter((p) => p.is_active && p.role === "admin").length ?? 0;
   const sorted = people ? [...people].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.full_name.localeCompare(b.full_name)) : null;
 
   async function toggleActive(person: User) {
@@ -126,13 +127,13 @@ function People() {
         </div>
       ) : null}
 
-      {people ? (
-        <p className="mb-3 text-sm text-muted tabular">
-          {active} active {active === 1 ? "person" : "people"}
-          {people.length > active ? ` · ${people.length - active} deactivated` : ""}
-        </p>
-      ) : null}
+      <StatRow>
+        <Stat primary label="Can sign in" value={people ? active : "–"} detail={active === 1 ? "person" : "people"} />
+        <Stat label="Founders" value={people ? founders : "–"} detail="approve bills" />
+        <Stat label="Deactivated" value={people ? people.length - active : "–"} detail="cannot sign in" />
+      </StatRow>
       <Card className="overflow-hidden">
+        <CardHeader title="Everyone" description="Sorted by name. Deactivated people stay listed so their bills keep a name." />
         {sorted === null ? (
           <ListSkeleton />
         ) : (
@@ -182,10 +183,7 @@ function AddPerson({ onAdded, onCancel }: { onAdded: (name: string) => Promise<v
 
   return (
     <Card className="mb-8">
-      <div className="border-b border-line px-5 py-4">
-        <h2 className="text-base font-semibold tracking-[-0.01em]">Add a person</h2>
-        <p className="mt-0.5 text-sm text-muted">Designation and reporting manager are printed on their reimbursement form.</p>
-      </div>
+      <CardHeader title="Add a person" description="Designation and reporting manager are printed on their reimbursement form." />
       <form onSubmit={(e) => void submit(e)} className="grid gap-5 p-5 sm:grid-cols-2">
         <Field label="Full name">
           <Input required maxLength={120} value={form.full_name} onChange={(e) => { set({ full_name: e.target.value }); }} autoFocus />
@@ -213,12 +211,12 @@ function AddPerson({ onAdded, onCancel }: { onAdded: (name: string) => Promise<v
             <Notice tone="error">{error}</Notice>
           </div>
         ) : null}
-        <div className="flex gap-2 sm:col-span-2">
-          <Button type="submit" busy={busy}>
-            Add person
-          </Button>
+        <div className="-mx-5 -mb-5 flex justify-end gap-2 border-t border-line bg-sunken/40 px-5 py-3.5 sm:col-span-2">
           <Button type="button" variant="ghost" onClick={onCancel}>
             Cancel
+          </Button>
+          <Button type="submit" busy={busy}>
+            Add person
           </Button>
         </div>
       </form>

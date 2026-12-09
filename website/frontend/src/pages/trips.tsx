@@ -3,7 +3,7 @@ import { useState, type SyntheticEvent } from "react";
 
 import { useUser } from "@/components/auth";
 import { Button } from "@/components/ui/button";
-import { Card, Empty, PageHeader } from "@/components/ui/card";
+import { Card, CardHeader, Empty, PageHeader } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { PlusIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
@@ -25,7 +25,7 @@ function TripCard({ trip }: { trip: Trip }) {
       className="group flex flex-col rounded-xl border border-line bg-surface shadow-card transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-raised"
     >
       <div className="flex-1 px-5 pb-4 pt-5">
-        <p className={`text-[11px] font-medium uppercase tracking-[0.12em] ${phase === "now" ? "text-accent" : "text-subtle"}`}>
+        <p className={`text-[11px] font-medium uppercase tracking-[0.12em] ${phase === "now" ? "text-[#0b7fa8]" : "text-subtle"}`}>
           {PHASE_LABEL[phase]}
         </p>
         <h2 className="mt-1.5 text-base font-semibold tracking-[-0.01em] group-hover:text-accent">{trip.name}</h2>
@@ -40,7 +40,7 @@ function TripCard({ trip }: { trip: Trip }) {
           </span>
         </p>
       </div>
-      <div className="grid grid-cols-2 divide-x divide-line border-t border-dashed border-line-strong/80 text-sm">
+      <div className="grid grid-cols-2 divide-x divide-line rounded-b-xl border-t border-line bg-sunken/40 text-sm">
         <div className="px-5 py-3.5">
           <p className="text-xs text-muted">
             Spent · {trip.expense_count} {trip.expense_count === 1 ? "bill" : "bills"}
@@ -69,6 +69,7 @@ export default function TripsPage() {
   return (
     <div>
       <PageHeader
+        eyebrow="Workspace"
         title="Trips"
         description="One trip per site visit. Bills dated inside a trip are put on it automatically."
         actions={
@@ -89,9 +90,7 @@ export default function TripsPage() {
         />
       ) : null}
       {sorted === null ? (
-        <Card>
-          <Card><ListSkeleton rows={3} /></Card>
-        </Card>
+        <Card><ListSkeleton rows={3} /></Card>
       ) : sorted.length === 0 ? (
         creating ? null : (
           <Card>
@@ -147,10 +146,7 @@ function TripForm({ onCreated, onCancel }: { onCreated: () => Promise<void>; onC
 
   return (
     <Card className="mb-8">
-      <div className="border-b border-line px-5 py-4">
-        <h2 className="text-base font-semibold tracking-[-0.01em]">New trip</h2>
-        <p className="mt-0.5 text-sm text-muted">The project or client you enter fills that column for every bill on this trip.</p>
-      </div>
+      <CardHeader title="New trip" description="The project or client you enter fills that column for every bill on this trip." />
       <form onSubmit={(e) => void submit(e)} className="grid gap-5 p-5 sm:grid-cols-2">
         <Field label="Trip name" hint="e.g. Pune client visit">
           <Input required maxLength={160} value={form.name} onChange={(e) => { set({ name: e.target.value }); }} autoFocus />
@@ -177,12 +173,12 @@ function TripForm({ onCreated, onCancel }: { onCreated: () => Promise<void>; onC
             <Notice tone="error">{error}</Notice>
           </div>
         ) : null}
-        <div className="flex gap-2 sm:col-span-2">
-          <Button type="submit" busy={busy}>
-            Create trip
-          </Button>
+        <div className="-mx-5 -mb-5 flex justify-end gap-2 border-t border-line bg-sunken/40 px-5 py-3.5 sm:col-span-2">
           <Button type="button" variant="ghost" onClick={onCancel}>
             Cancel
+          </Button>
+          <Button type="submit" busy={busy}>
+            Create trip
           </Button>
         </div>
       </form>

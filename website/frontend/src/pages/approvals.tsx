@@ -4,7 +4,7 @@ import { AdminOnly } from "@/components/admin-only";
 import { DownloadPanel } from "@/components/download-panel";
 import { ExpenseTable } from "@/components/expense/expense-table";
 import { Button } from "@/components/ui/button";
-import { Card, Empty, PageHeader } from "@/components/ui/card";
+import { Card, Empty, PageHeader, SectionHeading, Stat, StatRow, Tabs } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/field";
 import { CheckIcon, DownloadIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
@@ -55,6 +55,7 @@ function Approvals() {
   };
   const waiting = countOf("submitted");
   const toPay = countOf("approved");
+  const paid = countOf("paid");
 
   async function approve(expense: Expense) {
     setError(null);
@@ -81,60 +82,37 @@ function Approvals() {
         description="Every submitted bill from every person. Open a bill to see its photo before approving."
       />
 
-      <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4">
-        <button
-          type="button"
+      <StatRow>
+        <Stat
+          label="Waiting for approval"
+          value={<Money value={waiting.total} />}
+          detail={`${String(waiting.count)} ${waiting.count === 1 ? "bill" : "bills"}`}
+          active={tab === "submitted"}
           onClick={() => { setTab("submitted"); }}
-          aria-pressed={tab === "submitted"}
-          className={`rounded-xl border p-4 text-left shadow-card transition-colors sm:p-6 ${tab === "submitted" ? "brand-panel border-transparent text-white" : "border-line bg-surface hover:border-line-strong"}`}
-        >
-          <p className={`text-xs ${tab === "submitted" ? "text-white/60" : "text-muted"}`}>Waiting for approval</p>
-          <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
-            <span className="text-[22px] font-semibold tracking-[-0.03em] sm:text-[30px]"><Money value={waiting.total} /></span>
-            <span className={`text-sm tabular ${tab === "submitted" ? "text-white/55" : "text-muted"}`}>
-              {waiting.count} {waiting.count === 1 ? "bill" : "bills"}
-            </span>
-          </p>
-        </button>
-        <button
-          type="button"
+        />
+        <Stat
+          label="Approved, to pay"
+          value={<Money value={toPay.total} />}
+          detail={`${String(toPay.count)} ${toPay.count === 1 ? "bill" : "bills"}`}
+          active={tab === "approved"}
           onClick={() => { setTab("approved"); }}
-          aria-pressed={tab === "approved"}
-          className={`rounded-xl border p-4 text-left shadow-card transition-colors sm:p-6 ${tab === "approved" ? "brand-panel border-transparent text-white" : "border-line bg-surface hover:border-line-strong"}`}
-        >
-          <p className={`text-xs ${tab === "approved" ? "text-white/60" : "text-muted"}`}>Approved, to pay</p>
-          <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
-            <span className="text-[22px] font-semibold tracking-[-0.03em] sm:text-[30px]"><Money value={toPay.total} /></span>
-            <span className={`text-sm tabular ${tab === "approved" ? "text-white/55" : "text-muted"}`}>
-              {toPay.count} {toPay.count === 1 ? "bill" : "bills"}
-            </span>
-          </p>
-        </button>
-      </div>
+        />
+        <Stat
+          label="Paid"
+          value={<Money value={paid.total} />}
+          detail={`${String(paid.count)} ${paid.count === 1 ? "bill" : "bills"}`}
+          active={tab === "paid"}
+          onClick={() => { setTab("paid"); }}
+        />
+      </StatRow>
 
-      <Card className="mb-10 overflow-hidden">
-        <div className="border-b border-line px-4 pt-3">
-          <nav className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]" aria-label="Status">
-            {TABS.map((t) => {
-              const active = tab === t.value;
-              const { count } = countOf(t.value);
-              return (
-                <button
-                  key={t.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => { setTab(t.value); }}
-                  className={`flex shrink-0 items-center gap-2 border-b-2 px-3 pb-3 pt-1.5 text-sm transition-colors ${
-                    active ? "border-accent font-medium text-foreground" : "border-transparent text-muted hover:text-foreground"
-                  }`}
-                >
-                  {t.label}
-                  <span className={`text-xs tabular ${active ? "text-accent" : "text-subtle"}`}>{everything ? count : "–"}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+      <Card className="overflow-hidden">
+        <Tabs
+          label="Status"
+          value={tab}
+          onChange={setTab}
+          items={TABS.map((t) => ({ ...t, count: everything ? countOf(t.value).count : null }))}
+        />
         <div className="grid grid-cols-2 items-center gap-2 border-b border-line bg-sunken/30 px-4 py-3 sm:flex sm:flex-wrap">
           <div className="col-span-2 sm:w-48">
             <Select
@@ -229,10 +207,7 @@ function Approvals() {
         ) : null}
       </Card>
 
-      <div className="mb-4 border-b border-line pb-3">
-        <h2 className="text-base font-semibold tracking-[-0.01em]">Reimbursement forms</h2>
-        <p className="mt-0.5 text-sm text-muted">Each person&apos;s Excel for the year, filled from their approved and paid bills.</p>
-      </div>
+      <SectionHeading title="Reimbursement forms" description="Each person's Excel for the year, filled from their approved and paid bills." />
       <DownloadPanel people={people} />
     </div>
   );

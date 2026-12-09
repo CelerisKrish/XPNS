@@ -1,10 +1,10 @@
-import { Link, useParams } from "react-router";
-import { useState, type ReactNode, type SyntheticEvent } from "react";
+import { useParams } from "react-router";
+import { useState, type SyntheticEvent } from "react";
 
 import { useUser } from "@/components/auth";
 import { ExpenseTable } from "@/components/expense/expense-table";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Card, Empty, PageHeader } from "@/components/ui/card";
+import { BackLink, Card, CardHeader, Detail, Details, Empty, PageHeader, SectionHeading, Stat, StatRow } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
 import { PlusIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
@@ -15,24 +15,6 @@ import { useApi } from "@/lib/use-api";
 import { formatDate, formatINR, todayISO } from "@/lib/format";
 import { PHASE_LABEL, tripDays, tripPhase } from "@/lib/trip-dates";
 import type { Advance, Expense, Trip } from "@/lib/types";
-
-function Figure({ label, value, strong = false, className = "" }: { label: string; value: ReactNode; strong?: boolean; className?: string }) {
-  return (
-    <div className={`px-5 py-5 ${className}`}>
-      <p className="text-xs text-muted">{label}</p>
-      <p className={`mt-2 font-semibold tracking-[-0.03em] ${strong ? "text-[30px] text-accent" : "text-[22px]"}`}>{value}</p>
-    </div>
-  );
-}
-
-function SectionTitle({ title, detail }: { title: string; detail?: string }) {
-  return (
-    <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h2 className="text-base font-semibold tracking-[-0.01em]">{title}</h2>
-      {detail ? <span className="text-sm text-muted tabular">{detail}</span> : null}
-    </div>
-  );
-}
 
 export default function TripPage() {
   const { id } = useParams<{ id: string }>();
@@ -62,11 +44,8 @@ export default function TripPage() {
 
   return (
     <div>
-      <Link to="/trips" className="mb-4 inline-block text-sm text-muted hover:text-foreground">
-        ← All trips
-      </Link>
       <PageHeader
-        eyebrow={PHASE_LABEL[tripPhase(trip)]}
+        eyebrow={<BackLink to="/trips">Trips · {PHASE_LABEL[tripPhase(trip)]}</BackLink>}
         title={trip.name}
         description={details.join(" · ")}
         actions={
@@ -78,31 +57,28 @@ export default function TripPage() {
         }
       />
 
-      <Card className="mb-8 grid grid-cols-2 sm:grid-cols-3">
-        <Figure label={`Spent · ${trip.expense_count} ${trip.expense_count === 1 ? "bill" : "bills"}`} value={<Money value={trip.total_inr} />} strong className="col-span-2 border-b border-line sm:col-span-1 sm:border-b-0" />
-        <Figure label="Cash advance received" value={<Money value={trip.advance_inr} />} className="sm:border-l sm:border-line" />
-        <Figure label={balance >= 0 ? "Company owes" : "To return to the company"} value={<Money value={Math.abs(balance)} />} className="border-l border-line" />
-      </Card>
+      <StatRow>
+        <Stat
+          primary
+          label="Spent on this trip"
+          value={<Money value={trip.total_inr} />}
+          detail={`${String(trip.expense_count)} ${trip.expense_count === 1 ? "bill" : "bills"}`}
+        />
+        <Stat label="Cash advance received" value={<Money value={trip.advance_inr} />} />
+        <Stat label={balance >= 0 ? "Company owes" : "To return to the company"} value={<Money value={Math.abs(balance)} />} />
+      </StatRow>
 
       {trip.project_client || trip.purpose ? (
-        <dl className="mb-8 grid gap-4 rounded-xl border border-line bg-surface/60 p-5 text-sm sm:grid-cols-[180px_1fr]">
-          {trip.project_client ? (
-            <>
-              <dt className="text-muted">Project / client</dt>
-              <dd className="font-medium">{trip.project_client}</dd>
-            </>
-          ) : null}
-          {trip.purpose ? (
-            <>
-              <dt className="text-muted">Purpose</dt>
-              <dd>{trip.purpose}</dd>
-            </>
-          ) : null}
-        </dl>
+        <Card>
+          <Details>
+            {trip.project_client ? <Detail label="Project / client">{trip.project_client}</Detail> : null}
+            {trip.purpose ? <Detail label="Purpose">{trip.purpose}</Detail> : null}
+          </Details>
+        </Card>
       ) : null}
 
-      <SectionTitle title="Bills" detail={expenses.length ? `${expenses.length} on this trip` : undefined} />
-      <Card className="mb-10">
+      <SectionHeading title="Bills" action={expenses.length ? `${String(expenses.length)} on this trip` : undefined} />
+      <Card className="overflow-hidden">
         {expenses.length === 0 ? (
           <Empty
             title="No bills on this trip yet"
@@ -115,8 +91,8 @@ export default function TripPage() {
         )}
       </Card>
 
-      <SectionTitle title="Cash advances" detail={advances.length ? formatINR(trip.advance_inr) : undefined} />
-      <Card className="mb-4">
+      <SectionHeading title="Cash advances" action={advances.length ? formatINR(trip.advance_inr) : undefined} />
+      <Card className="mb-4 overflow-hidden">
         {advances.length === 0 ? (
           <p className="px-5 py-6 text-sm text-muted">No advance recorded for this trip.</p>
         ) : (
@@ -178,9 +154,9 @@ function AdvanceForm({ trip, onSaved }: { trip: Trip; onSaved: () => Promise<voi
   }
 
   return (
-    <Card className="p-5">
-      <p className="mb-4 text-sm font-medium">Record an advance</p>
-      <form onSubmit={(e) => void submit(e)} className="grid gap-3 sm:grid-cols-[1fr_1fr_1.5fr_auto] sm:items-end">
+    <Card>
+      <CardHeader title="Record an advance" description="Shown as “Less Cash Advance” in the month it was given." />
+      <form onSubmit={(e) => void submit(e)} className="grid gap-3 p-5 sm:grid-cols-[1fr_1fr_1.5fr_auto] sm:items-end">
         <Field label="Amount (₹)">
           <Input type="number" step="0.01" min="0.01" required value={amount} onChange={(e) => { setAmount(e.target.value); }} />
         </Field>
@@ -199,7 +175,6 @@ function AdvanceForm({ trip, onSaved }: { trip: Trip; onSaved: () => Promise<voi
           </div>
         ) : null}
       </form>
-      <p className="mt-3 text-xs text-muted">Shown as “Less Cash Advance” in the month it was given.</p>
     </Card>
   );
 }

@@ -42,20 +42,20 @@ export default function AccountPage() {
   }
 
   return (
-    <div className="max-w-2xl">
-      <PageHeader title="Account" description="Your details on the reimbursement form, and your password." />
+    <div className="max-w-3xl">
+      <PageHeader eyebrow="Settings" title="Account" description="Your details on the reimbursement form, and your password." />
 
-      <Card className="mb-6">
-        <div className="flex items-center gap-4 px-5 py-5">
-          <Avatar name={user.full_name} size={48} />
+      <Card className="mb-6 overflow-hidden">
+        <div className="brand-panel flex items-center gap-4 px-5 py-6 text-white">
+          <Avatar name={user.full_name} size={52} onDark />
           <div className="min-w-0">
-            <p className="truncate text-base font-semibold">{user.full_name}</p>
-            <p className="truncate text-sm text-muted">
+            <p className="truncate text-[17px] font-semibold tracking-[-0.01em]">{user.full_name}</p>
+            <p className="truncate text-sm text-white/60">
               {[user.designation, user.email].filter(Boolean).join(" · ")}
             </p>
           </div>
         </div>
-        <dl className="grid border-t border-line text-sm sm:grid-cols-2">
+        <dl className="grid text-sm sm:grid-cols-2">
           <div className="border-b border-line px-5 py-3.5 sm:border-b-0 sm:border-r">
             <dt className="text-xs text-muted">Reporting manager</dt>
             <dd className="mt-0.5 font-medium">{user.reporting_manager || "—"}</dd>
@@ -65,7 +65,7 @@ export default function AccountPage() {
             <dd className="mt-0.5 font-medium">{user.role === "admin" ? "Founder (approves bills)" : "Employee"}</dd>
           </div>
         </dl>
-        <p className="border-t border-line px-5 py-3 text-xs text-muted">
+        <p className="border-t border-line bg-sunken/40 px-5 py-3 text-xs text-muted">
           {user.role === "admin" ? "Change details from People." : "To change these, ask the founder."}{" "}
           <Link to="/welcome" className="font-medium text-accent underline-offset-4 hover:underline">
             Show the welcome again
@@ -75,7 +75,8 @@ export default function AccountPage() {
 
       <Card>
         <CardHeader title="Change password" description="Changing it signs you out on every other device." />
-        <form onSubmit={(e) => void submit(e)} className="max-w-sm space-y-5 px-5 py-5">
+        <form onSubmit={(e) => void submit(e)} className="p-5">
+          <div className="max-w-sm space-y-5">
           <Field label="Current password">
             <PasswordInput autoComplete="current-password" required value={current} onChange={(e) => { setCurrent(e.target.value); }} />
           </Field>
@@ -87,9 +88,12 @@ export default function AccountPage() {
             <PasswordInput autoComplete="new-password" minLength={10} required value={repeat} onChange={(e) => { setRepeat(e.target.value); }} />
           </Field>
           {error ? <Notice tone="error">{error}</Notice> : null}
-          <Button type="submit" busy={busy}>
-            Change password
-          </Button>
+          </div>
+          <div className="-mx-5 -mb-5 mt-6 flex justify-end border-t border-line bg-sunken/40 px-5 py-3.5">
+            <Button type="submit" busy={busy}>
+              Change password
+            </Button>
+          </div>
         </form>
       </Card>
     </div>

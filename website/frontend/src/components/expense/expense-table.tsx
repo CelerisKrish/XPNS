@@ -46,7 +46,7 @@ export function ExpenseTable({
       <div className="hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[720px] text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] uppercase tracking-[0.1em] text-subtle">
+            <tr className="border-b border-line bg-sunken/60 text-left text-[11px] uppercase tracking-[0.1em] text-subtle">
               <th className="py-3 pl-5 pr-4 font-medium">Date</th>
               {showOwner ? <th className="px-4 py-3 font-medium">Person</th> : null}
               <th className="px-4 py-3 font-medium">Paid to</th>

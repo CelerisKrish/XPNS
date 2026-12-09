@@ -2,7 +2,7 @@ import { useNavigate } from "react-router";
 import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader, FormSection } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { ApiError, api, query } from "@/lib/api";
@@ -174,7 +174,7 @@ export function ConfirmForm({
   if (saved) {
     const submitted = saved.expenses[0]?.status === "submitted";
     return (
-      <Card className="space-y-4 p-6">
+      <Card className="mx-auto max-w-xl space-y-4 p-6">
         <Notice tone="success">
           {submitted ? "Submitted for approval." : "Saved as a draft. Submit it from My expenses when ready."}
         </Notice>
@@ -208,12 +208,23 @@ export function ConfirmForm({
         {memoryNote ? <Notice tone="info">{memoryNote}</Notice> : null}
         {prefill.receipt?.duplicate_warning ? <Notice tone="error">{prefill.receipt.duplicate_warning}</Notice> : null}
         {prefill.gate ? (
-          <details className="rounded-md border border-line bg-surface px-3 py-2 text-sm" open={!prefill.gate.passed}>
-            <summary className="cursor-pointer text-muted">What XPNS checked</summary>
-            <ul className="mt-2 space-y-1">
+          <details className="group rounded-xl border border-line bg-surface text-sm shadow-card" open={!prefill.gate.passed}>
+            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 font-medium [&::-webkit-details-marker]:hidden">
+              What XPNS checked
+              <span className="text-[12.5px] font-normal text-muted tabular">
+                {prefill.gate.checks.filter((c) => c.ok).length} of {prefill.gate.checks.length} passed
+              </span>
+            </summary>
+            <ul className="divide-y divide-line border-t border-line">
               {prefill.gate.checks.map((c) => (
-                <li key={c.name} className={c.ok ? "text-success" : "text-warning"}>
-                  {c.ok ? "Passed" : "Failed"}: {c.name}. <span className="text-muted">{c.detail}</span>
+                <li key={c.name} className="flex gap-2.5 px-4 py-2.5">
+                  <span aria-hidden="true" className={`mt-px font-semibold ${c.ok ? "text-success" : "text-warning"}`}>
+                    {c.ok ? "✓" : "!"}
+                  </span>
+                  <span>
+                    <span className="sr-only">{c.ok ? "Passed: " : "Failed: "}</span>
+                    {c.name}. <span className="text-muted">{c.detail}</span>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -221,7 +232,16 @@ export function ConfirmForm({
         ) : null}
       </div>
 
-      <Card className="space-y-5 p-5">
+      <Card className="overflow-hidden">
+        <CardHeader
+          title={prefill.source === "manual" ? "Enter the details" : "Check the details"}
+          description={
+            prefill.source === "manual"
+              ? "Fill these in from the bill, as they appear on it."
+              : "XPNS filled these in from the bill. Change anything that looks wrong."
+          }
+        />
+        <FormSection title="The bill">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Trip" hint={trips.length ? "Leave empty for office expenses." : "Create a trip first to group site-visit bills."}>
             <Select value={tripId} onChange={(e) => { setTripId(e.target.value); }}>
@@ -243,7 +263,9 @@ export function ConfirmForm({
             <Input maxLength={160} value={projectClient} onChange={(e) => { setProjectClient(e.target.value); }} />
           </Field>
         </div>
+        </FormSection>
 
+        <FormSection title="Payment">
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Currency">
             <Select value={currency} onChange={(e) => { setCurrency(e.target.value); }}>
@@ -268,11 +290,13 @@ export function ConfirmForm({
             </Field>
           )}
         </div>
+        </FormSection>
 
+        <FormSection title="What was it for?" description="Hotel bill with food on it? Split it into Hotel and Travel meals.">
         <fieldset className="space-y-3">
-          <legend className="mb-2 text-sm font-medium">What was it for?</legend>
+          <legend className="sr-only">What was it for?</legend>
           {lines.map((line, index) => (
-            <div key={index} className="grid gap-2 rounded-md border border-line p-3 sm:grid-cols-[1.3fr_0.8fr_1.4fr_auto] sm:items-end">
+            <div key={index} className="grid gap-3 rounded-lg border border-line bg-sunken/40 p-3.5 sm:grid-cols-[1.3fr_0.8fr_1.4fr_auto] sm:items-end">
               <Field label="Category">
                 <CategorySelect value={line.category} onChange={(category) => { updateLine(index, { category }); }} />
               </Field>
@@ -316,20 +340,25 @@ export function ConfirmForm({
             ) : (
               <span />
             )}
-            <span className="tabular text-muted">
-              Total {formatMoney(totalCents / 100, currency)}
+            <span className="text-sm text-muted tabular">
+              Total{" "}
+              <span className="text-[15px] font-semibold text-foreground">{formatMoney(totalCents / 100, currency)}</span>
               {currency !== "INR" ? ` = ${formatINR(inrTotal)}` : ""}
             </span>
           </div>
-          <p className="text-xs text-muted">Hotel bill with food on it? Split it into Hotel and Travel meals.</p>
           {totalDiffers ? (
             <Notice tone="warning">The rows add up to a different amount than the bill total ({formatMoney(Number(x.total), currency)}).</Notice>
           ) : null}
         </fieldset>
+        </FormSection>
 
-        <details className="rounded-md border border-line px-3 py-2" open={Boolean(x.gstin || x.cgst || x.igst)}>
-          <summary className="cursor-pointer text-sm font-medium">GST and invoice details</summary>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        <details className="group border-b border-line" open={Boolean(x.gstin || x.cgst || x.igst)}>
+          <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-[13.5px] font-semibold [&::-webkit-details-marker]:hidden">
+            GST and invoice details
+            <span className="text-[12.5px] font-normal text-muted group-open:hidden">Optional · open</span>
+            <span className="hidden text-[12.5px] font-normal text-muted group-open:inline">Close</span>
+          </summary>
+          <div className="grid gap-4 px-5 pb-5 sm:grid-cols-2">
             <Field label="Invoice number">
               <Input maxLength={64} value={invoiceNumber} onChange={(e) => { setInvoiceNumber(e.target.value); }} />
             </Field>
@@ -348,9 +377,13 @@ export function ConfirmForm({
           </div>
         </details>
 
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <div className="px-5 pt-5">
+            <Notice tone="error">{error}</Notice>
+          </div>
+        ) : null}
 
-        <div className="sticky bottom-0 -mx-5 -mb-5 grid grid-cols-2 gap-2 rounded-b-xl border-t border-line bg-surface/95 px-5 pb-5 pt-3 backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:flex sm:justify-end sm:rounded-none sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-4 sm:backdrop-blur-none">
+        <div className="sticky bottom-0 grid grid-cols-2 gap-2 border-t border-line bg-surface/95 px-5 py-3.5 backdrop-blur sm:static sm:flex sm:justify-end sm:bg-sunken/40 sm:backdrop-blur-none">
           <Button type="button" variant="ghost" onClick={onCancel}>
             Start over
           </Button>
