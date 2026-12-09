@@ -118,7 +118,7 @@ export function Stat({ icon, tone = "slate", label, sub, value, detail, foot, tr
     </button>);
 }
 export function StatRow({ children, className = "" }) {
-    return <div className={`stagger mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none [&>:first-child:nth-last-child(odd)]:col-span-2 lg:[&>:first-child:nth-last-child(odd)]:col-span-1 ${className}`}>
+    return <div className={`stagger mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:auto-cols-fr 2xl:grid-flow-col 2xl:grid-cols-none [&>:first-child:nth-last-child(odd)]:col-span-2 lg:[&>:first-child:nth-last-child(odd)]:col-span-1 ${className}`}>
       {children}
     </div>;
 }

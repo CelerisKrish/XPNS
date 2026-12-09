@@ -171,10 +171,14 @@ export function AppShell({ children }) {
     return (<div className="min-h-screen md:grid md:grid-cols-[272px_minmax(0,1fr)]">
       <aside className="nav-surface hidden md:sticky md:top-0 md:flex md:h-screen md:flex-col">
         <Link to="/" className="flex h-[76px] shrink-0 items-center border-b border-white/[0.08] px-6" aria-label="XPNS home">
-          <Logo onDark tagline="Expense reimbursements"/>
+          <Logo onDark tagline="Just snap it."/>
         </Link>
         <div className="flex-1 overflow-y-auto">{nav}</div>
-        <p className="border-t border-white/[0.08] px-6 py-4 text-[12px] text-white/40">Celeris Venture Systems</p>
+        <a href="https://celerisventures.ai" target="_blank" rel="noreferrer" title="Celeris Venture Systems" className="group flex items-center gap-3 border-t border-white/[0.08] px-6 py-[18px] transition-colors hover:bg-white/[0.03]">
+          <img src="/celeris-logo-white.png" alt="Celeris Venture Systems" width={52} height={20} className="h-5 w-auto opacity-90 transition-opacity group-hover:opacity-100"/>
+          <span aria-hidden="true" className="h-4 w-px bg-white/15"/>
+          <span className="font-display text-[12.5px] font-semibold tracking-[-0.005em] text-white/70 transition-colors group-hover:text-white">Velocity is Value.</span>
+        </a>
       </aside>
 
       <div className="app-canvas flex min-w-0 flex-col">
