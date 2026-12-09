@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSWRConfig } from "swr";
+import { useUser } from "@/components/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, FormSection } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -10,6 +11,7 @@ import { CURRENCIES, formatINR, formatMoney, todayISO } from "@/lib/format";
 import { gstinIsValid, toCents } from "@/lib/ocr/checks";
 import { CategorySelect } from "./category-select";
 import { ReceiptPreview } from "./receipt-preview";
+import { TripInput } from "./trip-input";
 import { useFxRate } from "./use-fx-rate";
 const PAYMENT_MODES = [
     { value: "", label: "Not stated" },
@@ -25,6 +27,7 @@ export function ConfirmForm({ prefill, onCancel, }) {
     const navigate = useNavigate();
     const { mutate } = useSWRConfig();
     const x = prefill.extraction;
+    const user = useUser();
     const [tripName, setTripName] = useState("");
     const [billDate, setBillDate] = useState(x.bill_date && x.bill_date <= todayISO() ? x.bill_date : todayISO());
     const [paidTo, setPaidTo] = useState(x.vendor ?? "");
@@ -219,7 +222,7 @@ export function ConfirmForm({ prefill, onCancel, }) {
             <FormSection title="The bill">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Trip *">
-                <Input required maxLength={160} placeholder="e.g. Pune site visit" value={tripName} onChange={(e) => { setTripName(e.target.value); }}/>
+                <TripInput userId={user.id} value={tripName} onChange={setTripName}/>
               </Field>
               <Field label="Bill date">
                 <Input type="date" required max={todayISO()} value={billDate} onChange={(e) => { setBillDate(e.target.value); }}/>

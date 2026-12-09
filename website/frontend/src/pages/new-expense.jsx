@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmForm } from "@/components/expense/confirm-form";
 import { Button } from "@/components/ui/button";
-import { CameraIcon, UploadIcon } from "@/components/ui/icons";
+import { CameraIcon, PencilIcon, UploadIcon } from "@/components/ui/icons";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { ApiError, api } from "@/lib/api";
@@ -114,6 +114,12 @@ export default function NewExpensePage() {
         });
         setStep("confirm");
     }
+    /** A cost with no bill to photograph: the same form, empty, and the row says "Bills Available: No". */
+    function startManual() {
+        setError(null);
+        setPrefill({ extraction: EMPTY, source: "manual", gate: null, cloudNote: null, receipt: null, previewUrl: null });
+        setStep("confirm");
+    }
     function reset() {
         setPrefill(null);
         setStep("pick");
@@ -167,6 +173,15 @@ export default function NewExpensePage() {
                     </li>))}
               </ol>
             </Card>
+            <button type="button" onClick={startManual} className="lift group flex items-center gap-3 rounded-xl border border-line bg-surface p-4 text-left shadow-card hover:border-line-strong">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-sunken text-muted ring-1 ring-inset ring-line transition-colors group-hover:text-brand-blue">
+                <PencilIcon />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">No bill?</span>
+                <span className="block text-xs text-muted">Auto fare, tip, parking: enter it by hand.</span>
+              </span>
+            </button>
           </div>
 
           <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => e.target.files?.[0] && void handleFile(e.target.files[0])}/>

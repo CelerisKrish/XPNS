@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useUser } from "@/components/auth";
 import { CategorySelect } from "@/components/expense/category-select";
 import { ReceiptPreview } from "@/components/expense/receipt-preview";
+import { TripInput } from "@/components/expense/trip-input";
 import { StatusLabel } from "@/components/status-label";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, Detail, Details, FormFooter, PageHeader } from "@/components/ui/card";
@@ -93,7 +94,7 @@ export default function ExpensePage() {
                     </span>) : null}
                 </Detail>
                 <Detail label="Trip">
-                  {expense.trip_id ? <Link className="text-accent hover:underline" to={`/trips/${expense.trip_id}`}>{expense.trip_name}</Link> : null}
+                  {expense.trip_name || null}
                 </Detail>
                 <Detail label="Project / client">{expense.project_client}</Detail>
                 <Detail label="Description">{expense.description}</Detail>
@@ -241,7 +242,7 @@ function EditForm({ expense, onDone, onCancel, }) {
     return (<Card className="p-5">
       <form onSubmit={(e) => void save(e)} className="grid gap-4 sm:grid-cols-2">
         <Field label="Trip *">
-          <Input required maxLength={160} value={form.trip_name} onChange={(e) => { set({ trip_name: e.target.value }); }}/>
+          <TripInput userId={expense.user_id} value={form.trip_name} onChange={(v) => { set({ trip_name: v }); }}/>
         </Field>
         <Field label="Bill date">
           <Input type="date" required max={todayISO()} value={form.bill_date} onChange={(e) => { set({ bill_date: e.target.value }); }}/>

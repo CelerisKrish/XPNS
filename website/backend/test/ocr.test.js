@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { gstinIsValid, runChecks } from "./checks";
-import { findDate, findGstin, parseBillText, suggestCategory } from "./parse";
+import { gstinIsValid, runChecks } from "../src/services/ocr/checks.js";
+import { findDate, findGstin, parseBillText, suggestCategory } from "../src/services/ocr/parse.js";
 const BILL = `VAISHALI RESTAURANT
 FC Road, Pune 411004
 GSTIN: 27AAPFU0939F1ZV

@@ -71,7 +71,8 @@ function ByCategory({ expenses }) {
 /** One bar per day of the month on a ruled grid, so a heavy trip week stands out. Hover a bar for its amount. */
 function DailyBars({ month, expenses }) {
     const days = perDay(month, expenses);
-    const max = Math.max(...days, 1);
+    // An empty month still gets a sensible scale (₹1K, ₹500, 0) rather than "₹1, ₹1, 0".
+    const max = Math.max(...days) || 1000;
     const top = niceCeil(max);
     const today = todayISO().startsWith(month) ? Number(todayISO().slice(8, 10)) : 0;
     return (<div className="flex gap-3">
@@ -116,7 +117,7 @@ function compactINR(n) {
     return `₹${String(Math.round(n))}`;
 }
 const FIGURES = [
-    { label: "Claimed", sub: "All bills", statuses: ["draft", "sent_back", "submitted", "approved", "paid"], icon: ReceiptIcon, tone: "slate" },
+    { label: "Claimed", sub: "This month", statuses: ["draft", "sent_back", "submitted", "approved", "paid"], icon: ReceiptIcon, tone: "slate" },
     { label: "Not sent", sub: "Drafts", statuses: ["draft", "sent_back"], icon: DraftIcon, tone: "amber" },
     { label: "Waiting", sub: "For approval", statuses: ["submitted"], icon: ClockIcon, tone: "cyan" },
     { label: "Approved", sub: "To be paid", statuses: ["approved"], icon: CheckCircleIcon, tone: "blue" },
@@ -195,7 +196,10 @@ export default function MyExpensesPage() {
         }
     }
     const waiting = allExpenses?.filter((e) => e.status === "draft" || e.status === "sent_back") ?? [];
-    const sentBack = waiting.filter((e) => e.status === "sent_back").length;
+    // Unsent bills in other months stay one click away, so the month picker never hides a draft.
+    const monthWaiting = waiting.filter((e) => e.bill_date.startsWith(month));
+    const monthSentBack = monthWaiting.filter((e) => e.status === "sent_back").length;
+    const otherMonths = [...new Set(waiting.map((e) => e.bill_date.slice(0, 7)).filter((m) => m !== month))].sort().reverse();
     return (<div>
       <PageHeader title={<>
             Welcome back, <span className="text-gradient">{user.full_name.split(" ")[0] ?? ""}</span>
@@ -205,14 +209,14 @@ export default function MyExpensesPage() {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-[21px] font-bold">Overview</h2>
-            <p className="mt-1 text-sm text-muted">All your bills, and where each rupee is.</p>
+            <p className="mt-1 text-sm text-muted">What you claimed in {monthLabel(month)}, and where each rupee is.</p>
           </div>
           <MonthPicker value={month} onChange={changeMonth}/>
         </div>
 
         <StatRow className="!mb-0">
           {FIGURES.map((f) => {
-            const rows = (allExpenses ?? []).filter((e) => f.statuses.includes(e.status));
+            const rows = (expenses ?? []).filter((e) => f.statuses.includes(e.status));
             const amount = rows.reduce((sum, e) => sum + Number(e.amount_inr), 0);
             return (<Stat key={f.label} icon={f.icon} tone={f.tone} label={f.label} sub={f.sub} value={loading ? <Skeleton className="h-7 w-24"/> : <Money value={amount} animate/>} foot={`${String(rows.length)} ${rows.length === 1 ? "bill" : "bills"}`}/>);
         })}
@@ -230,9 +234,9 @@ export default function MyExpensesPage() {
           </div>
         </Card>
         <Card>
-          <CardHeader title="By category" description="Largest first"/>
+          <CardHeader title="By category" description={`${monthLabel(month)}, largest first`}/>
           <div className="p-5">
-            <ByCategory expenses={allExpenses ?? []}/>
+            <ByCategory expenses={expenses ?? []}/>
           </div>
         </Card>
       </div>
@@ -241,6 +245,16 @@ export default function MyExpensesPage() {
         {list.error ? <Notice tone="error">Could not load your expenses.</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
         {warning ? <Notice tone="warning">{warning}</Notice> : null}
+        {otherMonths.length ? (<Notice tone="info">
+            You have bills not sent yet in{" "}
+            {otherMonths.map((m, i) => (<span key={m}>
+                {i > 0 ? (i === otherMonths.length - 1 ? " and " : ", ") : null}
+                <button type="button" onClick={() => { changeMonth(m); }} className="font-semibold text-brand-blue underline-offset-4 hover:underline">
+                  {monthLabel(m)}
+                </button>
+              </span>))}
+            .
+          </Notice>) : null}
         {summary && summary.excel_rows > summary.row_limit ? (<Notice tone="warning">
             This month needs {summary.excel_rows} rows but the reimbursement form has {summary.row_limit}. XPNS will combine
             bills further in the Excel; every bill stays in the JSON.
@@ -248,11 +262,11 @@ export default function MyExpensesPage() {
       </div>
 
       <Card>
-        <CardHeader title="Bills" description={waiting.length
-            ? `${String(waiting.length)} not sent yet${sentBack ? `, ${String(sentBack)} sent back to you` : ""}`
-            : allExpenses?.length
-                ? "Everything is sent."
-                : undefined} action={<div className="flex flex-wrap items-center gap-2">
+        <CardHeader title="Bills" description={monthWaiting.length
+            ? `${monthLabel(month)}: ${String(monthWaiting.length)} not sent yet${monthSentBack ? `, ${String(monthSentBack)} sent back to you` : ""}`
+            : expenses?.length
+                ? `${monthLabel(month)}: everything is sent.`
+                : monthLabel(month)} action={<div className="flex flex-wrap items-center gap-2">
               <div ref={downloadBox} className="relative">
                 <Button type="button" variant="secondary" size="sm" disabled={downloading !== null} aria-haspopup="menu" aria-expanded={downloadOpen} onClick={() => { setDownloadOpen((v) => !v); }}>
                   <DownloadIcon width={14} height={14}/>
@@ -273,9 +287,9 @@ export default function MyExpensesPage() {
                 Add a bill
               </ButtonLink>
             </div>}/>
-        {allExpenses === null ? (<ListSkeleton />) : allExpenses.length === 0 ? (<Empty title="No bills yet" action={<ButtonLink to="/expenses/new">Add a bill</ButtonLink>}>
-            Photograph a bill or upload a PDF. XPNS reads it and fills in the details.
-          </Empty>) : (<ExpenseTable expenses={allExpenses} actions={(e) => e.status === "draft" || e.status === "sent_back" ? (<Button type="button" variant="secondary" size="sm" onClick={() => void submit(e)}>
+        {expenses === null ? (<ListSkeleton />) : expenses.length === 0 ? (<Empty title={allExpenses?.length ? `No bills in ${monthLabel(month)}` : "No bills yet"} action={<ButtonLink to="/expenses/new">Add a bill</ButtonLink>}>
+            {allExpenses?.length ? "Pick another month above, or add a bill dated in this one." : "Photograph a bill or upload a PDF. XPNS reads it and fills in the details."}
+          </Empty>) : (<ExpenseTable expenses={expenses} actions={(e) => e.status === "draft" || e.status === "sent_back" ? (<Button type="button" variant="secondary" size="sm" onClick={() => void submit(e)}>
                   Submit
                 </Button>) : null}/>)}
       </Card>

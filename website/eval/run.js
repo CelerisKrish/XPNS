@@ -9,11 +9,11 @@
  *           to stay inside the free-tier daily quota
  */
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { requestExtraction } from "../backend/src/services/gemini-request.js";
 import { pdfText } from "../backend/src/services/pdf.js";
-import { findDate, parseBillText } from "../frontend/src/lib/ocr/parse.js";
+import { findDate, parseBillText } from "../backend/src/services/ocr/parse.js";
+import { closeOcrWorker, readImageWithTesseract } from "../backend/src/services/ocr/tesseract.js";
 import { DATA_DIR } from "./common.js";
 const engine = process.argv[2] === "gemini" ? "gemini" : "local";
 const set = process.argv[3] === "invoices" ? "invoices" : "receipts";
@@ -31,19 +31,17 @@ else if (option) {
     cases = cases.slice(0, Number(option));
 }
 const mimeOf = (file) => file.endsWith(".pdf") ? "application/pdf" : file.endsWith(".png") ? "image/png" : "image/jpeg";
+/** The server's own reader: the same photo clean-up, Tesseract settings and parser the app uses. */
 async function localReader() {
-    const require = createRequire(path.resolve(import.meta.dirname, "../frontend/package.json"));
-    const { createWorker } = require("tesseract.js");
-    const worker = await createWorker("eng", 1, { cachePath: DATA_DIR });
     return {
         read: async (data, mime) => {
             if (mime === "application/pdf") {
-                // The app reads a digital PDF's own text; a scanned PDF would go to OCR in the browser.
+                // The app reads a digital PDF's own text first.
                 return parseBillText((await pdfText(data)) ?? "");
             }
-            return parseBillText((await worker.recognize(data)).data.text);
+            return parseBillText((await readImageWithTesseract(Buffer.from(data))).text);
         },
-        close: async () => { await worker.terminate(); },
+        close: closeOcrWorker,
     };
 }
 function geminiReader() {
