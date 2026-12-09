@@ -7,6 +7,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import AccountPage from "@/pages/account";
 import ApprovalsPage from "@/pages/approvals";
 import ExpensePage from "@/pages/expense-detail";
+import InsightsPage from "@/pages/insights";
 import LoginPage from "@/pages/login";
 import MyExpensesPage from "@/pages/my-expenses";
 import NewExpensePage from "@/pages/new-expense";
@@ -40,6 +41,7 @@ createRoot(root).render(<StrictMode>
           <Route path="expenses/:id" element={<ExpensePage />}/>
           <Route path="account" element={<AccountPage />}/>
           <Route path="admin" element={<ApprovalsPage />}/>
+          <Route path="admin/insights" element={<InsightsPage />}/>
           <Route path="admin/people" element={<PeoplePage />}/>
           <Route path="*" element={<NotFoundPage />}/>
         </Route>

@@ -30,7 +30,7 @@ function Palette({ onClose }) {
             { id: "home", label: "My expenses", group: "Go to", icon: ReceiptIcon, run: go("/") },
         ];
         if (user?.role === "admin") {
-            list.push({ id: "approvals", label: "Approvals", group: "Go to", icon: InboxIcon, run: go("/admin") }, { id: "people", label: "People", group: "Go to", icon: UsersIcon, run: go("/admin/people") });
+            list.push({ id: "approvals", label: "Approvals", group: "Go to", icon: InboxIcon, run: go("/admin") }, { id: "insights", label: "Insights & GST report", group: "Go to", icon: ReceiptIcon, run: go("/admin/insights") }, { id: "people", label: "People", group: "Go to", icon: UsersIcon, run: go("/admin/people") });
         }
         list.push({ id: "password", label: "Change password", group: "Account", icon: KeyIcon, run: go("/account") }, { id: "welcome", label: "Show the welcome again", group: "Account", icon: ArrowRightIcon, run: go("/welcome") }, { id: "signout", label: "Sign out", group: "Account", icon: LogoutIcon, run: () => void signOut() });
         return list;

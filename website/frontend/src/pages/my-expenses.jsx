@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { useSWRConfig } from "swr";
 import { useUser } from "@/components/auth";
 import { ExpenseTable } from "@/components/expense/expense-table";
 import { MonthPicker } from "@/components/month-picker";
@@ -12,6 +13,7 @@ import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { ApiError, api, download, query } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { listOfflineBills, syncOfflineBills } from "@/lib/offline-queue";
 import { CATEGORY_LABEL, currentMonth, formatINR, monthLabel, todayISO } from "@/lib/format";
 function perDay(month, expenses) {
     const [y = 1970, m = 1] = month.split("-").map(Number);
@@ -126,9 +128,33 @@ const FIGURES = [
 export default function MyExpensesPage() {
     const user = useUser();
     const toast = useToast();
+    const { mutate } = useSWRConfig();
     const [searchParams, setSearchParams] = useSearchParams();
     const paramMonth = searchParams.get("month");
     const [month, setMonth] = useState(paramMonth && /^\d{4}-\d{2}$/.test(paramMonth) ? paramMonth : currentMonth());
+    const [offlineCount, setOfflineCount] = useState(0);
+    const [syncingOffline, setSyncingOffline] = useState(false);
+    const syncQueue = useCallback(async () => {
+        setSyncingOffline(true);
+        try {
+            const res = await syncOfflineBills();
+            const remaining = await listOfflineBills();
+            setOfflineCount(remaining.length);
+            if (res.synced > 0) {
+                await mutate(() => true);
+                toast(`Synced ${res.synced} offline ${res.synced === 1 ? "bill" : "bills"}.`);
+            }
+        }
+        finally {
+            setSyncingOffline(false);
+        }
+    }, [mutate, toast]);
+    useEffect(() => {
+        void listOfflineBills().then((items) => { setOfflineCount(items.length); });
+        const onOnline = () => { void syncQueue(); };
+        window.addEventListener("online", onOnline);
+        return () => { window.removeEventListener("online", onOnline); };
+    }, [syncQueue]);
     const changeMonth = (next) => {
         setMonth(next);
         setSearchParams({ month: next }, { replace: true });
@@ -242,6 +268,14 @@ export default function MyExpensesPage() {
       </div>
 
       <div className="mb-6 space-y-3 empty:hidden">
+        {offlineCount > 0 ? (<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm shadow-card">
+            <span>
+              <strong>{offlineCount}</strong> offline {offlineCount === 1 ? "bill" : "bills"} saved on this device.
+            </span>
+            <Button type="button" size="sm" variant="secondary" busy={syncingOffline} onClick={() => void syncQueue()}>
+              Sync now
+            </Button>
+          </div>) : null}
         {list.error ? <Notice tone="error">Could not load your expenses.</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
         {warning ? <Notice tone="warning">{warning}</Notice> : null}

@@ -1,11 +1,16 @@
 import { Link } from "react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSWRConfig } from "swr";
 import { ConfirmForm } from "@/components/expense/confirm-form";
 import { Button } from "@/components/ui/button";
-import { CameraIcon, PencilIcon, UploadIcon } from "@/components/ui/icons";
-import { Card, CardHeader, PageHeader } from "@/components/ui/card";
+import { CameraIcon, UploadIcon } from "@/components/ui/icons";
+import { Card, CardHeader, FormSection, PageHeader } from "@/components/ui/card";
+import { Field, Input } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
+import { useToast } from "@/components/ui/toast";
 import { ApiError, api } from "@/lib/api";
+import { todayISO } from "@/lib/format";
+import { listOfflineBills, queueOfflineBill, syncOfflineBills } from "@/lib/offline-queue";
 const ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
 const EMPTY = {
     vendor: null,
@@ -45,14 +50,66 @@ function FlowSteps({ step }) {
     </ol>);
 }
 export default function NewExpensePage() {
+    const toast = useToast();
+    const { mutate } = useSWRConfig();
     const [step, setStep] = useState("pick");
     const [progress, setProgress] = useState("");
     const [error, setError] = useState(null);
+    const [info, setInfo] = useState(null);
     const [prefill, setPrefill] = useState(null);
+    const [offlineFile, setOfflineFile] = useState(null);
+    const [offlineTrip, setOfflineTrip] = useState("");
+    const [offlineProject, setOfflineProject] = useState("");
+    const [offlinePaidTo, setOfflinePaidTo] = useState("");
+    const [offlineAmount, setOfflineAmount] = useState("");
+    const [offlineDate, setOfflineDate] = useState(todayISO());
+    const [isOnline, setIsOnline] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
+    const [queuedCount, setQueuedCount] = useState(0);
+    const [syncing, setSyncing] = useState(false);
     const [readingPreview, setReadingPreview] = useState(null);
     const [dragging, setDragging] = useState(false);
     const cameraInput = useRef(null);
     const fileInput = useRef(null);
+    const refreshQueue = useCallback(async () => {
+        const items = await listOfflineBills();
+        setQueuedCount(items.length);
+    }, []);
+    const runSync = useCallback(async () => {
+        setSyncing(true);
+        try {
+            const res = await syncOfflineBills((idx, total, name) => {
+                setInfo(`Syncing offline bill ${idx} of ${total}: ${name}…`);
+            });
+            await refreshQueue();
+            if (res.synced > 0) {
+                await mutate(() => true);
+                toast(`Synced ${res.synced} offline ${res.synced === 1 ? "bill" : "bills"} as drafts.`);
+            }
+            if (res.failed > 0)
+                setError(`${res.failed} offline ${res.failed === 1 ? "bill" : "bills"} could not sync yet.`);
+            else
+                setInfo(null);
+        }
+        finally {
+            setSyncing(false);
+        }
+    }, [mutate, refreshQueue, toast]);
+    useEffect(() => {
+        void listOfflineBills().then((items) => { setQueuedCount(items.length); });
+        const onOnline = () => {
+            setIsOnline(true);
+            void runSync();
+        };
+        const onOffline = () => {
+            setIsOnline(false);
+        };
+        window.addEventListener("online", onOnline);
+        window.addEventListener("offline", onOffline);
+        return () => {
+            window.removeEventListener("online", onOnline);
+            window.removeEventListener("offline", onOffline);
+        };
+    }, [refreshQueue, runSync]);
     useEffect(() => {
         return () => {
             if (prefill?.previewUrl)
@@ -67,12 +124,19 @@ export default function NewExpensePage() {
     }, [readingPreview]);
     async function handleFile(file) {
         setError(null);
+        setInfo(null);
         if (!ACCEPT.split(",").includes(file.type)) {
             setError("Use a JPG, PNG or WebP photo, or a PDF. iPhone HEIC photos: set the camera to 'Most Compatible'.");
             return;
         }
         if (file.size > 10 * 1024 * 1024) {
             setError("Files must be under 10 MB.");
+            return;
+        }
+        if (!navigator.onLine) {
+            setOfflineFile(file);
+            setReadingPreview(file.type.startsWith("image/") ? URL.createObjectURL(file) : null);
+            setStep("offline");
             return;
         }
         setReadingPreview(file.type.startsWith("image/") ? URL.createObjectURL(file) : null);
@@ -85,7 +149,12 @@ export default function NewExpensePage() {
             receipt = await api.post("/receipts", form);
         }
         catch (err) {
-            setError(err instanceof ApiError ? err.message : "Upload failed. Check your connection and try again.");
+            if (!navigator.onLine || !(err instanceof ApiError)) {
+                setOfflineFile(file);
+                setStep("offline");
+                return;
+            }
+            setError(err.message);
             setStep("pick");
             return;
         }
@@ -119,18 +188,58 @@ export default function NewExpensePage() {
         });
         setStep("confirm");
     }
-    /** A cost with no bill to photograph: the same form, empty, and the row says "Bills Available: No". */
-    function startManual() {
+    async function saveOffline(event) {
+        event.preventDefault();
+        if (!offlineFile)
+            return;
         setError(null);
-        setPrefill({ extraction: EMPTY, source: "manual", gate: null, cloudNote: null, receipt: null, previewUrl: null });
-        setStep("confirm");
+        try {
+            await queueOfflineBill({
+                file: offlineFile,
+                fileName: offlineFile.name,
+                fileType: offlineFile.type,
+                trip_name: offlineTrip.trim(),
+                project_client: offlineProject.trim(),
+                paid_to: offlinePaidTo.trim(),
+                amount: offlineAmount.trim(),
+                bill_date: offlineDate,
+                currency: "INR",
+            });
+            setOfflineFile(null);
+            setOfflineTrip("");
+            setOfflineProject("");
+            setOfflinePaidTo("");
+            setOfflineAmount("");
+            await refreshQueue();
+            toast("Saved offline on this device. It will sync automatically when back online.");
+            setStep("pick");
+        }
+        catch (err) {
+            setError(err instanceof Error ? err.message : "Could not save offline.");
+        }
     }
     function reset() {
         setPrefill(null);
+        setOfflineFile(null);
         setStep("pick");
     }
     return (<div>
       <PageHeader title="Add a bill" description="Take a photo or upload the bill. XPNS fills in the details; you check them before submitting." actions={<FlowSteps step={step}/>}/>
+
+      {!isOnline ? (<div className="mb-4">
+          <Notice tone="warning">You are offline. Captured bills are saved on this device and will sync automatically when you reconnect.</Notice>
+        </div>) : null}
+      {info ? (<div className="mb-4">
+          <Notice tone="info">{info}</Notice>
+        </div>) : null}
+      {queuedCount > 0 && isOnline && step === "pick" ? (<div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm shadow-card">
+          <span>
+            <strong>{queuedCount}</strong> offline {queuedCount === 1 ? "bill" : "bills"} waiting to sync.
+          </span>
+          <Button type="button" size="sm" variant="secondary" busy={syncing} onClick={() => void runSync()}>
+            Sync now
+          </Button>
+        </div>) : null}
 
       {step === "pick" ? (<div className="grid gap-4 lg:grid-cols-[1fr_280px]">
           <div onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => { setDragging(false); }} onDrop={(e) => {
@@ -178,15 +287,6 @@ export default function NewExpensePage() {
                     </li>))}
               </ol>
             </Card>
-            <button type="button" onClick={startManual} className="lift group flex items-center gap-3 rounded-xl border border-line bg-surface p-4 text-left shadow-card hover:border-line-strong">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-sunken text-muted ring-1 ring-inset ring-line transition-colors group-hover:text-brand-blue">
-                <PencilIcon />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold">No bill?</span>
-                <span className="block text-xs text-muted">Auto fare, tip, parking: enter it by hand.</span>
-              </span>
-            </button>
           </div>
 
           <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => e.target.files?.[0] && void handleFile(e.target.files[0])}/>
@@ -202,6 +302,37 @@ export default function NewExpensePage() {
             <p className="text-base font-semibold tracking-[-0.01em]">{progress}</p>
             <p className="mt-1.5 text-sm text-muted">Usually under ten seconds. You check every field before anything is submitted.</p>
           </div>
+        </Card>) : null}
+
+      {step === "offline" && offlineFile ? (<Card className="mx-auto max-w-xl overflow-hidden">
+          <CardHeader title="Save offline on this device" description="No internet connection right now. Save the photo with basic details and XPNS will read and sync it when you're back online."/>
+          <form onSubmit={(e) => void saveOffline(e)}>
+            <FormSection title="Offline bill">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Trip *">
+                  <Input required maxLength={160} placeholder="e.g. Pune site visit" value={offlineTrip} onChange={(e) => { setOfflineTrip(e.target.value); }}/>
+                </Field>
+                <Field label="Project / client *">
+                  <Input required maxLength={160} value={offlineProject} onChange={(e) => { setOfflineProject(e.target.value); }}/>
+                </Field>
+                <Field label="Paid to (optional)">
+                  <Input maxLength={200} placeholder="Shop or vendor name" value={offlinePaidTo} onChange={(e) => { setOfflinePaidTo(e.target.value); }}/>
+                </Field>
+                <Field label="Amount INR (optional)">
+                  <Input type="number" step="0.01" min="0.01" placeholder="Auto-read on sync" value={offlineAmount} onChange={(e) => { setOfflineAmount(e.target.value); }}/>
+                </Field>
+                <Field label="Bill date">
+                  <Input type="date" max={todayISO()} value={offlineDate} onChange={(e) => { setOfflineDate(e.target.value); }}/>
+                </Field>
+              </div>
+            </FormSection>
+            <div className="flex justify-end gap-2 border-t border-line bg-sunken/40 px-5 py-3.5">
+              <Button type="button" variant="ghost" onClick={reset}>
+                Cancel
+              </Button>
+              <Button type="submit">Save offline</Button>
+            </div>
+          </form>
         </Card>) : null}
 
       {step === "confirm" && prefill ? (<ConfirmForm prefill={prefill} onCancel={reset}/>) : null}

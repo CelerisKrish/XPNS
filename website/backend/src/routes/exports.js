@@ -1,13 +1,15 @@
 /** Excel and JSON downloads. Employees get their own; the founder can get anyone's. */
 import { Router } from "express";
+import { z } from "zod";
 import { config } from "../config.js";
 import { db } from "../db/database.js";
 import { MONTH_ABBR, monthRange, nowISO } from "../lib/dates.js";
 import { HttpError, notFound } from "../lib/errors.js";
 import { minorToString } from "../lib/money.js";
-import { me } from "../middleware/auth.js";
+import { me, requireAdmin } from "../middleware/auth.js";
 import { expenseFilterSchema, yearQuery } from "../schemas.js";
 import { isAdmin, targetUserId } from "../services/access.js";
+import { gstinIsValid } from "../services/checks.js";
 import { CapacityError, TemplateError, buildWorkbook } from "../services/excel/build.js";
 import { IN_EXCEL, toBillLines, toOut } from "../services/expense-view.js";
 export const exportsRouter = Router();
@@ -96,4 +98,160 @@ exportsRouter.get("/json", async (req, res) => {
         total_inr: minorToString(rows.reduce((s, r) => s + r.amount_inr_paise, 0)),
         expenses: await toOut(rows),
     });
+});
+const insightsQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional() });
+function csvCell(value) {
+    const s = String(value ?? "");
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+async function loadInsightsData(year) {
+    let q = db().selectFrom("expenses").selectAll().where("status", "in", [...IN_EXCEL]);
+    if (year)
+        q = q.where("bill_date", ">=", `${year}-01-01`).where("bill_date", "<=", `${year}-12-31`);
+    const rows = await q.orderBy("bill_date", "desc").orderBy("id", "desc").execute();
+    const userIds = [...new Set(rows.map((r) => r.user_id))];
+    const users = userIds.length
+        ? await db().selectFrom("users").select(["id", "full_name"]).where("id", "in", userIds).execute()
+        : [];
+    const ownerName = new Map(users.map((u) => [u.id, u.full_name]));
+    const byPersonMap = new Map();
+    const byProjectMap = new Map();
+    const byMonthMap = new Map();
+    let totalPaise = 0;
+    let totalCgst = 0;
+    let totalSgst = 0;
+    let totalIgst = 0;
+    let claimableGst = 0;
+    let gstBillsCount = 0;
+    let missingGstinCount = 0;
+    const gstBills = [];
+    for (const r of rows) {
+        const cgst = r.cgst_paise ?? 0;
+        const sgst = r.sgst_paise ?? 0;
+        const igst = r.igst_paise ?? 0;
+        const gstSum = cgst + sgst + igst;
+        const hasValidGstin = Boolean(r.gstin) && gstinIsValid(r.gstin);
+        totalPaise += r.amount_inr_paise;
+        if (gstSum > 0) {
+            gstBillsCount += 1;
+            totalCgst += cgst;
+            totalSgst += sgst;
+            totalIgst += igst;
+            if (hasValidGstin)
+                claimableGst += gstSum;
+            else
+                missingGstinCount += 1;
+        }
+        if (gstSum > 0 || r.gstin) {
+            gstBills.push({
+                id: r.id,
+                bill_date: r.bill_date,
+                owner_name: ownerName.get(r.user_id) ?? "",
+                paid_to: r.paid_to,
+                project_client: r.project_client,
+                trip_name: r.trip_name,
+                invoice_number: r.invoice_number,
+                gstin: r.gstin,
+                gstin_valid: hasValidGstin,
+                status: r.status,
+                amount_inr: minorToString(r.amount_inr_paise),
+                cgst: minorToString(cgst),
+                sgst: minorToString(sgst),
+                igst: minorToString(igst),
+                total_gst: minorToString(gstSum),
+            });
+        }
+        const personName = ownerName.get(r.user_id) ?? "Unknown";
+        const pEntry = byPersonMap.get(r.user_id) ?? { user_id: r.user_id, full_name: personName, bills: 0, total_paise: 0, gst_paise: 0 };
+        pEntry.bills += 1;
+        pEntry.total_paise += r.amount_inr_paise;
+        pEntry.gst_paise += gstSum;
+        byPersonMap.set(r.user_id, pEntry);
+        const projKey = r.project_client.trim() || "Unassigned";
+        const projEntry = byProjectMap.get(projKey) ?? { project_client: projKey, bills: 0, total_paise: 0, gst_paise: 0 };
+        projEntry.bills += 1;
+        projEntry.total_paise += r.amount_inr_paise;
+        projEntry.gst_paise += gstSum;
+        byProjectMap.set(projKey, projEntry);
+        const monthKey = r.bill_date.slice(0, 7);
+        const mEntry = byMonthMap.get(monthKey) ?? { month: monthKey, bills: 0, total_paise: 0, gst_paise: 0 };
+        mEntry.bills += 1;
+        mEntry.total_paise += r.amount_inr_paise;
+        mEntry.gst_paise += gstSum;
+        byMonthMap.set(monthKey, mEntry);
+    }
+    const formatGroup = (items) => items.map(({ total_paise, gst_paise, ...rest }) => ({
+        ...rest,
+        total_inr: minorToString(total_paise),
+        gst_inr: minorToString(gst_paise),
+    }));
+    return {
+        totals: {
+            bills_count: rows.length,
+            total_inr: minorToString(totalPaise),
+            total_gst_inr: minorToString(totalCgst + totalSgst + totalIgst),
+            claimable_gst_inr: minorToString(claimableGst),
+            cgst_inr: minorToString(totalCgst),
+            sgst_inr: minorToString(totalSgst),
+            igst_inr: minorToString(totalIgst),
+            gst_bills_count: gstBillsCount,
+            missing_gstin_count: missingGstinCount,
+        },
+        by_person: formatGroup([...byPersonMap.values()].sort((a, b) => b.total_paise - a.total_paise)),
+        by_project: formatGroup([...byProjectMap.values()].sort((a, b) => b.total_paise - a.total_paise)),
+        by_month: formatGroup([...byMonthMap.values()].sort((a, b) => a.month.localeCompare(b.month))),
+        gst_bills: gstBills,
+    };
+}
+exportsRouter.get("/insights", requireAdmin, async (req, res) => {
+    const { year } = insightsQuery.parse(req.query);
+    res.json(await loadInsightsData(year));
+});
+exportsRouter.get("/gst-report", requireAdmin, async (req, res) => {
+    const { year } = insightsQuery.parse(req.query);
+    const data = await loadInsightsData(year);
+    const headers = [
+        "Bill ID",
+        "Bill Date",
+        "Employee",
+        "Vendor",
+        "Project / Client",
+        "Trip",
+        "Invoice Number",
+        "Vendor GSTIN",
+        "GSTIN Valid",
+        "Status",
+        "Total Amount (INR)",
+        "CGST (INR)",
+        "SGST (INR)",
+        "IGST (INR)",
+        "Total GST (INR)",
+    ];
+    const lines = [headers.map(csvCell).join(",")];
+    for (const b of data.gst_bills) {
+        lines.push([
+            b.id,
+            b.bill_date,
+            b.owner_name,
+            b.paid_to,
+            b.project_client,
+            b.trip_name,
+            b.invoice_number,
+            b.gstin,
+            b.gstin_valid ? "Yes" : "No",
+            b.status,
+            b.amount_inr,
+            b.cgst,
+            b.sgst,
+            b.igst,
+            b.total_gst,
+        ].map(csvCell).join(","));
+    }
+    res.set({
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="XPNS-GST-Report-${year ?? "all"}.csv"`,
+        "Cache-Control": "private, no-store",
+    });
+    res.send(lines.join("\r\n"));
 });

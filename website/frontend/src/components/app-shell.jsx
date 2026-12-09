@@ -105,6 +105,8 @@ function crumbs(pathname, isAdmin) {
         return [{ label: "Account" }];
     if (pathname === "/admin")
         return [{ label: "Approvals" }];
+    if (pathname === "/admin/insights")
+        return [{ label: "Insights" }];
     if (pathname === "/admin/people")
         return [{ label: "People" }];
     return [{ label: "Not found" }];
@@ -149,6 +151,7 @@ export function AppShell({ children }) {
     ];
     const founder = [
         { href: "/admin", label: "Approvals", icon: InboxIcon, count: waiting, active: pathname === "/admin" || (onBill && isAdmin) },
+        { href: "/admin/insights", label: "Insights", icon: ReceiptIcon, active: pathname.startsWith("/admin/insights") },
         { href: "/admin/people", label: "People", icon: UsersIcon, active: pathname.startsWith("/admin/people") },
     ];
     const settings = [{ href: "/account", label: "Account", icon: UserIcon, active: pathname === "/account" }];

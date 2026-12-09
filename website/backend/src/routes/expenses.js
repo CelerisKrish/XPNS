@@ -135,7 +135,7 @@ expensesRouter.get("/fx", async (req, res) => {
     const { currency, on } = fxQuery.parse(req.query);
     try {
         const rate = await rateToInr(currency, on);
-        res.json({ currency: currency.toUpperCase(), date: rate.date, rate: (rate.micros / 1_000_000).toFixed(6), source: "ECB reference rate" });
+        res.json({ currency: currency.toUpperCase(), date: rate.date, rate: (rate.micros / 1_000_000).toFixed(6), source: rate.source ?? "ECB reference rate" });
     }
     catch (err) {
         if (err instanceof RateUnavailable)
