@@ -116,7 +116,7 @@ function compactINR(n) {
     return `₹${String(Math.round(n))}`;
 }
 const FIGURES = [
-    { label: "Claimed", sub: "This month", statuses: ["draft", "sent_back", "submitted", "approved", "paid"], icon: ReceiptIcon, tone: "slate" },
+    { label: "Claimed", sub: "All bills", statuses: ["draft", "sent_back", "submitted", "approved", "paid"], icon: ReceiptIcon, tone: "slate" },
     { label: "Not sent", sub: "Drafts", statuses: ["draft", "sent_back"], icon: DraftIcon, tone: "amber" },
     { label: "Waiting", sub: "For approval", statuses: ["submitted"], icon: ClockIcon, tone: "cyan" },
     { label: "Approved", sub: "To be paid", statuses: ["approved"], icon: CheckCircleIcon, tone: "blue" },
@@ -173,11 +173,12 @@ export default function MyExpensesPage() {
             setDownloading(null);
         }
     }
-    const list = useApi(`/expenses${query({ user_id: user.id, month })}`);
+    const list = useApi(`/expenses${query({ user_id: user.id })}`);
     const months = useApi(`/expenses/summary${query({ year: month.slice(0, 4) })}`);
-    const expenses = list.data ?? null;
+    const allExpenses = list.data ?? null;
+    const expenses = allExpenses ? allExpenses.filter((e) => e.bill_date.startsWith(month)) : null;
     const summary = months.data?.find((m) => m.month === month) ?? null;
-    const loading = expenses === null || months.data === undefined;
+    const loading = allExpenses === null || months.data === undefined;
     async function submit(expense) {
         setError(null);
         setWarning(null);
@@ -193,7 +194,7 @@ export default function MyExpensesPage() {
             setError(err instanceof ApiError ? err.message : "Could not submit.");
         }
     }
-    const waiting = expenses?.filter((e) => e.status === "draft" || e.status === "sent_back") ?? [];
+    const waiting = allExpenses?.filter((e) => e.status === "draft" || e.status === "sent_back") ?? [];
     const sentBack = waiting.filter((e) => e.status === "sent_back").length;
     return (<div>
       <PageHeader title={<>
@@ -204,16 +205,16 @@ export default function MyExpensesPage() {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-[21px] font-bold">Overview</h2>
-            <p className="mt-1 text-sm text-muted">What you claimed in {monthLabel(month)}, and where each rupee is.</p>
+            <p className="mt-1 text-sm text-muted">All your bills, and where each rupee is.</p>
           </div>
           <MonthPicker value={month} onChange={changeMonth}/>
         </div>
 
         <StatRow className="!mb-0">
           {FIGURES.map((f) => {
-            const rows = (expenses ?? []).filter((e) => f.statuses.includes(e.status));
-            const amount = f.statuses.reduce((sum, st) => sum + Number(summary?.by_status[st] ?? 0), 0);
-            return (<Stat key={f.label} icon={f.icon} tone={f.tone} label={f.label} sub={f.sub} value={loading ? <Skeleton className="h-7 w-24"/> : <Money value={f.label === "Claimed" ? (summary?.total_inr ?? 0) : amount} animate/>} foot={`${String(rows.length)} ${rows.length === 1 ? "bill" : "bills"}`}/>);
+            const rows = (allExpenses ?? []).filter((e) => f.statuses.includes(e.status));
+            const amount = rows.reduce((sum, e) => sum + Number(e.amount_inr), 0);
+            return (<Stat key={f.label} icon={f.icon} tone={f.tone} label={f.label} sub={f.sub} value={loading ? <Skeleton className="h-7 w-24"/> : <Money value={amount} animate/>} foot={`${String(rows.length)} ${rows.length === 1 ? "bill" : "bills"}`}/>);
         })}
           <Stat icon={SheetIcon} tone="violet" label="Excel rows" sub="This month" value={loading ? <Skeleton className="h-7 w-16"/> : `${String(summary?.excel_rows ?? 0)} / ${String(summary?.row_limit ?? 16)}`} foot={summary && summary.excel_rows > summary.row_limit
             ? "Over; bills combined"
@@ -231,7 +232,7 @@ export default function MyExpensesPage() {
         <Card>
           <CardHeader title="By category" description="Largest first"/>
           <div className="p-5">
-            <ByCategory expenses={expenses ?? []}/>
+            <ByCategory expenses={allExpenses ?? []}/>
           </div>
         </Card>
       </div>
@@ -249,7 +250,7 @@ export default function MyExpensesPage() {
       <Card>
         <CardHeader title="Bills" description={waiting.length
             ? `${String(waiting.length)} not sent yet${sentBack ? `, ${String(sentBack)} sent back to you` : ""}`
-            : expenses?.length
+            : allExpenses?.length
                 ? "Everything is sent."
                 : undefined} action={<div className="flex flex-wrap items-center gap-2">
               <div ref={downloadBox} className="relative">
@@ -272,9 +273,9 @@ export default function MyExpensesPage() {
                 Add a bill
               </ButtonLink>
             </div>}/>
-        {expenses === null ? (<ListSkeleton />) : expenses.length === 0 ? (<Empty title={`No bills in ${monthLabel(month)}`} action={<ButtonLink to="/expenses/new">Add a bill</ButtonLink>}>
+        {allExpenses === null ? (<ListSkeleton />) : allExpenses.length === 0 ? (<Empty title="No bills yet" action={<ButtonLink to="/expenses/new">Add a bill</ButtonLink>}>
             Photograph a bill or upload a PDF. XPNS reads it and fills in the details.
-          </Empty>) : (<ExpenseTable expenses={expenses} actions={(e) => e.status === "draft" || e.status === "sent_back" ? (<Button type="button" variant="secondary" size="sm" onClick={() => void submit(e)}>
+          </Empty>) : (<ExpenseTable expenses={allExpenses} actions={(e) => e.status === "draft" || e.status === "sent_back" ? (<Button type="button" variant="secondary" size="sm" onClick={() => void submit(e)}>
                   Submit
                 </Button>) : null}/>)}
       </Card>
