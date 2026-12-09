@@ -5,10 +5,13 @@ import { useUser } from "@/components/auth";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader, Stat, StatRow } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { PlusIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
+import { PasswordStrength } from "@/components/ui/password";
 import { ListSkeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { ApiError, api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import type { Role, User } from "@/lib/types";
@@ -66,6 +69,7 @@ function PersonRow({
 
 function People() {
   const me = useUser();
+  const toast = useToast();
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const { data, mutate } = useApi<User[]>("/users");
@@ -74,27 +78,13 @@ function People() {
   const founders = people?.filter((p) => p.is_active && p.role === "admin").length ?? 0;
   const sorted = people ? [...people].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.full_name.localeCompare(b.full_name)) : null;
 
-  async function toggleActive(person: User) {
-    const verb = person.is_active ? "Deactivate" : "Reactivate";
-    if (!window.confirm(`${verb} ${person.full_name}? ${person.is_active ? "They will be signed out immediately." : ""}`)) return;
-    try {
-      await api.patch(`/users/${person.id}`, { is_active: !person.is_active });
-      setMessage({ tone: "success", text: `${person.full_name} ${person.is_active ? "deactivated" : "reactivated"}.` });
-      await mutate();
-    } catch (err) {
-      setMessage({ tone: "error", text: err instanceof ApiError ? err.message : "That did not work." });
-    }
-  }
+  const [pending, setPending] = useState<{ kind: "toggle" | "reset"; person: User } | null>(null);
 
-  async function resetPassword(person: User) {
-    const password = window.prompt(`New password for ${person.full_name} (at least 10 characters). Tell them in person or by phone.`);
-    if (!password) return;
-    try {
-      await api.post(`/users/${person.id}/password`, { password });
-      setMessage({ tone: "success", text: `Password reset for ${person.full_name}. They have been signed out everywhere.` });
-    } catch (err) {
-      setMessage({ tone: "error", text: err instanceof ApiError ? err.message : "That did not work." });
-    }
+  async function done(text: string) {
+    setPending(null);
+    setMessage(null);
+    toast(text);
+    await mutate();
   }
 
   return (
@@ -143,14 +133,135 @@ function People() {
                 key={p.id}
                 person={p}
                 isMe={p.id === me.id}
-                onReset={() => void resetPassword(p)}
-                onToggle={() => void toggleActive(p)}
+                onReset={() => { setPending({ kind: "reset", person: p }); }}
+                onToggle={() => { setPending({ kind: "toggle", person: p }); }}
               />
             ))}
           </ul>
         )}
       </Card>
+
+      {pending?.kind === "reset" ? (
+        <ResetPassword
+          person={pending.person}
+          onClose={() => { setPending(null); }}
+          onDone={() => done(`Password reset for ${pending.person.full_name}. They have been signed out everywhere.`)}
+        />
+      ) : null}
+      {pending?.kind === "toggle" ? (
+        <ToggleAccess
+          person={pending.person}
+          onClose={() => { setPending(null); }}
+          onDone={() =>
+            done(`${pending.person.full_name} ${pending.person.is_active ? "deactivated" : "reactivated"}.`)
+          }
+        />
+      ) : null}
     </div>
+  );
+}
+
+function ToggleAccess({ person, onClose, onDone }: { person: User; onClose: () => void; onDone: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const first = person.full_name.split(" ")[0] ?? person.full_name;
+  const deactivating = person.is_active;
+
+  async function confirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.patch(`/users/${person.id}`, { is_active: !deactivating });
+      await onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "That did not work.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title={deactivating ? `Deactivate ${person.full_name}?` : `Reactivate ${person.full_name}?`}
+      description={
+        deactivating
+          ? `${first} is signed out straight away and can no longer sign in. Their bills, trips and Excel rows stay as they are, and you can reactivate them any time.`
+          : `${first} can sign in again with their existing password.`
+      }
+      confirm={deactivating ? "Deactivate" : "Reactivate"}
+      tone={deactivating ? "danger" : "primary"}
+      busy={busy}
+      onConfirm={confirm}
+      onClose={onClose}
+    >
+      {error ? <Notice tone="error">{error}</Notice> : null}
+    </Dialog>
+  );
+}
+
+/** A readable password: no look-alike characters, grouped so it can be read out over the phone. */
+function suggestPassword(): string {
+  const alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint32Array(12));
+  const chars = Array.from(bytes, (n) => alphabet[n % alphabet.length] ?? "x").join("");
+  return `${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8)}`;
+}
+
+function ResetPassword({ person, onClose, onDone }: { person: User; onClose: () => void; onDone: () => Promise<void> }) {
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const first = person.full_name.split(" ")[0] ?? person.full_name;
+
+  async function confirm() {
+    if (password.length < 10) {
+      setError("Use at least 10 characters.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/users/${person.id}/password`, { password });
+      await onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "That did not work.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title={`New password for ${person.full_name}`}
+      description={`${first} is signed out on every device. Tell them the new password in person or by phone, not by email.`}
+      confirm="Reset password"
+      busy={busy}
+      onConfirm={confirm}
+      onClose={onClose}
+    >
+      <Field label="New password">
+        <span className="flex gap-2">
+          <Input
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            minLength={10}
+            required
+            autoFocus
+            value={password}
+            onChange={(e) => { setPassword(e.target.value); }}
+            className="font-mono tracking-[0.02em]"
+          />
+          <Button type="button" variant="secondary" className="shrink-0" onClick={() => { setPassword(suggestPassword()); }}>
+            Suggest one
+          </Button>
+        </span>
+        <PasswordStrength value={password} />
+      </Field>
+      {error ? (
+        <div className="mt-4">
+          <Notice tone="error">{error}</Notice>
+        </div>
+      ) : null}
+    </Dialog>
   );
 }
 
