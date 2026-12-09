@@ -6,6 +6,7 @@ import { db } from "../db/database.js";
 import type { UserRow } from "../db/schema.js";
 import { HttpError, badRequest } from "../lib/errors.js";
 import { COOKIE_NAME, createToken, hashPassword, verifyPassword } from "../lib/security.js";
+import { nowISO } from "../lib/dates.js";
 import { me, requireUser } from "../middleware/auth.js";
 import { loginSchema, passwordChangeSchema } from "../schemas.js";
 
@@ -41,6 +42,7 @@ export function publicUser(user: UserRow) {
     role: user.role,
     is_active: Boolean(user.is_active),
     created_at: user.created_at,
+    onboarded: user.onboarded_at !== null,
   };
 }
 
@@ -93,5 +95,11 @@ authRouter.post("/password", requireUser, async (req, res) => {
     .where("id", "=", user.id)
     .execute();
   setSessionCookie(res, await createToken(user.id, version));
+  res.status(204).end();
+});
+
+/** The person finished (or skipped) the first-run welcome. */
+authRouter.post("/onboarded", requireUser, async (_req, res) => {
+  await db().updateTable("users").set({ onboarded_at: nowISO() }).where("id", "=", me(res).id).execute();
   res.status(204).end();
 });

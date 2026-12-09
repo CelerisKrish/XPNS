@@ -40,6 +40,34 @@ const EMPTY: Extraction = {
   raw_text: null,
 };
 
+const FLOW: { key: Step; label: string }[] = [
+  { key: "pick", label: "Upload" },
+  { key: "reading", label: "Read" },
+  { key: "confirm", label: "Check & send" },
+];
+
+/** Where the person is in adding a bill. */
+function FlowSteps({ step }: { step: Step }) {
+  const at = FLOW.findIndex((f) => f.key === step);
+  return (
+    <ol className="flex items-center gap-2 text-[13px]" aria-label="Progress">
+      {FLOW.map((f, i) => (
+        <li key={f.key} className="flex items-center gap-2" aria-current={i === at ? "step" : undefined}>
+          {i > 0 ? <span aria-hidden="true" className={`h-px w-5 ${i <= at ? "bg-accent" : "bg-line-strong"}`} /> : null}
+          <span
+            className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular transition-colors ${
+              i < at ? "bg-accent text-white" : i === at ? "bg-ink text-paper" : "border border-line-strong text-subtle"
+            }`}
+          >
+            {i < at ? "✓" : i + 1}
+          </span>
+          <span className={i === at ? "font-medium" : "text-muted"}>{f.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export default function NewExpensePage() {
   const user = useUser();
   const trips = useMyTrips(user.id);
@@ -167,6 +195,7 @@ export default function NewExpensePage() {
       <PageHeader
         title="Add a bill"
         description="Take a photo or upload the bill. XPNS fills in the details; you check them before submitting."
+        actions={<FlowSteps step={step} />}
       />
 
       {step === "pick" ? (
@@ -181,11 +210,21 @@ export default function NewExpensePage() {
               if (file) void handleFile(file);
             }}
             className={`flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-dashed px-6 py-12 text-center transition-colors ${
-              dragging ? "border-accent bg-accent-soft/60" : "border-line-strong bg-surface"
+              dragging ? "border-accent bg-accent-soft/60" : "border-line-strong bg-surface hover:border-accent/50"
             }`}
           >
-            <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-accent-soft text-accent">
-              <UploadIcon width={22} height={22} />
+            <div aria-hidden="true" className={`relative mb-6 h-[84px] w-[120px] transition-transform duration-300 ${dragging ? "-translate-y-1.5" : ""}`}>
+              <div className="torn-edge absolute left-2 top-2 h-[72px] w-[56px] -rotate-[8deg] rounded-t-[4px] border border-b-0 border-line-strong/60 bg-paper" />
+              <div className="torn-edge absolute right-2 top-1 h-[74px] w-[56px] rotate-[7deg] rounded-t-[4px] border border-b-0 border-line-strong/60 bg-paper" />
+              <div className="torn-edge absolute left-1/2 top-0 flex h-[80px] w-[60px] -translate-x-1/2 flex-col gap-1.5 rounded-t-[4px] border border-b-0 border-line-strong/70 bg-surface px-2.5 pt-3 shadow-raised">
+                <span className="h-[3px] w-full rounded bg-ink/20" />
+                <span className="h-[3px] w-4/5 rounded bg-ink/15" />
+                <span className="h-[3px] w-3/5 rounded bg-ink/15" />
+                <span className="mt-2 h-[3px] w-full rounded bg-accent/60" />
+              </div>
+              <span className="absolute -bottom-1 -right-1 flex size-8 items-center justify-center rounded-full bg-accent text-white shadow-raised ring-4 ring-surface">
+                <UploadIcon width={15} height={15} />
+              </span>
             </div>
             <p className="text-base font-semibold tracking-[-0.01em]">Drop the bill here</p>
             <p className="mt-1 text-sm text-muted">A photo or a PDF, up to 10 MB. XPNS reads it and fills the form.</p>

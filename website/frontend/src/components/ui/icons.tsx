@@ -93,3 +93,41 @@ export const MenuIcon = (p: P) => (
     <path d="M3.5 6h13M3.5 10h13M3.5 14h13" />
   </Icon>
 );
+export const SearchIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="9" cy="9" r="5.25" />
+    <path d="m13 13 3.75 3.75" />
+  </Icon>
+);
+export const ChevronLeftIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 4.5 6.5 10l5.5 5.5" />
+  </Icon>
+);
+export const ChevronRightIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="m8 4.5 5.5 5.5L8 15.5" />
+  </Icon>
+);
+export const ArrowRightIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 10h12M11.5 5.5 16 10l-4.5 4.5" />
+  </Icon>
+);
+export const EyeIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M2.25 10S5 4.75 10 4.75 17.75 10 17.75 10 15 15.25 10 15.25 2.25 10 2.25 10z" />
+    <circle cx="10" cy="10" r="2.5" />
+  </Icon>
+);
+export const EyeOffIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M8.2 5a7.6 7.6 0 0 1 1.8-.25c5 0 7.75 5.25 7.75 5.25a13 13 0 0 1-2.1 2.8M5.4 6.4C3.4 7.8 2.25 10 2.25 10S5 15.25 10 15.25a7.3 7.3 0 0 0 3.6-.95M8.2 8.2a2.5 2.5 0 0 0 3.6 3.6M3 3l14 14" />
+  </Icon>
+);
+export const SheetIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="3" y="3" width="14" height="14" rx="2" />
+    <path d="M3 7.75h14M3 12.25h14M8 7.75V17" />
+  </Icon>
+);

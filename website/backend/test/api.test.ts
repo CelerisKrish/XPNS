@@ -64,6 +64,13 @@ describe("sign in", () => {
     expect(me.status).toBe(200);
   });
 
+  it("shows the welcome once, until the person finishes it", async () => {
+    expect(((await asha.get("/api/auth/me")).body as { onboarded: boolean }).onboarded).toBe(false);
+    expect((await asha.post("/api/auth/onboarded")).status).toBe(204);
+    expect(((await asha.get("/api/auth/me")).body as { onboarded: boolean }).onboarded).toBe(true);
+    expect(((await rohan.get("/api/auth/me")).body as { onboarded: boolean }).onboarded).toBe(false);
+  });
+
   it("signs out deactivated people", async () => {
     const users = (await founder.get("/api/users")).body as { id: number; email: string }[];
     const rohanId = users.find((u) => u.email === "rohan@xpns.test")?.id;

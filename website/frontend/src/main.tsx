@@ -4,6 +4,7 @@ import { BrowserRouter, Outlet, Route, Routes } from "react-router";
 
 import { AppShell } from "@/components/app-shell";
 import { AuthProvider } from "@/components/auth";
+import { ToastProvider } from "@/components/ui/toast";
 import AccountPage from "@/pages/account";
 import ApprovalsPage from "@/pages/approvals";
 import DownloadsPage from "@/pages/downloads";
@@ -15,15 +16,22 @@ import NotFoundPage from "@/pages/not-found";
 import PeoplePage from "@/pages/people";
 import TripPage from "@/pages/trip-detail";
 import TripsPage from "@/pages/trips";
+import WelcomePage from "@/pages/welcome";
 
 import "./index.css";
 
 function SignedIn() {
   return (
+    <AppShell>
+      <Outlet />
+    </AppShell>
+  );
+}
+
+function WithAuth() {
+  return (
     <AuthProvider>
-      <AppShell>
-        <Outlet />
-      </AppShell>
+      <Outlet />
     </AuthProvider>
   );
 }
@@ -34,8 +42,11 @@ if (!root) throw new Error("#root is missing");
 createRoot(root).render(
   <StrictMode>
     <BrowserRouter>
+      <ToastProvider>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route element={<WithAuth />}>
+        <Route path="welcome" element={<WelcomePage />} />
         <Route element={<SignedIn />}>
           <Route index element={<MyExpensesPage />} />
           <Route path="expenses/new" element={<NewExpensePage />} />
@@ -48,7 +59,9 @@ createRoot(root).render(
           <Route path="admin/people" element={<PeoplePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
+        </Route>
       </Routes>
+      </ToastProvider>
     </BrowserRouter>
   </StrictMode>,
 );

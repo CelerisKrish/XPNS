@@ -30,6 +30,8 @@ export interface User {
   role: Role;
   is_active: boolean;
   created_at: string;
+  /** Finished the first-run welcome. */
+  onboarded: boolean;
 }
 
 export interface Trip {

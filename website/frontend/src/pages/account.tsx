@@ -1,50 +1,95 @@
 import { useState, type SyntheticEvent } from "react";
+import { Link } from "react-router";
 
+import { useUser } from "@/components/auth";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Card, PageHeader } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/field";
+import { Card, CardHeader, PageHeader } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
+import { PasswordInput, PasswordStrength } from "@/components/ui/password";
+import { useToast } from "@/components/ui/toast";
 import { ApiError, api } from "@/lib/api";
 
 export default function AccountPage() {
+  const user = useUser();
+  const toast = useToast();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
-  const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function submit(event: SyntheticEvent) {
     event.preventDefault();
     if (next !== repeat) {
-      setMessage({ tone: "error", text: "The new passwords do not match." });
+      setError("The new passwords do not match.");
       return;
     }
+    setBusy(true);
+    setError(null);
     try {
       await api.post("/auth/password", { current_password: current, new_password: next });
       setCurrent("");
       setNext("");
       setRepeat("");
-      setMessage({ tone: "success", text: "Password changed. Other devices have been signed out." });
+      toast("Password changed. Other devices have been signed out.");
     } catch (err) {
-      setMessage({ tone: "error", text: err instanceof ApiError ? err.message : "Could not change the password." });
+      setError(err instanceof ApiError ? err.message : "Could not change the password.");
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <div className="max-w-md">
-      <PageHeader title="Change password" />
-      <Card className="p-5">
-        <form onSubmit={(e) => void submit(e)} className="space-y-4">
+    <div className="max-w-2xl">
+      <PageHeader title="Account" description="Your details on the reimbursement form, and your password." />
+
+      <Card className="mb-6">
+        <div className="flex items-center gap-4 px-5 py-5">
+          <Avatar name={user.full_name} size={48} />
+          <div className="min-w-0">
+            <p className="truncate text-base font-semibold">{user.full_name}</p>
+            <p className="truncate text-sm text-muted">
+              {[user.designation, user.email].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+        </div>
+        <dl className="grid border-t border-line text-sm sm:grid-cols-2">
+          <div className="border-b border-line px-5 py-3.5 sm:border-b-0 sm:border-r">
+            <dt className="text-xs text-muted">Reporting manager</dt>
+            <dd className="mt-0.5 font-medium">{user.reporting_manager || "—"}</dd>
+          </div>
+          <div className="px-5 py-3.5">
+            <dt className="text-xs text-muted">Role</dt>
+            <dd className="mt-0.5 font-medium">{user.role === "admin" ? "Founder (approves bills)" : "Employee"}</dd>
+          </div>
+        </dl>
+        <p className="border-t border-line px-5 py-3 text-xs text-muted">
+          {user.role === "admin" ? "Change details from People." : "To change these, ask the founder."}{" "}
+          <Link to="/welcome" className="font-medium text-accent underline-offset-4 hover:underline">
+            Show the welcome again
+          </Link>
+        </p>
+      </Card>
+
+      <Card>
+        <CardHeader title="Change password" description="Changing it signs you out on every other device." />
+        <form onSubmit={(e) => void submit(e)} className="max-w-sm space-y-5 px-5 py-5">
           <Field label="Current password">
-            <Input type="password" autoComplete="current-password" required value={current} onChange={(e) => { setCurrent(e.target.value); }} />
+            <PasswordInput autoComplete="current-password" required value={current} onChange={(e) => { setCurrent(e.target.value); }} />
           </Field>
-          <Field label="New password" hint="At least 10 characters.">
-            <Input type="password" autoComplete="new-password" minLength={10} required value={next} onChange={(e) => { setNext(e.target.value); }} />
+          <Field label="New password">
+            <PasswordInput autoComplete="new-password" minLength={10} required value={next} onChange={(e) => { setNext(e.target.value); }} />
+            <PasswordStrength value={next} />
           </Field>
-          <Field label="Repeat new password">
-            <Input type="password" autoComplete="new-password" minLength={10} required value={repeat} onChange={(e) => { setRepeat(e.target.value); }} />
+          <Field label="Repeat new password" error={repeat && next !== repeat ? "Does not match yet." : null}>
+            <PasswordInput autoComplete="new-password" minLength={10} required value={repeat} onChange={(e) => { setRepeat(e.target.value); }} />
           </Field>
-          {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
-          <Button type="submit">Change password</Button>
+          {error ? <Notice tone="error">{error}</Notice> : null}
+          <Button type="submit" busy={busy}>
+            Change password
+          </Button>
         </form>
       </Card>
     </div>

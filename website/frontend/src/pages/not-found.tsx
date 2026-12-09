@@ -1,13 +1,12 @@
-import { Link } from "react-router";
+import { ButtonLink } from "@/components/ui/button";
+import { Card, Empty } from "@/components/ui/card";
 
 export default function NotFoundPage() {
   return (
-    <div className="py-16 text-center">
-      <h1 className="text-xl font-semibold">Page not found</h1>
-      <p className="mt-2 text-sm text-muted">The link may be old, or the page was moved.</p>
-      <Link to="/" className="mt-6 inline-block text-sm font-medium text-accent hover:underline">
-        Back to my expenses
-      </Link>
-    </div>
+    <Card className="mx-auto mt-6 max-w-xl">
+      <Empty title="This page is not in the ledger" action={<ButtonLink to="/">Back to my expenses</ButtonLink>}>
+        The link may be old, or the page was moved.
+      </Empty>
+    </Card>
   );
 }

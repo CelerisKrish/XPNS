@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router";
-import { useState, type SyntheticEvent } from "react";
+import { useState, type ReactNode, type SyntheticEvent } from "react";
 
 import { useUser } from "@/components/auth";
 import { ExpenseTable } from "@/components/expense/expense-table";
@@ -7,18 +7,20 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, Empty, PageHeader } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
 import { PlusIcon } from "@/components/ui/icons";
+import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { ApiError, api, query } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { formatDate, formatINR, todayISO } from "@/lib/format";
 import { PHASE_LABEL, tripDays, tripPhase } from "@/lib/trip-dates";
 import type { Advance, Expense, Trip } from "@/lib/types";
 
-function Figure({ label, value, strong = false, className = "" }: { label: string; value: string; strong?: boolean; className?: string }) {
+function Figure({ label, value, strong = false, className = "" }: { label: string; value: ReactNode; strong?: boolean; className?: string }) {
   return (
     <div className={`px-5 py-5 ${className}`}>
       <p className="text-xs text-muted">{label}</p>
-      <p className={`mt-2 font-semibold tracking-[-0.02em] tabular ${strong ? "text-[26px] text-accent" : "text-xl"}`}>{value}</p>
+      <p className={`mt-2 font-semibold tracking-[-0.03em] ${strong ? "text-[30px] text-accent" : "text-[22px]"}`}>{value}</p>
     </div>
   );
 }
@@ -47,7 +49,7 @@ export default function TripPage() {
   };
 
   if (tripQuery.error) return <Notice tone="error">{tripQuery.error instanceof ApiError ? tripQuery.error.message : "Could not load this trip."}</Notice>;
-  if (!trip) return <Empty title="Loading…" />;
+  if (!trip) return <Card><ListSkeleton rows={3} /></Card>;
 
   const mine = trip.user_id === user.id;
   const balance = Number(trip.total_inr) - Number(trip.advance_inr);
@@ -77,9 +79,9 @@ export default function TripPage() {
       />
 
       <Card className="mb-8 grid grid-cols-2 sm:grid-cols-3">
-        <Figure label={`Spent · ${trip.expense_count} ${trip.expense_count === 1 ? "bill" : "bills"}`} value={formatINR(trip.total_inr)} strong className="col-span-2 border-b border-line sm:col-span-1 sm:border-b-0" />
-        <Figure label="Cash advance received" value={formatINR(trip.advance_inr)} className="sm:border-l sm:border-line" />
-        <Figure label={balance >= 0 ? "Company owes" : "To return to the company"} value={formatINR(Math.abs(balance))} className="border-l border-line" />
+        <Figure label={`Spent · ${trip.expense_count} ${trip.expense_count === 1 ? "bill" : "bills"}`} value={<Money value={trip.total_inr} />} strong className="col-span-2 border-b border-line sm:col-span-1 sm:border-b-0" />
+        <Figure label="Cash advance received" value={<Money value={trip.advance_inr} />} className="sm:border-l sm:border-line" />
+        <Figure label={balance >= 0 ? "Company owes" : "To return to the company"} value={<Money value={Math.abs(balance)} />} className="border-l border-line" />
       </Card>
 
       {trip.project_client || trip.purpose ? (
@@ -126,7 +128,7 @@ export default function TripPage() {
                   {a.note ? <span className="text-muted"> · {a.note}</span> : null}
                 </span>
                 <span className="flex items-center gap-3">
-                  <span className="font-medium tabular">{formatINR(a.amount_inr)}</span>
+                  <span className="font-medium"><Money value={a.amount_inr} /></span>
                   {user.role === "admin" ? (
                     <Button
                       type="button"

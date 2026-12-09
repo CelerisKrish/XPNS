@@ -6,12 +6,14 @@ import { Migrator, type Migration, type MigrationProvider } from "kysely/migrati
 
 import { config } from "../config.js";
 import * as initial from "./migrations/001-initial.js";
+import * as onboarding from "./migrations/002-onboarding.js";
 import type { Database } from "./schema.js";
 import { nodeSqliteDialect } from "./sqlite-dialect.js";
 
 // Migrations are listed in code (not read from disk) so they work the same from src/ and dist/.
 const migrations: Record<string, Migration> = {
   "001-initial": initial,
+  "002-onboarding": onboarding,
 };
 
 const provider: MigrationProvider = { getMigrations: () => Promise.resolve(migrations) };

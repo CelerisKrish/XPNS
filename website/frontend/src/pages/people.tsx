@@ -4,10 +4,11 @@ import { AdminOnly } from "@/components/admin-only";
 import { useUser } from "@/components/auth";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Card, Empty, PageHeader } from "@/components/ui/card";
+import { Card, PageHeader } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
 import { PlusIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { ApiError, api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import type { Role, User } from "@/lib/types";
@@ -133,7 +134,7 @@ function People() {
       ) : null}
       <Card className="overflow-hidden">
         {sorted === null ? (
-          <Empty title="Loading…" />
+          <ListSkeleton />
         ) : (
           <ul className="divide-y divide-line">
             {sorted.map((p) => (

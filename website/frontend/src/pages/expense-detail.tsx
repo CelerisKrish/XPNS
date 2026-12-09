@@ -6,9 +6,12 @@ import { CategorySelect } from "@/components/expense/category-select";
 import { ReceiptPreview } from "@/components/expense/receipt-preview";
 import { StatusLabel } from "@/components/status-label";
 import { Button } from "@/components/ui/button";
-import { Card, Empty, PageHeader } from "@/components/ui/card";
+import { Card, PageHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Money } from "@/components/ui/money";
+import { ChevronLeftIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { ApiError, api } from "@/lib/api";
 import { CATEGORY_LABEL, CURRENCIES, STATUS_LABEL, formatDate, formatINR, formatMoney, todayISO } from "@/lib/format";
 import type { Expense, ExpenseResult, HistoryEvent } from "@/lib/types";
@@ -44,7 +47,7 @@ export default function ExpensePage() {
   if (expenseQuery.error && !expense) {
     return <Notice tone="error">{expenseQuery.error instanceof ApiError ? expenseQuery.error.message : "Could not load this expense."}</Notice>;
   }
-  if (!expense) return <Empty title="Loading…" />;
+  if (!expense) return <Card><ListSkeleton rows={5} /></Card>;
 
   const mine = expense.user_id === user.id;
   const editable = mine && (expense.status === "draft" || expense.status === "sent_back");
@@ -65,9 +68,25 @@ export default function ExpensePage() {
   return (
     <div>
       <PageHeader
+        eyebrow={
+          <Link
+            to={isAdmin && !mine ? "/admin" : "/"}
+            className="inline-flex items-center gap-1 text-muted transition-colors hover:text-foreground"
+          >
+            <ChevronLeftIcon width={15} height={15} />
+            {isAdmin && !mine ? "Approvals" : "My expenses"}
+          </Link>
+        }
         title={expense.paid_to}
         description={`${formatDate(expense.bill_date)} · ${CATEGORY_LABEL[expense.category]}${isAdmin && !mine ? ` · ${expense.owner_name}` : ""}`}
-        actions={<StatusLabel status={expense.status} />}
+        actions={
+          <div className="flex flex-col items-start gap-1.5 sm:items-end">
+            <span className="text-[28px] font-semibold leading-none tracking-[-0.03em]">
+              <Money value={expense.amount_inr} />
+            </span>
+            <StatusLabel status={expense.status} />
+          </div>
+        }
       />
 
       <div className="mb-4 space-y-2">
@@ -121,7 +140,7 @@ export default function ExpensePage() {
             <Card className="px-5 py-2">
               <dl>
                 <Row label="Amount">
-                  <span className="tabular font-medium">{formatINR(expense.amount_inr)}</span>
+                  <span className="font-medium"><Money value={expense.amount_inr} /></span>
                   {expense.currency !== "INR" ? (
                     <span className="ml-2 text-muted">
                       {formatMoney(expense.amount_original, expense.currency)} at {Number(expense.fx_rate)}

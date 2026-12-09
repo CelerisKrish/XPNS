@@ -1,21 +1,71 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Select } from "@/components/ui/field";
+import { DownloadIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
+import { useToast } from "@/components/ui/toast";
 import { ApiError, download, query } from "@/lib/api";
 import type { User } from "@/lib/types";
 
 const thisYear = new Date().getFullYear();
 const YEARS = [thisYear, thisYear - 1, thisYear - 2];
 
+function FileTile({
+  art,
+  name,
+  title,
+  text,
+  action,
+}: {
+  art: ReactNode;
+  name: string;
+  title: string;
+  text: string;
+  action: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col rounded-xl border border-line bg-surface p-5 shadow-card">
+      <div className="flex items-start gap-4">
+        <div className="shrink-0">{art}</div>
+        <div className="min-w-0">
+          <p className="text-[15px] font-semibold tracking-[-0.01em]">{title}</p>
+          <p className="mt-0.5 truncate font-mono text-xs text-subtle">{name}</p>
+        </div>
+      </div>
+      <p className="mt-4 flex-1 text-sm leading-relaxed text-muted">{text}</p>
+      <div className="mt-5">{action}</div>
+    </div>
+  );
+}
+
+const SheetArt = (
+  <svg width="44" height="52" viewBox="0 0 44 52" aria-hidden="true">
+    <path d="M4 2h26l10 10v38H4z" fill="var(--surface)" stroke="var(--line-strong)" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M30 2v10h10" fill="none" stroke="var(--line-strong)" strokeWidth="1.5" strokeLinejoin="round" />
+    <rect x="10" y="20" width="24" height="22" rx="1.5" fill="#e6f0ea" stroke="#2f7d5a" strokeWidth="1.2" />
+    <path d="M10 27.3h24M10 34.6h24M18 20v22" stroke="#2f7d5a" strokeWidth="1.2" />
+  </svg>
+);
+
+const JsonArt = (
+  <svg width="44" height="52" viewBox="0 0 44 52" aria-hidden="true">
+    <path d="M4 2h26l10 10v38H4z" fill="var(--surface)" stroke="var(--line-strong)" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M30 2v10h10" fill="none" stroke="var(--line-strong)" strokeWidth="1.5" strokeLinejoin="round" />
+    <text x="22" y="37" textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--accent)" fontFamily="Geist Mono Variable, monospace">
+      {"{ }"}
+    </text>
+  </svg>
+);
+
 /** Excel (the company form) and JSON (every bill with all extracted details) downloads. */
 export function DownloadPanel({ people }: { people?: User[] }) {
+  const toast = useToast();
   const [year, setYear] = useState(thisYear);
   const [person, setPerson] = useState<string>("");
   const [month, setMonth] = useState<string>("");
-  const [messages, setMessages] = useState<{ tone: "error" | "warning" | "success"; text: string }[]>([]);
+  const [messages, setMessages] = useState<{ tone: "error" | "warning"; text: string }[]>([]);
   const [busy, setBusy] = useState<"excel" | "json" | null>(null);
 
   async function run(kind: "excel" | "json") {
@@ -25,14 +75,13 @@ export function DownloadPanel({ people }: { people?: User[] }) {
       const userId = person ? Number(person) : undefined;
       const warnings =
         kind === "excel"
-          ? await download(`/exports/excel${query({ year, user_id: userId })}`, `Reimbursement-${year}.xlsx`)
+          ? await download(`/exports/excel${query({ year, user_id: userId })}`, `Reimbursement-${String(year)}.xlsx`)
           : await download(
-              `/exports/json${query({ year: month ? undefined : year, month: month ? `${year}-${month}` : undefined, user_id: userId })}`,
-              `XPNS-expenses-${year}.json`,
+              `/exports/json${query({ year: month ? undefined : year, month: month ? `${String(year)}-${month}` : undefined, user_id: userId })}`,
+              `XPNS-expenses-${String(year)}.json`,
             );
-      setMessages(
-        warnings.length ? warnings.map((text) => ({ tone: "warning" as const, text })) : [{ tone: "success", text: "Downloaded." }],
-      );
+      if (warnings.length) setMessages(warnings.map((text) => ({ tone: "warning" as const, text })));
+      else toast(kind === "excel" ? "Excel downloaded." : "JSON downloaded.");
     } catch (err) {
       setMessages([{ tone: "error", text: err instanceof ApiError ? err.message : "Download failed." }]);
     } finally {
@@ -40,9 +89,12 @@ export function DownloadPanel({ people }: { people?: User[] }) {
     }
   }
 
+  const blocked = Boolean(people && !person) || busy !== null;
+  const who = people?.find((p) => String(p.id) === person)?.full_name.split(" ")[0];
+
   return (
-    <Card className="space-y-5 p-5">
-      <div className="grid gap-4 sm:grid-cols-3">
+    <div className="space-y-4">
+      <Card className="grid gap-4 p-5 sm:grid-cols-3">
         {people ? (
           <Field label="Person">
             <Select value={person} onChange={(e) => { setPerson(e.target.value); }} required>
@@ -63,7 +115,7 @@ export function DownloadPanel({ people }: { people?: User[] }) {
             ))}
           </Select>
         </Field>
-        <Field label="Month (JSON only)" hint="Leave empty for the whole year.">
+        <Field label="Month (JSON only)">
           <Select value={month} onChange={(e) => { setMonth(e.target.value); }}>
             <option value="">Whole year</option>
             {Array.from({ length: 12 }, (_, i) => (
@@ -73,30 +125,40 @@ export function DownloadPanel({ people }: { people?: User[] }) {
             ))}
           </Select>
         </Field>
+      </Card>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <FileTile
+          art={SheetArt}
+          title="Reimbursement form"
+          name={`Reimbursement Form_Celeris Ventures_${String(year)}${who ? `_${who}` : ""}.xlsx`}
+          text="The company's own Excel, one sheet per month, filled with approved and paid bills. Ready to hand to accounts."
+          action={
+            <Button type="button" busy={busy === "excel"} disabled={blocked} onClick={() => void run("excel")}>
+              <DownloadIcon width={16} height={16} />
+              Download Excel
+            </Button>
+          }
+        />
+        <FileTile
+          art={JsonArt}
+          title="Every detail"
+          name={`XPNS-expenses-${String(year)}${month ? `-${month}` : ""}.json`}
+          text="Every bill with everything read from it: GST, currency, trip, status and how it was read. For audits and records."
+          action={
+            <Button type="button" variant="secondary" busy={busy === "json"} disabled={blocked} onClick={() => void run("json")}>
+              <DownloadIcon width={16} height={16} />
+              Download JSON
+            </Button>
+          }
+        />
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" busy={busy === "excel"} disabled={(people && !person) || busy !== null} onClick={() => void run("excel")}>
-          Download Excel
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          busy={busy === "json"}
-          disabled={(people && !person) || busy !== null}
-          onClick={() => void run("json")}
-        >
-          Download JSON
-        </Button>
-      </div>
-      <p className="text-xs text-muted">
-        The Excel is the company reimbursement form, filled with approved and paid bills. The JSON has every bill and
-        all its details: GST, currency, trip, status and how it was read.
-      </p>
+
       {messages.map((m) => (
         <Notice key={m.text} tone={m.tone}>
           {m.text}
         </Notice>
       ))}
-    </Card>
+    </div>
   );
 }

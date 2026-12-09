@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Card, Empty, PageHeader } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/field";
 import { CheckIcon, DownloadIcon } from "@/components/ui/icons";
+import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { ApiError, api, download, query } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import { formatINR } from "@/lib/format";
 import type { Expense, ExpenseStatus, User } from "@/lib/types";
 
 type Tab = ExpenseStatus | "all";
@@ -84,11 +85,11 @@ function Approvals() {
         <button
           type="button"
           onClick={() => { setTab("submitted"); }}
-          className="rounded-xl border border-line bg-surface p-4 text-left shadow-card sm:p-5 transition-colors hover:border-line-strong"
+          className={`rounded-xl border bg-surface p-4 text-left shadow-card transition-colors sm:p-6 ${tab === "submitted" ? "border-accent/40 ring-1 ring-accent/20" : "border-line hover:border-line-strong"}`}
         >
           <p className="text-xs text-muted">Waiting for approval</p>
           <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
-            <span className="text-xl font-semibold tracking-[-0.02em] text-accent tabular sm:text-[26px]">{formatINR(waiting.total)}</span>
+            <span className="text-[22px] font-semibold tracking-[-0.03em] text-accent sm:text-[30px]"><Money value={waiting.total} /></span>
             <span className="text-sm text-muted tabular">
               {waiting.count} {waiting.count === 1 ? "bill" : "bills"}
             </span>
@@ -97,11 +98,11 @@ function Approvals() {
         <button
           type="button"
           onClick={() => { setTab("approved"); }}
-          className="rounded-xl border border-line bg-surface p-4 text-left shadow-card sm:p-5 transition-colors hover:border-line-strong"
+          className={`rounded-xl border bg-surface p-4 text-left shadow-card transition-colors sm:p-6 ${tab === "approved" ? "border-accent/40 ring-1 ring-accent/20" : "border-line hover:border-line-strong"}`}
         >
           <p className="text-xs text-muted">Approved, to pay</p>
           <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
-            <span className="text-xl font-semibold tracking-[-0.02em] tabular sm:text-[26px]">{formatINR(toPay.total)}</span>
+            <span className="text-[22px] font-semibold tracking-[-0.03em] sm:text-[30px]"><Money value={toPay.total} /></span>
             <span className="text-sm text-muted tabular">
               {toPay.count} {toPay.count === 1 ? "bill" : "bills"}
             </span>
@@ -186,7 +187,7 @@ function Approvals() {
             <Notice tone="error">Could not load the bills.</Notice>
           </div>
         ) : shown === null ? (
-          <Empty title="Loading…" />
+          <ListSkeleton />
         ) : shown.length === 0 ? (
           <Empty title={tab === "submitted" ? "Nothing waiting" : "No bills here"}>
             {tab === "submitted" ? "Every submitted bill has been reviewed." : "No bills match this view."}
@@ -208,7 +209,7 @@ function Approvals() {
         {shown?.length ? (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-sunken/30 px-4 py-3 text-sm">
             <span className="text-muted tabular">
-              {shown.length} {shown.length === 1 ? "bill" : "bills"} · {formatINR(shown.reduce((sum, e) => sum + Number(e.amount_inr), 0))}
+              {shown.length} {shown.length === 1 ? "bill" : "bills"} · <Money value={shown.reduce((sum, e) => sum + Number(e.amount_inr), 0)} />
             </span>
             <Button
               type="button"

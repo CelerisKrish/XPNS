@@ -5,26 +5,29 @@
 /*
  * XPNS visual system: a ledger on warm paper.
  * One accent (ink green), hairline rules, tabular figures. No gradients or glass.
+ * Depth comes from paper on paper: a lighter sheet over a warm desk, never from glow.
  */
 :root {
-  --background: #f5f3ee;
-  --surface: #ffffff;
-  --surface-sunken: #efece5;
-  --foreground: #161d1a;
-  --muted: #5f6763;
+  --background: #f4f2ec;
+  --surface: #fffefb;
+  --surface-sunken: #eeebe3;
+  --foreground: #14201c;
+  --muted: #5b6460;
   --subtle: #8a918d;
-  --line: #e3dfd5;
-  --line-strong: #cfcabd;
+  --line: #e4e0d6;
+  --line-strong: #d0cabd;
   --accent: #1d4a3e;
   --accent-strong: #133a30;
-  --accent-soft: #e3ece7;
+  --accent-soft: #e1ebe6;
   --danger: #b42318;
   --warning: #8f5a07;
   --success: #1c6b45;
   --brand-ink: #12312b;
   --brand-paper: #f4efe4;
-  --shadow-card: 0 1px 0 rgb(22 29 26 / 0.03), 0 1px 3px rgb(22 29 26 / 0.04);
-  --shadow-raised: 0 1px 0 rgb(22 29 26 / 0.04), 0 8px 24px -12px rgb(22 29 26 / 0.18);
+  --shadow-card: 0 1px 0 rgb(20 32 28 / 0.03), 0 1px 2px rgb(20 32 28 / 0.04);
+  --shadow-raised: 0 1px 0 rgb(20 32 28 / 0.04), 0 12px 32px -16px rgb(20 32 28 / 0.22);
+  --shadow-overlay: 0 0 0 1px rgb(20 32 28 / 0.06), 0 24px 64px -24px rgb(20 32 28 / 0.35);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
@@ -46,14 +49,23 @@
   --color-paper: var(--brand-paper);
   --shadow-card: var(--shadow-card);
   --shadow-raised: var(--shadow-raised);
+  --shadow-overlay: var(--shadow-overlay);
+  --ease-out: var(--ease-out);
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 ::selection {
@@ -72,13 +84,84 @@ body {
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
 }
 
+.skeleton {
+  border-radius: 6px;
+  background: var(--surface-sunken);
+}
+
 @keyframes xpns-scan {
   from { top: 0%; }
   to { top: 100%; }
+}
+
+@keyframes xpns-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes xpns-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes xpns-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes xpns-pulse {
+  50% { opacity: 0.45; }
+}
+
+@keyframes xpns-type {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes xpns-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes xpns-rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .scan-line {
     animation: xpns-scan 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
   }
+  .page-enter {
+    animation: xpns-enter 0.42s var(--ease-out) both;
+  }
+  .fade-in {
+    animation: xpns-fade 0.25s ease-out both;
+  }
+  .pop-in {
+    animation: xpns-pop 0.32s var(--ease-out) both;
+  }
+  .skeleton {
+    animation: xpns-pulse 1.6s ease-in-out infinite;
+  }
+  .type-in {
+    animation: xpns-type 0.6s steps(16, end) both;
+  }
+  .grow-x {
+    transform-origin: left;
+    animation: xpns-grow 0.9s var(--ease-out) both;
+  }
+  .rise-y {
+    transform-origin: bottom;
+    animation: xpns-rise 0.7s var(--ease-out) both;
+  }
+  /* Children appear one after another. */
+  .stagger > * {
+    animation: xpns-enter 0.5s var(--ease-out) both;
+  }
+  .stagger > :nth-child(2) { animation-delay: 60ms; }
+  .stagger > :nth-child(3) { animation-delay: 120ms; }
+  .stagger > :nth-child(4) { animation-delay: 180ms; }
+  .stagger > :nth-child(5) { animation-delay: 240ms; }
+  .stagger > :nth-child(n + 6) { animation-delay: 300ms; }
 }

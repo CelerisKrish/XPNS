@@ -21,6 +21,7 @@ export interface UsersTable {
   is_active: number;
   token_version: number;
   created_at: string;
+  onboarded_at: string | null;
 }
 
 export interface TripsTable {

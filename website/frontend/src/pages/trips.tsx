@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Card, Empty, PageHeader } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { PlusIcon } from "@/components/ui/icons";
+import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { ApiError, api, query } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import { formatDate, formatINR, todayISO } from "@/lib/format";
+import { formatDate, todayISO } from "@/lib/format";
 import { PHASE_LABEL, tripDays, tripPhase, type TripPhase } from "@/lib/trip-dates";
 import type { Trip } from "@/lib/types";
 
@@ -43,12 +45,12 @@ function TripCard({ trip }: { trip: Trip }) {
           <p className="text-xs text-muted">
             Spent · {trip.expense_count} {trip.expense_count === 1 ? "bill" : "bills"}
           </p>
-          <p className="mt-0.5 font-semibold tabular">{formatINR(trip.total_inr)}</p>
+          <p className="mt-0.5 font-semibold"><Money value={trip.total_inr} /></p>
         </div>
         <div className="px-5 py-3.5">
           <p className="text-xs text-muted">{Number(trip.advance_inr) > 0 ? (balance >= 0 ? "Company owes" : "To return") : "Advance"}</p>
           <p className="mt-0.5 font-semibold tabular">
-            {Number(trip.advance_inr) > 0 ? formatINR(Math.abs(balance)) : <span className="font-normal text-subtle">None</span>}
+            {Number(trip.advance_inr) > 0 ? <Money value={Math.abs(balance)} /> : <span className="font-normal text-subtle">None</span>}
           </p>
         </div>
       </div>
@@ -88,7 +90,7 @@ export default function TripsPage() {
       ) : null}
       {sorted === null ? (
         <Card>
-          <Empty title="Loading…" />
+          <Card><ListSkeleton rows={3} /></Card>
         </Card>
       ) : sorted.length === 0 ? (
         creating ? null : (
