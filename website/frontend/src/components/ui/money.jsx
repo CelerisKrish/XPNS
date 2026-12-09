@@ -1,7 +1,7 @@
 import { useCountUp } from "@/lib/use-count-up";
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /**
- * An amount set like a ledger entry: the rupees carry the weight, the symbol and paise step back.
+ * An amount in one solid colour: symbol, rupees and paise read as a single figure.
  * Screen readers get the plain figure.
  */
 export function Money({ value, className = "", animate = false, }) {
@@ -19,9 +19,9 @@ export function Money({ value, className = "", animate = false, }) {
     return (<span className={`tabular whitespace-nowrap ${className}`} aria-label={inr.format(target)}>
       <span aria-hidden="true">
         {sign}
-        <span className="mr-[0.08em] font-normal opacity-55">{symbol}</span>
+        <span className="mr-[0.06em]">{symbol}</span>
         {whole}
-        <span className="opacity-45">.{fraction}</span>
+        .{fraction}
       </span>
     </span>);
 }
