@@ -19,6 +19,8 @@ const PAYMENT_MODES = [
     { value: "bank_transfer", label: "Bank transfer" },
     { value: "other", label: "Other" },
 ];
+const ITEMS_PAGE_ONE = 4;
+const ITEMS_PER_EXTRA_PAGE = 6;
 export function ConfirmForm({ prefill, onCancel, }) {
     const navigate = useNavigate();
     const { mutate } = useSWRConfig();
@@ -66,6 +68,12 @@ export function ConfirmForm({ prefill, onCancel, }) {
     const [error, setError] = useState(null);
     const [busy, setBusy] = useState(null);
     const [saved, setSaved] = useState(null);
+    const [page, setPage] = useState(1);
+    const extraItemPages = Math.max(0, Math.ceil(Math.max(0, items.length - ITEMS_PAGE_ONE) / ITEMS_PER_EXTRA_PAGE));
+    const totalPages = 3 + extraItemPages;
+    const currentPage = Math.min(page, totalPages);
+    const isLastPage = currentPage === totalPages;
+    const gstPage = totalPages;
     const stableSetRate = useCallback((rate) => { setFxRate(rate); }, []);
     const fxNote = useFxRate(currency, billDate, stableSetRate);
     const totalCents = lines.reduce((sum, l) => sum + (toCents(l.amount) ?? 0), 0);
@@ -92,7 +100,13 @@ export function ConfirmForm({ prefill, onCancel, }) {
     async function save(event, submit) {
         event.preventDefault();
         setError(null);
+        if (!tripName.trim() || !paidTo.trim() || !projectClient.trim()) {
+            setPage(1);
+            setError("Fill in Trip, Paid to, and Project / client.");
+            return;
+        }
         if (lines.some((l) => !l.category)) {
+            setPage(2);
             setError("Choose a category for every row.");
             return;
         }
@@ -154,8 +168,20 @@ export function ConfirmForm({ prefill, onCancel, }) {
         </div>
       </Card>);
     }
-    return (<form onSubmit={(e) => void save(e, true)} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <div className="space-y-4">
+    function nextPage(event) {
+        setError(null);
+        const form = event.currentTarget.form;
+        if (form && !form.reportValidity())
+            return;
+        setPage((p) => Math.min(totalPages, p + 1));
+    }
+    const itemsSliceStart = currentPage === 2 ? 0 : ITEMS_PAGE_ONE + (currentPage - 3) * ITEMS_PER_EXTRA_PAGE;
+    const itemsSliceEnd = currentPage === 2 ? ITEMS_PAGE_ONE : itemsSliceStart + ITEMS_PER_EXTRA_PAGE;
+    const visibleItems = items
+        .map((item, idx) => ({ item, idx }))
+        .slice(itemsSliceStart, itemsSliceEnd);
+    return (<form onSubmit={(e) => void save(e, true)} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start">
+      <div className="space-y-4 lg:sticky lg:top-6">
         {prefill.previewUrl && prefill.receipt ? (<ReceiptPreview src={prefill.previewUrl} mime={prefill.receipt.mime}/>) : (<Card className="hidden p-6 text-sm text-muted lg:block">No bill attached.</Card>)}
         <Notice tone={prefill.source !== "manual" && prefill.gate?.passed ? "success" : "info"}>{sourceNote}</Notice>
         {prefill.cloudNote ? <Notice tone="warning">{prefill.cloudNote}</Notice> : null}
@@ -185,133 +211,167 @@ export function ConfirmForm({ prefill, onCancel, }) {
       <Card className="overflow-hidden">
         <CardHeader title={prefill.source === "manual" ? "Enter the details" : "Check the details"} description={prefill.source === "manual"
             ? "Fill these in from the bill, as they appear on it."
-            : "XPNS filled these in from the bill. Change anything that looks wrong."}/>
-        <FormSection title="The bill">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Trip *">
-            <Input required maxLength={160} placeholder="e.g. Pune site visit" value={tripName} onChange={(e) => { setTripName(e.target.value); }}/>
-          </Field>
-          <Field label="Bill date">
-            <Input type="date" required max={todayISO()} value={billDate} onChange={(e) => { setBillDate(e.target.value); }}/>
-          </Field>
-          <Field label="Paid to" hint="The shop, hotel or person paid.">
-            <Input required maxLength={200} value={paidTo} onChange={(e) => { setPaidTo(e.target.value); }}/>
-          </Field>
-          <Field label="Project / client *">
-            <Input required maxLength={160} value={projectClient} onChange={(e) => { setProjectClient(e.target.value); }}/>
-          </Field>
-        </div>
-        </FormSection>
+            : "XPNS filled these in from the bill. Change anything that looks wrong."} action={<span className="rounded-full bg-sunken px-2.5 py-1 text-xs font-medium text-muted tabular">
+              Page {currentPage} of {totalPages}
+            </span>}/>
 
-        <FormSection title="Payment">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Currency">
-            <Select value={currency} onChange={(e) => { setCurrency(e.target.value); }}>
-              {(CURRENCIES.includes(currency) ? CURRENCIES : [currency, ...CURRENCIES]).map((c) => (<option key={c}>{c}</option>))}
-            </Select>
-          </Field>
-          {currency !== "INR" ? (<Field label={`1 ${currency} in ₹`} hint={fxNote ?? undefined} className="sm:col-span-2">
-              <Input type="number" step="0.000001" min="0.000001" required value={fxRate} onChange={(e) => { setFxRate(e.target.value); }}/>
-            </Field>) : (<Field label="Paid by">
-              <Select value={paymentMode} onChange={(e) => { setPaymentMode(e.target.value); }}>
-                {PAYMENT_MODES.map((m) => (<option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>))}
-              </Select>
-            </Field>)}
-        </div>
-        </FormSection>
-
-        <FormSection title="What was it for?" description="Hotel bill with food on it? Split it into Hotel and Travel meals.">
-        <fieldset className="space-y-3">
-          <legend className="sr-only">What was it for?</legend>
-          {lines.map((line, index) => (<div key={index} className="grid gap-3 rounded-lg border border-line bg-sunken/40 p-3.5 sm:grid-cols-[1.4fr_1fr_auto] sm:items-end">
-              <Field label="Category">
-                <CategorySelect value={line.category} onChange={(category) => { updateLine(index, { category }); }}/>
+        {currentPage === 1 ? (<>
+            <FormSection title="The bill">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Trip *">
+                <Input required maxLength={160} placeholder="e.g. Pune site visit" value={tripName} onChange={(e) => { setTripName(e.target.value); }}/>
               </Field>
-              <Field label={`Amount (${currency})`}>
-                <Input type="number" inputMode="decimal" step="0.01" min="0.01" required value={line.amount} onChange={(e) => { updateLine(index, { amount: e.target.value }); }}/>
+              <Field label="Bill date">
+                <Input type="date" required max={todayISO()} value={billDate} onChange={(e) => { setBillDate(e.target.value); }}/>
               </Field>
-              {lines.length > 1 ? (<Button type="button" variant="ghost" onClick={() => { setLines((l) => l.filter((_, i) => i !== index)); }}>
-                  Remove
-                </Button>) : (<span />)}
-            </div>))}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            {lines.length < 5 ? (<Button type="button" variant="secondary" onClick={() => { setLines((l) => [...l, { category: "", amount: "" }]); }}>
-                Split this bill
-              </Button>) : (<span />)}
-            <span className="text-sm text-muted tabular">
-              Total{" "}
-              <span className="text-[15px] font-semibold text-foreground">{formatMoney(totalCents / 100, currency)}</span>
-              {currency !== "INR" ? ` = ${formatINR(inrTotal)}` : ""}
-            </span>
-          </div>
-          {totalDiffers ? (<Notice tone="warning">The rows add up to a different amount than the bill total ({formatMoney(Number(x.total), currency)}).</Notice>) : null}
-          <div className="space-y-2 pt-2">
-            <div className="flex items-center justify-between">
-              <p className="text-[13px] font-semibold text-foreground">Items on the bill</p>
-              <Button type="button" variant="secondary" size="sm" onClick={() => { setItems((list) => [...list, { description: "", amount: "" }]); }}>
-                Add item
-              </Button>
+              <Field label="Paid to" hint="The shop, hotel or person paid.">
+                <Input required maxLength={200} value={paidTo} onChange={(e) => { setPaidTo(e.target.value); }}/>
+              </Field>
+              <Field label="Project / client *">
+                <Input required maxLength={160} value={projectClient} onChange={(e) => { setProjectClient(e.target.value); }}/>
+              </Field>
             </div>
+            </FormSection>
+
+            <FormSection title="Payment">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Currency">
+                <Select value={currency} onChange={(e) => { setCurrency(e.target.value); }}>
+                  {(CURRENCIES.includes(currency) ? CURRENCIES : [currency, ...CURRENCIES]).map((c) => (<option key={c}>{c}</option>))}
+                </Select>
+              </Field>
+              {currency !== "INR" ? (<Field label={`1 ${currency} in ₹`} hint={fxNote ?? undefined} className="sm:col-span-2">
+                  <Input type="number" step="0.000001" min="0.000001" required value={fxRate} onChange={(e) => { setFxRate(e.target.value); }}/>
+                </Field>) : (<Field label="Paid by">
+                  <Select value={paymentMode} onChange={(e) => { setPaymentMode(e.target.value); }}>
+                    {PAYMENT_MODES.map((m) => (<option key={m.value} value={m.value}>
+                        {m.label}
+                      </option>))}
+                  </Select>
+                </Field>)}
+            </div>
+            </FormSection>
+          </>) : null}
+
+        {currentPage === 2 ? (<FormSection title="What was it for?" description="Hotel bill with food on it? Split it into Hotel and Travel meals.">
+            <fieldset className="space-y-3">
+              <legend className="sr-only">What was it for?</legend>
+              {lines.map((line, index) => (<div key={index} className="grid gap-3 rounded-lg border border-line bg-sunken/40 p-3.5 sm:grid-cols-[1.4fr_1fr_auto] sm:items-end">
+                  <Field label="Category">
+                    <CategorySelect value={line.category} onChange={(category) => { updateLine(index, { category }); }}/>
+                  </Field>
+                  <Field label={`Amount (${currency})`}>
+                    <Input type="number" inputMode="decimal" step="0.01" min="0.01" required value={line.amount} onChange={(e) => { updateLine(index, { amount: e.target.value }); }}/>
+                  </Field>
+                  {lines.length > 1 ? (<Button type="button" variant="ghost" onClick={() => { setLines((l) => l.filter((_, i) => i !== index)); }}>
+                      Remove
+                    </Button>) : (<span />)}
+                </div>))}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                {lines.length < 5 ? (<Button type="button" variant="secondary" onClick={() => { setLines((l) => [...l, { category: "", amount: "" }]); }}>
+                    Split this bill
+                  </Button>) : (<span />)}
+                <span className="text-sm text-muted tabular">
+                  Total{" "}
+                  <span className="text-[15px] font-semibold text-foreground">{formatMoney(totalCents / 100, currency)}</span>
+                  {currency !== "INR" ? ` = ${formatINR(inrTotal)}` : ""}
+                </span>
+              </div>
+              {totalDiffers ? (<Notice tone="warning">The rows add up to a different amount than the bill total ({formatMoney(Number(x.total), currency)}).</Notice>) : null}
+              <div className="space-y-2 pt-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-[13px] font-semibold text-foreground">
+                    Items on the bill{items.length > ITEMS_PAGE_ONE ? ` (${visibleItems[0]?.idx + 1}–${visibleItems[visibleItems.length - 1]?.idx + 1} of ${items.length})` : ""}
+                  </p>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => {
+                    const nextLen = items.length + 1;
+                    setItems((list) => [...list, { description: "", amount: "" }]);
+                    if (nextLen > ITEMS_PAGE_ONE)
+                        setPage(2 + Math.ceil((nextLen - ITEMS_PAGE_ONE) / ITEMS_PER_EXTRA_PAGE));
+                }}>
+                    Add item
+                  </Button>
+                </div>
+                <div className="space-y-2">
+                  {visibleItems.map(({ item, idx }, pos) => (<div key={idx} className="grid gap-2.5 rounded-lg border border-line bg-sunken/40 p-3 sm:grid-cols-[1.5fr_0.8fr] sm:items-end">
+                      <Field label={pos === 0 ? "Item" : undefined}>
+                        <Input maxLength={200} placeholder="e.g. Masala Dosa" value={item.description} onChange={(e) => { setItems((list) => list.map((it, i) => (i === idx ? { ...it, description: e.target.value } : it))); }}/>
+                      </Field>
+                      <Field label={pos === 0 ? `Amount (${currency})` : undefined}>
+                        <Input type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00" value={item.amount} onChange={(e) => { setItems((list) => list.map((it, i) => (i === idx ? { ...it, amount: e.target.value } : it))); }}/>
+                      </Field>
+                    </div>))}
+                </div>
+              </div>
+            </fieldset>
+          </FormSection>) : null}
+
+        {currentPage > 2 && currentPage < gstPage ? (<FormSection title={`Items on the bill (${visibleItems[0]?.idx + 1}–${visibleItems[visibleItems.length - 1]?.idx + 1} of ${items.length})`} action={<Button type="button" variant="secondary" size="sm" onClick={() => {
+                const nextLen = items.length + 1;
+                setItems((list) => [...list, { description: "", amount: "" }]);
+                setPage(2 + Math.ceil((nextLen - ITEMS_PAGE_ONE) / ITEMS_PER_EXTRA_PAGE));
+            }}>
+              Add item
+            </Button>}>
             <div className="space-y-2">
-              {items.map((item, idx) => (<div key={idx} className="grid gap-2.5 rounded-lg border border-line bg-sunken/40 p-3 sm:grid-cols-[1.5fr_0.8fr] sm:items-end">
-                  <Field label={idx === 0 ? "Item" : undefined}>
+              {visibleItems.map(({ item, idx }, pos) => (<div key={idx} className="grid gap-2.5 rounded-lg border border-line bg-sunken/40 p-3 sm:grid-cols-[1.5fr_0.8fr] sm:items-end">
+                  <Field label={pos === 0 ? "Item" : undefined}>
                     <Input maxLength={200} placeholder="e.g. Masala Dosa" value={item.description} onChange={(e) => { setItems((list) => list.map((it, i) => (i === idx ? { ...it, description: e.target.value } : it))); }}/>
                   </Field>
-                  <Field label={idx === 0 ? `Amount (${currency})` : undefined}>
+                  <Field label={pos === 0 ? `Amount (${currency})` : undefined}>
                     <Input type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00" value={item.amount} onChange={(e) => { setItems((list) => list.map((it, i) => (i === idx ? { ...it, amount: e.target.value } : it))); }}/>
                   </Field>
                 </div>))}
             </div>
-          </div>
-        </fieldset>
-        </FormSection>
+          </FormSection>) : null}
 
-        <details className="group border-b border-line" open={Boolean(x.gstin || x.cgst || x.igst)}>
-          <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-[13.5px] font-semibold [&::-webkit-details-marker]:hidden">
-            GST and invoice details
-            <span className="text-[12.5px] font-normal text-muted group-open:hidden">Optional · open</span>
-            <span className="hidden text-[12.5px] font-normal text-muted group-open:inline">Close</span>
-          </summary>
-          <div className="grid gap-4 px-5 pb-5 sm:grid-cols-2">
-            <Field label="Invoice number">
-              <Input maxLength={64} value={invoiceNumber} onChange={(e) => { setInvoiceNumber(e.target.value); }}/>
-            </Field>
-            <Field label="Vendor GSTIN" error={gstinProblem}>
-              <Input maxLength={15} value={gstin} onChange={(e) => { setGstin(e.target.value.toUpperCase()); }}/>
-            </Field>
-            <Field label="CGST">
-              <Input type="number" step="0.01" min="0" value={cgst} onChange={(e) => { setCgst(e.target.value); }}/>
-            </Field>
-            <Field label="SGST / UTGST">
-              <Input type="number" step="0.01" min="0" value={sgst} onChange={(e) => { setSgst(e.target.value); }}/>
-            </Field>
-            <Field label="IGST">
-              <Input type="number" step="0.01" min="0" value={igst} onChange={(e) => { setIgst(e.target.value); }}/>
-            </Field>
-          </div>
-        </details>
+        {currentPage === gstPage ? (<FormSection title="GST and invoice details" description="Optional tax and invoice fields from the bill.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Invoice number">
+                <Input maxLength={64} value={invoiceNumber} onChange={(e) => { setInvoiceNumber(e.target.value); }}/>
+              </Field>
+              <Field label="Vendor GSTIN" error={gstinProblem}>
+                <Input maxLength={15} value={gstin} onChange={(e) => { setGstin(e.target.value.toUpperCase()); }}/>
+              </Field>
+              <Field label="CGST">
+                <Input type="number" step="0.01" min="0" value={cgst} onChange={(e) => { setCgst(e.target.value); }}/>
+              </Field>
+              <Field label="SGST / UTGST">
+                <Input type="number" step="0.01" min="0" value={sgst} onChange={(e) => { setSgst(e.target.value); }}/>
+              </Field>
+              <Field label="IGST">
+                <Input type="number" step="0.01" min="0" value={igst} onChange={(e) => { setIgst(e.target.value); }}/>
+              </Field>
+            </div>
+          </FormSection>) : null}
 
         {error ? (<div className="px-5 pt-5">
             <Notice tone="error">{error}</Notice>
           </div>) : null}
 
-        <div className="sticky bottom-0 grid grid-cols-2 gap-2 border-t border-line bg-surface/95 px-5 py-3.5 backdrop-blur sm:static sm:flex sm:justify-end sm:bg-sunken/40 sm:backdrop-blur-none">
-          <Button type="button" variant="ghost" onClick={onCancel}>
-            Start over
-          </Button>
-          <Button type="button" variant="secondary" busy={busy === "draft"} disabled={busy !== null} onClick={(e) => {
-            const form = e.currentTarget.form;
-            if (form && !form.reportValidity())
-                return;
-            void save(e, false);
-        }}>
-            Save as draft
-          </Button>
-          <Button type="submit" busy={busy === "submit"} disabled={busy !== null} className="order-first col-span-2 sm:order-none">
-            Submit for approval
-          </Button>
+        <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface/95 px-5 py-3.5 backdrop-blur sm:static sm:bg-sunken/40 sm:backdrop-blur-none">
+          <div className="flex gap-2">
+            {currentPage === 1 ? (<Button type="button" variant="ghost" onClick={onCancel}>
+                Start over
+              </Button>) : (<Button type="button" variant="ghost" onClick={() => { setError(null); setPage((p) => Math.max(1, p - 1)); }}>
+                Previous
+              </Button>)}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" busy={busy === "draft"} disabled={busy !== null} onClick={(e) => {
+                const form = e.currentTarget.form;
+                if (form && !form.reportValidity())
+                    return;
+                void save(e, false);
+            }}>
+              Save as draft
+            </Button>
+            {isLastPage ? (<Button type="submit" busy={busy === "submit"} disabled={busy !== null}>
+                Submit for approval
+              </Button>) : (<Button type="button" onClick={nextPage}>
+                Next
+              </Button>)}
+          </div>
         </div>
       </Card>
     </form>);
