@@ -35,13 +35,13 @@ const TOTAL_KEYS = [
     /(net\s*amount|bill\s*amount|total\s*amount|amount\s*paid|total\s*paid|amount\s*due|total\s*due|to\s*pay|net\s*total)/i,
     /\btotal\b/i,
 ];
-const SUBTOTAL_KEY = /(sub\s*-?\s*total|taxable\s*(value|amount)|net\s*value|item\s*total|total\s*before\s*tax|amount\s*before\s*tax)/i;
+const SUBTOTAL_KEY = /(sub\s*-?\s*total|\bsub\b(?=\s*[₹:]?\s*\d)|taxable\s*(value|amount)|net\s*value|item\s*total|total\s*before\s*tax|amount\s*before\s*tax)/i;
 const CGST_KEY = /\bC\.?\s*GST\b/i;
 const SGST_KEY = /\b(S|U|UT)\.?\s*GST\b/i;
 const IGST_KEY = /\bI\.?\s*GST\b/i;
 const DISCOUNT_KEY = /(discount|\bless\b|(?<!round\s*)\boff\b|coupon|promo)/i;
-const NOT_ITEM = /(total|\bgst|\btax|\bvat\b|\bcess\b|service\s*charge|round|adjust|discount|change\b|\bcash\b|\bupi\b|\bcard\b|balance|\bpaid\b|amount|\bqty\b|phone|\bmob|gstin|invoice|bill\s*(no|date|time)|\bdate\b|\btime\b|\btable\b|covers|shift)/i;
-const NOT_VENDOR = /(reprint|duplicate|\bcopy\b|tax\s*invoice|invoice|receipt|bill\s*(no|date|time)|gstin|\bcin\b|\bpan\b|fssai|\btel\b|phone|\bph\b|\bmob|\bfax\b|www|http|@|facebook|twitter|instagram|powered\s*by|invoicing|payments?\b|welcome|thank|\bdate\b|\btime\b|\btable\b|cashier|order\b|^\W*$)/i;
+const NOT_ITEM = /(total|\b(?:[csiu]|ut)?gst|\btax|\bvat\b|\bcess\b|service\s*charge|round|adjust|discount|change\b|\bcash\b|\bupi\b|\bcard\b|balance|\bpaid\b|amount|\bqty\b|phone|\bmob|gstin|invoice|bill\s*(no|date|time)|\bdate\b|\btime\b|\btable\b|covers|shift)/i;
+const NOT_VENDOR = /(\bgst\b|reprint|duplicate|\bcopy\b|tax\s*invoice|invoice|receipt|bill\s*(no|date|time)|gstin|\bcin\b|\bpan\b|fssai|\btel\b|phone|\bph\b|\bmob|\bfax\b|www|http|@|facebook|twitter|instagram|powered\s*by|invoicing|payments?\b|welcome|thank|\bdate\b|\btime\b|\btable\b|cashier|order\b|^\W*$)/i;
 const BUSINESS = /(private\s*limited|\bpvt\b|\bltd\b|limited|\bllp\b|restaurant|canteen|\bcaf[eé]\b|hotel|\bbar\b|dhaba|kitchen|\bstores?\b|\bmart\b|enterprises?|traders?|services|solutions|travels?|airlines?|airways|publications?|hospital|pharmacy|medical|bakery|sweets|motors|petroleum|fuels?)/i;
 const ADDRESS_HINT = /(\bapartments?\b|\bbldg\b|\bbuilding\b|\bfloor\b|\bflr\b|\bshop\b|\bsector\b|\broad\b|\brd\b|\bstreet\b|\bnagar\b|\bcolony\b|\bphase\b|\bplot\b|\bpin\b|\bnavi\s*mumbai\b|\bmumbai\b|\bpune\b|\bdelhi\b|\bbengaluru\b|\bbangalore\b|\bchennai\b|\bhyderabad\b|,\s*$)/i;
 const LEGAL_SUFFIX = /^(private\s*limited|pvt\.?\s*ltd\.?|limited|ltd\.?|llp)$/i;
@@ -274,17 +274,29 @@ export function parseBillText(raw) {
     // Addresses, PIN codes and phone numbers have no paise, so they are skipped.
     const items = [];
     const itemsEnd = subtotalIndex >= 0 ? subtotalIndex : totalIndex >= 0 ? totalIndex : lines.length;
-    lines.slice(0, itemsEnd).forEach((line) => {
+    let lastItemAt = -2;
+    lines.slice(0, itemsEnd).forEach((line, i) => {
         if (line === vendor || NOT_ITEM.test(line) || !/[A-Za-z]{3,}/.test(line))
             return;
         const match = LINE_AMOUNT.exec(line);
         const amount = match ? toNumber(match[1] ?? "") : 0;
+        // "Amritsari Paneer 249.00" then "Tikka Kathi Roll": a short, number-free line right under an item finishes its name.
+        if (!match && lastItemAt === i - 1 && !/\d/.test(line) && line.split(" ").length <= 5) {
+            const last = items[items.length - 1];
+            const rest = line.replace(/^[^A-Za-z]+/, "").replace(/[^A-Za-z)]+$/, "");
+            if (last && rest)
+                last.description = `${last.description} ${rest}`.slice(0, 200);
+            return;
+        }
         if (!match || amount <= 0)
             return;
+        lastItemAt = i;
         const description = line
             .slice(0, match.index)
             .replace(/[₹~|*_=]+/g, " ")
             .replace(/(\s+(?:\d[\d,]*(?:\.\d{1,2})?|x\s*\d+))+\s*$/i, "") // unit price and quantity columns
+            .replace(/^[^A-Za-z0-9]+/, "") // stray marks from the paper edge: "} Jeera Rice"
+            .replace(/^[a-z]\s+(?=[A-Z])/, "") // a stray letter: "i Aloo Pyaaz"
             .replace(/^\d{1,3}\s+(?=[A-Za-z])/, "") // leading quantity
             .replace(/\s+/g, " ")
             .trim();

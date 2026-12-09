@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { parseBillText } from "../src/services/ocr/parse.js";
+
+// How Tesseract reads a thermal restaurant bill: mixed-case name on top, the address and a
+// "GST -" line in capitals below it, two-line item names, stray marks at line starts, and
+// "Sub Total" split over two lines.
+const DHABA_BILL = `Punjab Se (Belapur)
+OM SHIV DHARSHAN APARTMENT,
+Shop 23, 24 and 25, Sector 15 ,
+Belapur, Navi Mumbai-400614,
+GST - 27AYCPA1041M1ZS
+Name:
+Date: 02/11/26 Dine In: 9
+21:01
+Cashier: biller Bill No.: 11278
+Item Qty. Price Amount
+Lassi Malai Wali 1 123.00 123.00
+Fresh Lime Soda 2 96.00 192.00
+Amritsari Paneer 1 249.00 249.00
+Tikka Kathi Roll
+} Jeera Rice 1 195.00 195.00
+i Aloo Pyaaz Mirch 1 231.00 231.00
+Chur Chur
+Dal Tadka Dhaba 1 249.00 249.00
+: Water Big 1 25.00 25.00
+Total Qty: 8 Sub 1264.00
+Total
+CGST@2.5 2.5% 31.60
+SGST@2.5 2.5% 31.60
+Round off -0.20
+Grand Total ₹1327.00
+Not Paid
+Thanks`;
+
+describe("parseBillText on a thermal restaurant bill", () => {
+    const bill = parseBillText(DHABA_BILL);
+
+    it("takes the restaurant's name, not the capitalised GST line", () => {
+        expect(bill.vendor).toBe("Punjab Se (Belapur)");
+    });
+
+    it("reads the totals and taxes", () => {
+        expect(bill.total).toBe("1327.00");
+        expect(bill.subtotal).toBe("1264.00");
+        expect(bill.cgst).toBe("31.60");
+        expect(bill.sgst).toBe("31.60");
+    });
+
+    it("lists only the food, with whole two-line names and no stray marks", () => {
+        expect(bill.line_items).toEqual([
+            { description: "Lassi Malai Wali", amount: "123.00" },
+            { description: "Fresh Lime Soda", amount: "192.00" },
+            { description: "Amritsari Paneer Tikka Kathi Roll", amount: "249.00" },
+            { description: "Jeera Rice", amount: "195.00" },
+            { description: "Aloo Pyaaz Mirch Chur Chur", amount: "231.00" },
+            { description: "Dal Tadka Dhaba", amount: "249.00" },
+            { description: "Water Big", amount: "25.00" },
+        ]);
+    });
+});
