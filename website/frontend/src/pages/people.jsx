@@ -6,20 +6,21 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader, Stat, StatRow } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
-import { CheckCircleIcon, DownloadIcon, LockIcon, PlusIcon, UsersIcon } from "@/components/ui/icons";
-import { Count } from "@/components/ui/money";
+import { CheckCircleIcon, DownloadIcon, LockIcon, PlusIcon, UsersIcon, WalletIcon } from "@/components/ui/icons";
+import { Count, Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
 import { PasswordStrength } from "@/components/ui/password";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { ApiError, api, download, query } from "@/lib/api";
+import { formatDate, todayISO } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 export default function PeoplePage() {
     return (<AdminOnly>
       <People />
     </AdminOnly>);
 }
-function PersonRow({ person, isMe, downloading, onDownload, onReset, onToggle, }) {
+function PersonRow({ person, isMe, downloading, onDownload, onAdvance, onReset, onToggle, }) {
     const role = person.role === "admin" ? "Founder · sees everyone" : "Employee · own bills only";
     const work = [person.designation, person.reporting_manager ? `reports to ${person.reporting_manager}` : ""].filter(Boolean).join(", ");
     return (<li className={`flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center ${person.is_active ? "" : "bg-sunken/40"}`}>
@@ -45,6 +46,10 @@ function PersonRow({ person, isMe, downloading, onDownload, onReset, onToggle, }
         <Button type="button" variant="secondary" size="sm" className="h-9" disabled={downloading !== null} onClick={() => onDownload("json")}>
           <DownloadIcon width={14} height={14}/>
           {downloading === "json" ? "…" : "JSON"}
+        </Button>
+        <Button type="button" variant="secondary" size="sm" className="h-9" onClick={onAdvance}>
+          <WalletIcon width={14} height={14}/>
+          Advance
         </Button>
         <Button type="button" variant="ghost" className="h-9" onClick={onReset}>
           Reset password
@@ -114,11 +119,12 @@ function People() {
       <Card className="overflow-hidden">
         <CardHeader title="Everyone" description="Sorted by name. Deactivated people stay listed so their bills keep a name."/>
         {sorted === null ? (<ListSkeleton />) : (<ul className="divide-y divide-line">
-            {sorted.map((p) => (<PersonRow key={p.id} person={p} isMe={p.id === me.id} downloading={downloading?.userId === p.id ? downloading.kind : null} onDownload={(kind) => { void downloadFor(p, kind); }} onReset={() => { setPending({ kind: "reset", person: p }); }} onToggle={() => { setPending({ kind: "toggle", person: p }); }}/>))}
+            {sorted.map((p) => (<PersonRow key={p.id} person={p} isMe={p.id === me.id} downloading={downloading?.userId === p.id ? downloading.kind : null} onDownload={(kind) => { void downloadFor(p, kind); }} onAdvance={() => { setPending({ kind: "advance", person: p }); }} onReset={() => { setPending({ kind: "reset", person: p }); }} onToggle={() => { setPending({ kind: "toggle", person: p }); }}/>))}
           </ul>)}
       </Card>
 
       {pending?.kind === "reset" ? (<ResetPassword person={pending.person} onClose={() => { setPending(null); }} onDone={() => done(`Password reset for ${pending.person.full_name}. They have been signed out everywhere.`)}/>) : null}
+      {pending?.kind === "advance" ? (<CashAdvances person={pending.person} onClose={() => { setPending(null); }} onDone={() => done(`Cash advance recorded for ${pending.person.full_name}.`)}/>) : null}
       {pending?.kind === "toggle" ? (<ToggleAccess person={pending.person} onClose={() => { setPending(null); }} onDone={() => done(`${pending.person.full_name} ${pending.person.is_active ? "deactivated" : "reactivated"}.`)}/>) : null}
     </div>);
 }
@@ -143,6 +149,74 @@ function ToggleAccess({ person, onClose, onDone }) {
             ? `${first} is signed out straight away and can no longer sign in. Their bills, trips and Excel rows stay as they are, and you can reactivate them any time.`
             : `${first} can sign in again with their existing password.`} confirm={deactivating ? "Deactivate" : "Reactivate"} tone={deactivating ? "danger" : "primary"} busy={busy} onConfirm={confirm} onClose={onClose}>
       {error ? <Notice tone="error">{error}</Notice> : null}
+    </Dialog>);
+}
+/**
+ * Money given to someone before they spend it. The Excel subtracts it as "Less Cash Advance"
+ * in the month it was given, so the form shows what the company still owes.
+ */
+function CashAdvances({ person, onClose, onDone }) {
+    const { data, mutate } = useApi(`/advances${query({ user_id: person.id })}`);
+    const [form, setForm] = useState({ amount_inr: "", given_on: todayISO(), note: "" });
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState(null);
+    const first = person.full_name.split(" ")[0] ?? person.full_name;
+    async function confirm() {
+        if (!(Number(form.amount_inr) > 0)) {
+            setError("Enter the amount given.");
+            return;
+        }
+        setBusy(true);
+        setError(null);
+        try {
+            await api.post("/advances", { user_id: person.id, amount_inr: Number(form.amount_inr).toFixed(2), given_on: form.given_on, note: form.note.trim() });
+            await onDone();
+        }
+        catch (err) {
+            setError(err instanceof ApiError ? err.message : "That did not work.");
+            setBusy(false);
+        }
+    }
+    async function remove(id) {
+        setError(null);
+        try {
+            await api.del(`/advances/${String(id)}`);
+            await mutate();
+        }
+        catch (err) {
+            setError(err instanceof ApiError ? err.message : "That did not work.");
+        }
+    }
+    return (<Dialog title={`Cash advance for ${person.full_name}`} description={`Money given to ${first} before the spend. Their Excel subtracts it as "Less Cash Advance" in the month it was given.`} confirm="Record advance" busy={busy} onConfirm={confirm} onClose={onClose}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Amount (₹)">
+          <Input type="number" inputMode="decimal" step="0.01" min="0.01" required autoFocus value={form.amount_inr} onChange={(e) => { setForm((f) => ({ ...f, amount_inr: e.target.value })); }}/>
+        </Field>
+        <Field label="Given on">
+          <Input type="date" required max={todayISO()} value={form.given_on} onChange={(e) => { setForm((f) => ({ ...f, given_on: e.target.value })); }}/>
+        </Field>
+        <Field label="Note" className="sm:col-span-2">
+          <Input maxLength={200} placeholder="e.g. Pune site visit, fuel and food" value={form.note} onChange={(e) => { setForm((f) => ({ ...f, note: e.target.value })); }}/>
+        </Field>
+      </div>
+      {data?.length ? (<div className="mt-5">
+          <p className="mb-2 text-[13px] font-semibold">Given so far</p>
+          <ul className="divide-y divide-line rounded-lg border border-line">
+            {data.map((a) => (<li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <span className="min-w-0">
+                  <span className="font-medium"><Money value={a.amount_inr}/></span>
+                  <span className="ml-2 text-muted">{formatDate(a.given_on)}</span>
+                  {a.note ? <span className="block truncate text-xs text-muted">{a.note}</span> : null}
+                </span>
+                <Button type="button" variant="ghost" size="sm" onClick={() => void remove(a.id)}>
+                  Remove
+                </Button>
+              </li>))}
+          </ul>
+        </div>) : null}
+      {error ? (<div className="mt-4">
+          <Notice tone="error">{error}</Notice>
+        </div>) : null}
     </Dialog>);
 }
 /** A readable password: no look-alike characters, grouped so it can be read out over the phone. */

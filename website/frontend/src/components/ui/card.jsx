@@ -48,13 +48,13 @@ export function BackLink({ to, children }) {
     </Link>);
 }
 const TONES = {
-    slate: { tile: "from-[#eef2f9] to-[#dfe6f2] text-[#2c3e63] ring-[#cfd8e8]", line: "#3a5384", glow: "rgb(58 83 132 / 0.10)" },
-    cyan: { tile: "from-[#e0f7ff] to-[#c4eefd] text-[#0284c7] ring-[#a9e3f8]", line: "#06a6e6", glow: "rgb(0 191 255 / 0.16)" },
-    amber: { tile: "from-[#fff4e3] to-[#fde4c2] text-[#c2620a] ring-[#f8d4a4]", line: "#ef8f1f", glow: "rgb(239 143 31 / 0.14)" },
-    green: { tile: "from-[#e3f8ef] to-[#c8efdd] text-[#0b8a58] ring-[#a9e2c7]", line: "#12b076", glow: "rgb(18 176 118 / 0.14)" },
-    blue: { tile: "from-[#e9efff] to-[#d4e0ff] text-[#2f5be8] ring-[#bccdfd]", line: "#2f6bff", glow: "rgb(47 107 255 / 0.15)" },
-    red: { tile: "from-[#ffecea] to-[#fdd5d1] text-[#cf3131] ring-[#f9bdb7]", line: "#e5484d", glow: "rgb(229 72 77 / 0.13)" },
-    violet: { tile: "from-[#f2edff] to-[#e2d9ff] text-[#6a42e0] ring-[#d0c2fd]", line: "#7c5cff", glow: "rgb(124 92 255 / 0.15)" },
+    slate: { tile: "from-[#eef2f9] to-[#dfe6f2] text-[#2c3e63] ring-[#cfd8e8]", line: "#3a5384" },
+    cyan: { tile: "from-[#e0f7ff] to-[#c4eefd] text-[#0284c7] ring-[#a9e3f8]", line: "#06a6e6" },
+    amber: { tile: "from-[#fff4e3] to-[#fde4c2] text-[#c2620a] ring-[#f8d4a4]", line: "#ef8f1f" },
+    green: { tile: "from-[#e3f8ef] to-[#c8efdd] text-[#0b8a58] ring-[#a9e2c7]", line: "#12b076" },
+    blue: { tile: "from-[#e9efff] to-[#d4e0ff] text-[#2f5be8] ring-[#bccdfd]", line: "#2f6bff" },
+    red: { tile: "from-[#ffecea] to-[#fdd5d1] text-[#cf3131] ring-[#f9bdb7]", line: "#e5484d" },
+    violet: { tile: "from-[#f2edff] to-[#e2d9ff] text-[#6a42e0] ring-[#d0c2fd]", line: "#7c5cff" },
 };
 /** A coloured icon on a soft gradient tile of the same colour, as used on figures and empty states. */
 export function IconTile({ icon: Icon, tone = "slate", size = 40 }) {
@@ -62,10 +62,9 @@ export function IconTile({ icon: Icon, tone = "slate", size = 40 }) {
       <Icon width={Math.round(size * 0.48)} height={Math.round(size * 0.48)}/>
     </span>);
 }
-/** A short line in the figure's colour that draws itself in, with a soft fill below; flat when there is no data. */
+/** One figure in a row of figures: an icon tile, what it counts, the number and a short footnote. Pass `onClick` to make it select a view. */
 export function Stat({ icon, tone = "slate", label, sub, value, detail, foot, active, onClick, }) {
     const body = (<>
-      <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 size-32 rounded-full blur-2xl transition-opacity duration-300 group-hover:opacity-100" style={{ background: TONES[tone].glow, opacity: active ? 1 : 0.7 }}/>
       <span className="relative flex flex-col items-start gap-2.5 sm:flex-row sm:gap-3">
         <IconTile icon={icon} tone={tone}/>
         <span className="w-full min-w-0 sm:pt-0.5">
@@ -100,9 +99,9 @@ export function Tabs({ value, onChange, items, label, }) {
         {items.map((t) => {
             const active = t.value === value;
             return (<button key={t.value} type="button" aria-pressed={active} onClick={() => { onChange(t.value); }} className={`relative flex shrink-0 items-center gap-2 px-3 pb-3 pt-2 text-[13.5px] transition-colors ${active ? "font-semibold text-foreground" : "text-muted hover:text-foreground"}`}>
-              {active ? <span aria-hidden="true" className="bg-gradient-brand grow-x absolute inset-x-2 bottom-0 h-[2.5px] rounded-full"/> : null}
+              {active ? <span aria-hidden="true" className="bg-brand-blue grow-x absolute inset-x-2 bottom-0 h-[2.5px] rounded-full"/> : null}
               {t.label}
-              {t.count === undefined ? null : (<span className={`min-w-5 rounded px-1.5 py-px text-center text-[11.5px] tabular ${active ? "bg-gradient-brand text-white" : "bg-sunken text-subtle"}`}>
+              {t.count === undefined ? null : (<span className={`min-w-5 rounded px-1.5 py-px text-center text-[11.5px] tabular ${active ? "bg-brand-blue text-white" : "bg-sunken text-subtle"}`}>
                   {t.count ?? "–"}
                 </span>)}
             </button>);

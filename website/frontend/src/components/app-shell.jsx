@@ -11,10 +11,10 @@ const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigat
 function NavLink({ item, onNavigate }) {
     const Icon = item.icon;
     return (<Link to={item.href} onClick={onNavigate} aria-current={item.active ? "page" : undefined} className={`group relative mx-3 flex h-11 items-center gap-3.5 rounded-lg px-3.5 text-[14.5px] transition-[background-color,color] duration-200 ${item.active
-            ? "bg-gradient-to-r from-[#00bfff]/[0.18] via-[#2f6bff]/[0.10] to-transparent font-semibold text-white"
+            ? "bg-white/[0.08] font-semibold text-white"
             : "font-medium text-white/70 hover:bg-white/[0.05] hover:text-white"}`}>
-      {item.active ? (<span className="absolute -left-3 inset-y-1.5 w-[3px] rounded-r-full bg-gradient-to-b from-[#00bfff] to-[#2f6bff] shadow-[0_0_12px_rgb(0_191_255/0.8)]" aria-hidden="true"/>) : null}
-      <Icon width={19} height={19} className={`transition-[color,transform] duration-200 ${item.active ? "text-signal" : "text-white/50 group-hover:translate-x-0.5 group-hover:text-white/85"}`}/>
+      {item.active ? (<span className="absolute -left-3 inset-y-1.5 w-[3px] rounded-r-full bg-signal" aria-hidden="true"/>) : null}
+      <Icon width={19} height={19} className={`transition-colors duration-200 ${item.active ? "text-signal" : "text-white/50 group-hover:text-white/85"}`}/>
       <span className="flex-1">{item.label}</span>
       {item.count ? (<span className="min-w-6 rounded-full bg-signal/15 px-2 py-0.5 text-center text-[11.5px] font-semibold text-signal tabular" aria-label={`${String(item.count)} waiting`}>
           {item.count}

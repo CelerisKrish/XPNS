@@ -228,7 +228,7 @@ export default function MyExpensesPage() {
     const otherMonths = [...new Set(waiting.map((e) => e.bill_date.slice(0, 7)).filter((m) => m !== month))].sort().reverse();
     return (<div>
       <PageHeader title={<>
-            Welcome back, <span className="text-gradient">{user.full_name.split(" ")[0] ?? ""}</span>
+            Welcome back, {user.full_name.split(" ")[0] ?? ""}
           </>} description="Here's where your bills stand. Only you and the founder can see them."/>
 
       <section className="mb-6 rounded-2xl border border-white bg-white/55 p-3 shadow-[0_1px_0_rgb(255_255_255),0_20px_50px_-30px_rgb(20_48_94/0.35)] backdrop-blur-sm sm:p-6">

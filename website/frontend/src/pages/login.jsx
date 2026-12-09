@@ -113,7 +113,7 @@ function Story() {
     }, []);
     return (<div className="relative w-full max-w-[480px]" aria-hidden="true">
       {/* The bill itself, tucked behind the card. */}
-      <div className="float absolute -right-10 -top-[150px] w-[168px] rotate-[6deg] xl:-right-24">
+      <div className="absolute -right-10 -top-[150px] w-[168px] rotate-[6deg] xl:-right-24">
         <div className="torn-edge relative overflow-hidden rounded-t-[5px] bg-[#f7f4ec] px-4 pb-7 pt-4 font-mono text-[9.5px] leading-[1.55] text-[#2b3335]/75 shadow-[0_30px_60px_-24px_rgb(0_0_0/0.65)]">
           {stage === 1 ? <span className="scan-line absolute inset-x-0 h-[2px] bg-signal/80"/> : null}
           <p className="text-center font-sans text-[10px] font-semibold tracking-[0.1em] text-[#13201f]">VAISHALI</p>
@@ -154,7 +154,7 @@ function Story() {
 
       <div className="mt-5">
         <div className="flex gap-1.5">
-          {STAGES.map((s, i) => (<span key={s} className={`h-[3px] flex-1 rounded-full transition-colors duration-500 ${i < stage ? "bg-white/40" : i === stage ? "bg-gradient-brand shadow-[0_0_10px_rgb(0_191_255/0.7)]" : "bg-white/[0.12]"}`}/>))}
+          {STAGES.map((s, i) => (<span key={s} className={`h-[3px] flex-1 rounded-full transition-colors duration-500 ${i < stage ? "bg-white/40" : i === stage ? "bg-signal" : "bg-white/[0.12]"}`}/>))}
         </div>
         <div className="mt-2.5 flex justify-between text-[12.5px]">
           <span className="text-white/75">{STAGES[stage]}</span>
@@ -195,7 +195,7 @@ export default function LoginPage() {
           <h2 className="text-[40px] font-bold leading-[1.1] tracking-[-0.035em]">
             From paper bill to Excel,
             <br />
-            <span className="text-gradient">without typing a thing.</span>
+            <span className="text-[#7cc8ff]">without typing a thing.</span>
           </h2>
           <p className="mt-4 max-w-[380px] text-[15px] leading-relaxed text-white/[0.62]">
             XPNS reads every bill, checks the numbers and fills the Celeris reimbursement form. The founder approves each one.

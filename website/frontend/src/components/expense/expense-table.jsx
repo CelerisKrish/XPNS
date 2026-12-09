@@ -78,7 +78,7 @@ export function ExpenseTable({ expenses, showOwner = false, actions, }) {
           <tbody>
             {expenses.map((e, i) => (<tr key={e.id} style={rowDelay(i)} className="row-in group relative border-b border-line transition-colors duration-200 last:border-0 hover:bg-[#f5f8ff]">
                 <td className="relative whitespace-nowrap py-4 pl-5 pr-4 text-muted tabular">
-                  <span aria-hidden="true" className="bg-gradient-brand absolute inset-y-2 left-0 w-[3px] origin-center scale-y-0 rounded-r-full transition-transform duration-200 group-hover:scale-y-100"/>
+                  <span aria-hidden="true" className="bg-brand-blue absolute inset-y-2 left-0 w-[3px] origin-center scale-y-0 rounded-r-full transition-transform duration-200 group-hover:scale-y-100"/>
                   {formatDate(e.bill_date)}
                 </td>
                 {showOwner ? <td className="whitespace-nowrap px-4 py-4">{e.owner_name}</td> : null}
