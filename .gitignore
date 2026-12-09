@@ -23,6 +23,9 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Tesseract downloads its language data on first use
+*.traineddata
+
 # Local accuracy-test datasets (never committed)
 .eval-data/
 
