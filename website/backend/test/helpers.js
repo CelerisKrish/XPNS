@@ -40,8 +40,10 @@ export async function agentFor(email) {
 }
 export function expenseBody(overrides = {}) {
     return {
+        trip_name: "Pune Site Visit",
         bill_date: TODAY,
         paid_to: "Vaishali Restaurant",
+        project_client: "Celeris",
         lines: [{ category: "travel_meals", amount_original: "450.00", description: "Lunch" }],
         ...overrides,
     };

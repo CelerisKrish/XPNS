@@ -170,6 +170,7 @@ expensesRouter.post("/expenses", async (req, res) => {
                 .values({
                 user_id: user.id,
                 trip_id: body.trip_id ?? null,
+                trip_name: body.trip_name,
                 receipt_id: receiptId,
                 status: "draft",
                 bill_date: body.bill_date,
@@ -318,6 +319,7 @@ expensesRouter.put("/expenses/:id", async (req, res) => {
         .updateTable("expenses")
         .set({
         trip_id: body.trip_id ?? null,
+        trip_name: body.trip_name,
         bill_date: body.bill_date,
         paid_to: body.paid_to,
         project_client: body.project_client,

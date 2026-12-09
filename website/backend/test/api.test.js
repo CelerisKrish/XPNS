@@ -94,6 +94,7 @@ describe("workflow", () => {
             trip_id: trip.id,
             receipt_id: receiptId,
             paid_to: "Hotel Saffron",
+            project_client: "Flowgenix",
             lines: [
                 { category: "hotel", amount_original: "4000.00", description: "Room" },
                 { category: "travel_meals", amount_original: "720.00", description: "Food on hotel bill" },
@@ -144,7 +145,7 @@ describe("workflow", () => {
         if (!expense)
             throw new Error("no expense");
         await founder.post(`/api/expenses/${String(expense.id)}/review`).send({ action: "send_back", note: "Wrong amount" });
-        const update = { bill_date: TODAY, paid_to: "Vaishali Restaurant", category: "travel_meals", amount_original: "400.00", description: "Lunch" };
+        const update = { trip_name: "Pune Site Visit", bill_date: TODAY, paid_to: "Vaishali Restaurant", project_client: "Celeris", category: "travel_meals", amount_original: "400.00", description: "Lunch" };
         expect((await asha.put(`/api/expenses/${String(expense.id)}`).send(update)).status).toBe(200);
         const resubmitted = (await asha.post(`/api/expenses/${String(expense.id)}/submit`)).body;
         expect(resubmitted.expenses[0]?.status).toBe("submitted");

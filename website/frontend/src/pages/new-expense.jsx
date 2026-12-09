@@ -1,13 +1,11 @@
 import { Link } from "react-router";
 import { useEffect, useRef, useState } from "react";
-import { useUser } from "@/components/auth";
 import { ConfirmForm } from "@/components/expense/confirm-form";
 import { Button } from "@/components/ui/button";
-import { CameraIcon, PencilIcon, UploadIcon } from "@/components/ui/icons";
+import { CameraIcon, UploadIcon } from "@/components/ui/icons";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { ApiError, api } from "@/lib/api";
-import { useMyTrips } from "@/lib/use-trips";
 const ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
 const EMPTY = {
     vendor: null,
@@ -47,17 +45,10 @@ function FlowSteps({ step }) {
     </ol>);
 }
 export default function NewExpensePage() {
-    const user = useUser();
-    const trips = useMyTrips(user.id);
     const [step, setStep] = useState("pick");
     const [progress, setProgress] = useState("");
     const [error, setError] = useState(null);
     const [prefill, setPrefill] = useState(null);
-    const [initialTrip, setInitialTrip] = useState(null);
-    const readTripParam = () => {
-        const trip = new URLSearchParams(window.location.search).get("trip");
-        setInitialTrip(trip && /^\d+$/.test(trip) ? Number(trip) : null);
-    };
     const [readingPreview, setReadingPreview] = useState(null);
     const [dragging, setDragging] = useState(false);
     const cameraInput = useRef(null);
@@ -76,7 +67,6 @@ export default function NewExpensePage() {
     }, [readingPreview]);
     async function handleFile(file) {
         setError(null);
-        readTripParam();
         if (!ACCEPT.split(",").includes(file.type)) {
             setError("Use a JPG, PNG or WebP photo, or a PDF. iPhone HEIC photos: set the camera to 'Most Compatible'.");
             return;
@@ -122,11 +112,6 @@ export default function NewExpensePage() {
             receipt,
             previewUrl: URL.createObjectURL(file),
         });
-        setStep("confirm");
-    }
-    function startManual() {
-        readTripParam();
-        setPrefill({ extraction: EMPTY, source: "manual", gate: null, cloudNote: null, receipt: null, previewUrl: null });
         setStep("confirm");
     }
     function reset() {
@@ -182,15 +167,6 @@ export default function NewExpensePage() {
                     </li>))}
               </ol>
             </Card>
-            <button type="button" onClick={startManual} className="group flex items-center gap-3 rounded-xl border border-line bg-surface p-4 text-left shadow-card transition-colors hover:border-line-strong">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sunken text-muted group-hover:text-foreground">
-                <PencilIcon />
-              </span>
-              <span>
-                <span className="block text-sm font-medium">No bill</span>
-                <span className="block text-xs text-muted">Auto fare, tips: enter it by hand</span>
-              </span>
-            </button>
           </div>
 
           <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => e.target.files?.[0] && void handleFile(e.target.files[0])}/>
@@ -208,7 +184,7 @@ export default function NewExpensePage() {
           </div>
         </Card>) : null}
 
-      {step === "confirm" && prefill ? (<ConfirmForm prefill={prefill} trips={trips} initialTripId={initialTrip} onCancel={reset}/>) : null}
+      {step === "confirm" && prefill ? (<ConfirmForm prefill={prefill} onCancel={reset}/>) : null}
 
       {step === "pick" ? (<p className="mt-6 text-sm text-muted">
           Already saved a draft? Find it in <Link to="/" className="text-accent underline">My expenses</Link>.

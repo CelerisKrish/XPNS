@@ -5,11 +5,13 @@ import { Migrator } from "kysely/migration";
 import { config } from "../config.js";
 import * as initial from "./migrations/001-initial.js";
 import * as onboarding from "./migrations/002-onboarding.js";
+import * as tripText from "./migrations/003-trip-text.js";
 import { nodeSqliteDialect } from "./sqlite-dialect.js";
 // Migrations are listed in code (not read from disk) so they work the same from src/ and dist/.
 const migrations = {
     "001-initial": initial,
     "002-onboarding": onboarding,
+    "003-trip-text": tripText,
 };
 const provider = { getMigrations: () => Promise.resolve(migrations) };
 let instance = null;

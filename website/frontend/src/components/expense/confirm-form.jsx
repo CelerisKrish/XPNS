@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSWRConfig } from "swr";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, FormSection } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -18,21 +19,11 @@ const PAYMENT_MODES = [
     { value: "bank_transfer", label: "Bank transfer" },
     { value: "other", label: "Other" },
 ];
-function firstDescription(extraction) {
-    const items = extraction.line_items.map((i) => i.description).filter(Boolean);
-    return items.slice(0, 2).join(", ").slice(0, 120);
-}
-export function ConfirmForm({ prefill, trips, initialTripId, onCancel, }) {
+export function ConfirmForm({ prefill, onCancel, }) {
     const navigate = useNavigate();
+    const { mutate } = useSWRConfig();
     const x = prefill.extraction;
-    // A bill dated inside exactly one of the employee's trips belongs to that trip.
-    const [tripId, setTripId] = useState(() => {
-        if (initialTripId)
-            return String(initialTripId);
-        const date = x.bill_date;
-        const matches = date ? trips.filter((t) => t.start_date <= date && date <= t.end_date) : [];
-        return matches.length === 1 && matches[0] ? String(matches[0].id) : "";
-    });
+    const [tripName, setTripName] = useState("");
     const [billDate, setBillDate] = useState(x.bill_date && x.bill_date <= todayISO() ? x.bill_date : todayISO());
     const [paidTo, setPaidTo] = useState(x.vendor ?? "");
     const [projectClient, setProjectClient] = useState("");
@@ -45,8 +36,11 @@ export function ConfirmForm({ prefill, trips, initialTripId, onCancel, }) {
     const [sgst, setSgst] = useState(x.sgst ?? "");
     const [igst, setIgst] = useState(x.igst ?? "");
     const [lines, setLines] = useState([
-        { category: x.suggested_category ?? "", amount: x.total ?? "", description: firstDescription(x) },
+        { category: x.suggested_category ?? "", amount: x.total ?? "" },
     ]);
+    const [items, setItems] = useState(() => x.line_items.length
+        ? x.line_items.map((i) => ({ description: i.description ?? "", amount: i.amount ?? "" }))
+        : [{ description: "", amount: x.total ?? "" }]);
     // Same vendor as an earlier bill of this employee: reuse their spelling, category and project.
     const [memoryNote, setMemoryNote] = useState(null);
     useEffect(() => {
@@ -74,7 +68,6 @@ export function ConfirmForm({ prefill, trips, initialTripId, onCancel, }) {
     const [saved, setSaved] = useState(null);
     const stableSetRate = useCallback((rate) => { setFxRate(rate); }, []);
     const fxNote = useFxRate(currency, billDate, stableSetRate);
-    const selectedTrip = trips.find((t) => String(t.id) === tripId);
     const totalCents = lines.reduce((sum, l) => sum + (toCents(l.amount) ?? 0), 0);
     const readTotal = toCents(x.total);
     const totalDiffers = readTotal !== null && totalCents !== readTotal && lines.length > 1;
@@ -103,14 +96,18 @@ export function ConfirmForm({ prefill, trips, initialTripId, onCancel, }) {
             setError("Choose a category for every row.");
             return;
         }
+        const cleanedItems = items
+            .map((i) => ({ description: i.description.trim(), amount: i.amount.trim() }))
+            .filter((i) => i.description || i.amount);
+        const itemsSummary = cleanedItems.map((i) => i.description).filter(Boolean).join(", ").slice(0, 200);
         setBusy(submit ? "submit" : "draft");
         try {
             const result = await api.post("/expenses", {
-                trip_id: tripId ? Number(tripId) : null,
+                trip_name: tripName.trim(),
                 receipt_id: prefill.receipt?.id ?? null,
                 bill_date: billDate,
                 paid_to: paidTo,
-                project_client: projectClient,
+                project_client: projectClient.trim(),
                 bill_available: prefill.receipt !== null,
                 currency,
                 fx_rate: currency === "INR" ? "1" : fxRate,
@@ -120,12 +117,13 @@ export function ConfirmForm({ prefill, trips, initialTripId, onCancel, }) {
                 cgst: cgst || null,
                 sgst: sgst || null,
                 igst: igst || null,
-                extraction: { ...x, source: prefill.source, checks: prefill.gate?.checks ?? [] },
+                extraction: { ...x, line_items: cleanedItems, source: prefill.source, checks: prefill.gate?.checks ?? [] },
                 extraction_source: prefill.source,
-                lines: lines.map((l) => ({ category: l.category, amount_original: l.amount, description: l.description })),
+                lines: lines.map((l) => ({ category: l.category, amount_original: l.amount, description: itemsSummary })),
                 submit,
             });
             setSaved(result);
+            await mutate(() => true);
         }
         catch (err) {
             setError(err instanceof ApiError ? err.message : "Could not save. Check your connection and try again.");
@@ -149,6 +147,9 @@ export function ConfirmForm({ prefill, trips, initialTripId, onCancel, }) {
           </Button>
           <Button type="button" variant="secondary" onClick={() => void navigate(`/expenses/${saved.expenses[0]?.id ?? ""}`)}>
             View this expense
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => void navigate(`/?month=${billDate.slice(0, 7)}`)}>
+            View in My expenses
           </Button>
         </div>
       </Card>);
@@ -187,13 +188,8 @@ export function ConfirmForm({ prefill, trips, initialTripId, onCancel, }) {
             : "XPNS filled these in from the bill. Change anything that looks wrong."}/>
         <FormSection title="The bill">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Trip" hint={trips.length ? "Leave empty for office expenses." : "Create a trip first to group site-visit bills."}>
-            <Select value={tripId} onChange={(e) => { setTripId(e.target.value); }}>
-              <option value="">No trip</option>
-              {trips.map((t) => (<option key={t.id} value={t.id}>
-                  {t.name}
-                </option>))}
-            </Select>
+          <Field label="Trip *">
+            <Input required maxLength={160} placeholder="e.g. Pune site visit" value={tripName} onChange={(e) => { setTripName(e.target.value); }}/>
           </Field>
           <Field label="Bill date">
             <Input type="date" required max={todayISO()} value={billDate} onChange={(e) => { setBillDate(e.target.value); }}/>
@@ -201,8 +197,8 @@ export function ConfirmForm({ prefill, trips, initialTripId, onCancel, }) {
           <Field label="Paid to" hint="The shop, hotel or person paid.">
             <Input required maxLength={200} value={paidTo} onChange={(e) => { setPaidTo(e.target.value); }}/>
           </Field>
-          <Field label="Project / client" hint={selectedTrip?.project_client ? `Defaults to ${selectedTrip.project_client}.` : undefined}>
-            <Input maxLength={160} value={projectClient} onChange={(e) => { setProjectClient(e.target.value); }}/>
+          <Field label="Project / client *">
+            <Input required maxLength={160} value={projectClient} onChange={(e) => { setProjectClient(e.target.value); }}/>
           </Field>
         </div>
         </FormSection>
@@ -229,22 +225,19 @@ export function ConfirmForm({ prefill, trips, initialTripId, onCancel, }) {
         <FormSection title="What was it for?" description="Hotel bill with food on it? Split it into Hotel and Travel meals.">
         <fieldset className="space-y-3">
           <legend className="sr-only">What was it for?</legend>
-          {lines.map((line, index) => (<div key={index} className="grid gap-3 rounded-lg border border-line bg-sunken/40 p-3.5 sm:grid-cols-[1.3fr_0.8fr_1.4fr_auto] sm:items-end">
+          {lines.map((line, index) => (<div key={index} className="grid gap-3 rounded-lg border border-line bg-sunken/40 p-3.5 sm:grid-cols-[1.4fr_1fr_auto] sm:items-end">
               <Field label="Category">
                 <CategorySelect value={line.category} onChange={(category) => { updateLine(index, { category }); }}/>
               </Field>
               <Field label={`Amount (${currency})`}>
                 <Input type="number" inputMode="decimal" step="0.01" min="0.01" required value={line.amount} onChange={(e) => { updateLine(index, { amount: e.target.value }); }}/>
               </Field>
-              <Field label="Description">
-                <Input maxLength={200} placeholder="e.g. Lunch with client" value={line.description} onChange={(e) => { updateLine(index, { description: e.target.value }); }}/>
-              </Field>
               {lines.length > 1 ? (<Button type="button" variant="ghost" onClick={() => { setLines((l) => l.filter((_, i) => i !== index)); }}>
                   Remove
                 </Button>) : (<span />)}
             </div>))}
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            {lines.length < 5 ? (<Button type="button" variant="secondary" onClick={() => { setLines((l) => [...l, { category: "", amount: "", description: "" }]); }}>
+            {lines.length < 5 ? (<Button type="button" variant="secondary" onClick={() => { setLines((l) => [...l, { category: "", amount: "" }]); }}>
                 Split this bill
               </Button>) : (<span />)}
             <span className="text-sm text-muted tabular">
@@ -254,6 +247,24 @@ export function ConfirmForm({ prefill, trips, initialTripId, onCancel, }) {
             </span>
           </div>
           {totalDiffers ? (<Notice tone="warning">The rows add up to a different amount than the bill total ({formatMoney(Number(x.total), currency)}).</Notice>) : null}
+          <div className="space-y-2 pt-2">
+            <div className="flex items-center justify-between">
+              <p className="text-[13px] font-semibold text-foreground">Items on the bill</p>
+              <Button type="button" variant="secondary" size="sm" onClick={() => { setItems((list) => [...list, { description: "", amount: "" }]); }}>
+                Add item
+              </Button>
+            </div>
+            <div className="space-y-2">
+              {items.map((item, idx) => (<div key={idx} className="grid gap-2.5 rounded-lg border border-line bg-sunken/40 p-3 sm:grid-cols-[1.5fr_0.8fr] sm:items-end">
+                  <Field label={idx === 0 ? "Item" : undefined}>
+                    <Input maxLength={200} placeholder="e.g. Masala Dosa" value={item.description} onChange={(e) => { setItems((list) => list.map((it, i) => (i === idx ? { ...it, description: e.target.value } : it))); }}/>
+                  </Field>
+                  <Field label={idx === 0 ? `Amount (${currency})` : undefined}>
+                    <Input type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00" value={item.amount} onChange={(e) => { setItems((list) => list.map((it, i) => (i === idx ? { ...it, amount: e.target.value } : it))); }}/>
+                  </Field>
+                </div>))}
+            </div>
+          </div>
         </fieldset>
         </FormSection>
 

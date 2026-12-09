@@ -1,4 +1,3 @@
-import { useId } from "react";
 import { Link } from "react-router";
 import { ChevronLeftIcon } from "@/components/ui/icons";
 export function Card({ children, className = "" }) {
@@ -64,34 +63,7 @@ export function IconTile({ icon: Icon, tone = "slate", size = 40 }) {
     </span>);
 }
 /** A short line in the figure's colour that draws itself in, with a soft fill below; flat when there is no data. */
-function Trend({ points, color, id }) {
-    const w = 72;
-    const h = 26;
-    const values = points && points.length > 1 ? points : [0.5, 0.5];
-    const max = Math.max(...values);
-    const min = Math.min(...values);
-    const span = max - min || 1;
-    const flat = max === min;
-    const xy = values.map((v, i) => [(i / (values.length - 1)) * w, flat ? h - 4 : h - 3 - ((v - min) / span) * (h - 6)]);
-    const line = xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-    const area = `M0,${String(h)} L${xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" L")} L${String(w)},${String(h)} Z`;
-    return (<svg width={w} height={h} viewBox={`0 0 ${String(w)} ${String(h)}`} aria-hidden="true" className="shrink-0 overflow-visible">
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.22"/>
-          <stop offset="100%" stopColor={color} stopOpacity="0"/>
-        </linearGradient>
-      </defs>
-      {flat ? null : <path d={area} fill={`url(#${id})`} className="fade-in"/>}
-      <polyline points={line} pathLength={1} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="draw-path"/>
-    </svg>);
-}
-/**
- * One figure in a row of figures: an icon tile, what it counts and over when, the number,
- * and a footnote with a short trend line. Pass `onClick` to make it select a view; `active` marks the chosen one.
- */
-export function Stat({ icon, tone = "slate", label, sub, value, detail, foot, trend, active, onClick, }) {
-    const gradientId = useId();
+export function Stat({ icon, tone = "slate", label, sub, value, detail, foot, active, onClick, }) {
     const body = (<>
       <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 size-32 rounded-full blur-2xl transition-opacity duration-300 group-hover:opacity-100" style={{ background: TONES[tone].glow, opacity: active ? 1 : 0.7 }}/>
       <span className="relative flex flex-col items-start gap-2.5 sm:flex-row sm:gap-3">
@@ -107,7 +79,6 @@ export function Stat({ icon, tone = "slate", label, sub, value, detail, foot, tr
       </span>
       <span className="relative mt-4 flex items-end justify-between gap-3">
         <span className="min-w-0 truncate text-[12px] font-medium text-muted">{foot}</span>
-        <Trend points={trend} color={TONES[tone].line} id={gradientId}/>
       </span>
     </>);
     const look = `lift group relative flex w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-surface p-4 text-left shadow-card sm:p-5 ${active ? "border-brand-blue/60 ring-2 ring-brand-blue/25" : "border-line hover:border-line-strong"}`;

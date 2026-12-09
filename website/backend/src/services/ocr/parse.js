@@ -43,6 +43,7 @@ const DISCOUNT_KEY = /(discount|\bless\b|(?<!round\s*)\boff\b|coupon|promo)/i;
 const NOT_ITEM = /(total|\bgst|\btax|\bvat\b|\bcess\b|service\s*charge|round|adjust|discount|change\b|\bcash\b|\bupi\b|\bcard\b|balance|\bpaid\b|amount|\bqty\b|phone|\bmob|gstin|invoice|bill\s*(no|date|time)|\bdate\b|\btime\b|\btable\b|covers|shift)/i;
 const NOT_VENDOR = /(reprint|duplicate|\bcopy\b|tax\s*invoice|invoice|receipt|bill\s*(no|date|time)|gstin|\bcin\b|\bpan\b|fssai|\btel\b|phone|\bph\b|\bmob|\bfax\b|www|http|@|facebook|twitter|instagram|powered\s*by|invoicing|payments?\b|welcome|thank|\bdate\b|\btime\b|\btable\b|cashier|order\b|^\W*$)/i;
 const BUSINESS = /(private\s*limited|\bpvt\b|\bltd\b|limited|\bllp\b|restaurant|canteen|\bcaf[eé]\b|hotel|\bbar\b|dhaba|kitchen|\bstores?\b|\bmart\b|enterprises?|traders?|services|solutions|travels?|airlines?|airways|publications?|hospital|pharmacy|medical|bakery|sweets|motors|petroleum|fuels?)/i;
+const ADDRESS_HINT = /(\bapartments?\b|\bbldg\b|\bbuilding\b|\bfloor\b|\bflr\b|\bshop\b|\bsector\b|\broad\b|\brd\b|\bstreet\b|\bnagar\b|\bcolony\b|\bphase\b|\bplot\b|\bpin\b|\bnavi\s*mumbai\b|\bmumbai\b|\bpune\b|\bdelhi\b|\bbengaluru\b|\bbangalore\b|\bchennai\b|\bhyderabad\b|,\s*$)/i;
 const LEGAL_SUFFIX = /^(private\s*limited|pvt\.?\s*ltd\.?|limited|ltd\.?|llp)$/i;
 const CATEGORY_KEYWORDS = [
     ["airfare", /(indigo|air\s*india|vistara|akasa|spicejet|\bairlines?\b|boarding\s*pass|\bflight\b|\bpnr\b)/i],
@@ -142,6 +143,8 @@ export function findVendor(lines) {
         let score = 1 - i / 10;
         if (BUSINESS.test(line))
             score += 3;
+        if (ADDRESS_HINT.test(line))
+            score -= 2;
         if (line === line.toUpperCase())
             score += 0.5;
         if (score > bestScore) {

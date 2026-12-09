@@ -6,15 +6,12 @@ import { AuthProvider } from "@/components/auth";
 import { ToastProvider } from "@/components/ui/toast";
 import AccountPage from "@/pages/account";
 import ApprovalsPage from "@/pages/approvals";
-import DownloadsPage from "@/pages/downloads";
 import ExpensePage from "@/pages/expense-detail";
 import LoginPage from "@/pages/login";
 import MyExpensesPage from "@/pages/my-expenses";
 import NewExpensePage from "@/pages/new-expense";
 import NotFoundPage from "@/pages/not-found";
 import PeoplePage from "@/pages/people";
-import TripPage from "@/pages/trip-detail";
-import TripsPage from "@/pages/trips";
 import WelcomePage from "@/pages/welcome";
 import "./index.css";
 function SignedIn() {
@@ -41,9 +38,6 @@ createRoot(root).render(<StrictMode>
           <Route index element={<MyExpensesPage />}/>
           <Route path="expenses/new" element={<NewExpensePage />}/>
           <Route path="expenses/:id" element={<ExpensePage />}/>
-          <Route path="trips" element={<TripsPage />}/>
-          <Route path="trips/:id" element={<TripPage />}/>
-          <Route path="downloads" element={<DownloadsPage />}/>
           <Route path="account" element={<AccountPage />}/>
           <Route path="admin" element={<ApprovalsPage />}/>
           <Route path="admin/people" element={<PeoplePage />}/>

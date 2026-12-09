@@ -103,10 +103,11 @@ const taxFields = {
 };
 export const expenseCreateSchema = z.object({
     trip_id: id.nullable().optional(),
+    trip_name: required(160, "Trip"),
     receipt_id: id.nullable().optional(),
     bill_date: pastDate,
     paid_to: required(200, "Paid to"),
-    project_client: text(160).default(""),
+    project_client: required(160, "Project / client"),
     bill_available: z.boolean().default(true),
     currency,
     fx_rate: rate,
@@ -121,9 +122,10 @@ export const expenseCreateSchema = z.object({
 });
 export const expenseUpdateSchema = z.object({
     trip_id: id.nullable().optional(),
+    trip_name: required(160, "Trip"),
     bill_date: pastDate,
     paid_to: required(200, "Paid to"),
-    project_client: text(160).default(""),
+    project_client: required(160, "Project / client"),
     description: text(200).default(""),
     category,
     currency,

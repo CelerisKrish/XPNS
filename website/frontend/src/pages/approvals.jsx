@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { AdminOnly } from "@/components/admin-only";
-import { DownloadPanel } from "@/components/download-panel";
 import { ExpenseTable } from "@/components/expense/expense-table";
 import { Button } from "@/components/ui/button";
-import { Card, Empty, PageHeader, SectionHeading, Stat, StatRow, Tabs } from "@/components/ui/card";
+import { Card, Empty, PageHeader, Stat, StatRow, Tabs } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/field";
 import { AlertIcon, CheckCircleIcon, CheckIcon, ClockIcon, DownloadIcon, SendIcon, WalletIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
@@ -124,8 +123,5 @@ function Approvals() {
             </Button>
           </div>) : null}
       </Card>
-
-      <SectionHeading title="Reimbursement forms" description="Each person's Excel for the year, filled from their approved and paid bills."/>
-      <DownloadPanel people={people}/>
     </div>);
 }

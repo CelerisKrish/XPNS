@@ -1,15 +1,16 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useUser } from "@/components/auth";
 import { ExpenseTable } from "@/components/expense/expense-table";
 import { MonthPicker } from "@/components/month-picker";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader, Empty, PageHeader, Stat, StatRow } from "@/components/ui/card";
-import { CheckCircleIcon, ClockIcon, DraftIcon, ReceiptIcon, SheetIcon, WalletIcon } from "@/components/ui/icons";
+import { CheckCircleIcon, ClockIcon, DownloadIcon, DraftIcon, ReceiptIcon, SheetIcon, WalletIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { ApiError, api, query } from "@/lib/api";
+import { ApiError, api, download, query } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { CATEGORY_LABEL, currentMonth, formatINR, monthLabel, todayISO } from "@/lib/format";
 function perDay(month, expenses) {
@@ -22,11 +23,6 @@ function perDay(month, expenses) {
         out[day] = (out[day] ?? 0) + Number(e.amount_inr);
     }
     return out;
-}
-/** Running total through the month: the shape of the trend line on each figure. */
-function running(values) {
-    let sum = 0;
-    return values.map((v) => (sum += v));
 }
 const SLICE_COLORS = ["#2f6bff", "#00bfff", "#7c5cff", "#12b076", "#ef8f1f"];
 /** Where the month's money went: a ring that draws itself, with the total in the middle and a legend below. */
@@ -129,9 +125,54 @@ const FIGURES = [
 export default function MyExpensesPage() {
     const user = useUser();
     const toast = useToast();
-    const [month, setMonth] = useState(currentMonth());
+    const [searchParams, setSearchParams] = useSearchParams();
+    const paramMonth = searchParams.get("month");
+    const [month, setMonth] = useState(paramMonth && /^\d{4}-\d{2}$/.test(paramMonth) ? paramMonth : currentMonth());
+    const changeMonth = (next) => {
+        setMonth(next);
+        setSearchParams({ month: next }, { replace: true });
+    };
     const [error, setError] = useState(null);
     const [warning, setWarning] = useState(null);
+    const [downloadOpen, setDownloadOpen] = useState(false);
+    const [downloading, setDownloading] = useState(null);
+    const downloadBox = useRef(null);
+    useEffect(() => {
+        if (!downloadOpen)
+            return;
+        const close = (e) => {
+            if (e instanceof KeyboardEvent ? e.key === "Escape" : !downloadBox.current?.contains(e.target))
+                setDownloadOpen(false);
+        };
+        document.addEventListener("mousedown", close);
+        document.addEventListener("keydown", close);
+        return () => {
+            document.removeEventListener("mousedown", close);
+            document.removeEventListener("keydown", close);
+        };
+    }, [downloadOpen]);
+    async function runDownload(kind) {
+        setDownloadOpen(false);
+        setDownloading(kind);
+        setError(null);
+        setWarning(null);
+        const year = month.slice(0, 4);
+        try {
+            const warnings = kind === "excel"
+                ? await download(`/exports/excel${query({ year })}`, `Reimbursement-${year}.xlsx`)
+                : await download(`/exports/json${query({ month })}`, `XPNS-expenses-${month}.json`);
+            if (warnings.length)
+                setWarning(warnings.join(" "));
+            else
+                toast(kind === "excel" ? "Excel downloaded." : "JSON downloaded.");
+        }
+        catch (err) {
+            setError(err instanceof ApiError ? err.message : "Download failed.");
+        }
+        finally {
+            setDownloading(null);
+        }
+    }
     const list = useApi(`/expenses${query({ user_id: user.id, month })}`);
     const months = useApi(`/expenses/summary${query({ year: month.slice(0, 4) })}`);
     const expenses = list.data ?? null;
@@ -165,14 +206,14 @@ export default function MyExpensesPage() {
             <h2 className="text-[21px] font-bold">Overview</h2>
             <p className="mt-1 text-sm text-muted">What you claimed in {monthLabel(month)}, and where each rupee is.</p>
           </div>
-          <MonthPicker value={month} onChange={setMonth}/>
+          <MonthPicker value={month} onChange={changeMonth}/>
         </div>
 
         <StatRow className="!mb-0">
           {FIGURES.map((f) => {
             const rows = (expenses ?? []).filter((e) => f.statuses.includes(e.status));
             const amount = f.statuses.reduce((sum, st) => sum + Number(summary?.by_status[st] ?? 0), 0);
-            return (<Stat key={f.label} icon={f.icon} tone={f.tone} label={f.label} sub={f.sub} value={loading ? <Skeleton className="h-7 w-24"/> : <Money value={f.label === "Claimed" ? (summary?.total_inr ?? 0) : amount} animate/>} foot={`${String(rows.length)} ${rows.length === 1 ? "bill" : "bills"}`} trend={running(perDay(month, rows))}/>);
+            return (<Stat key={f.label} icon={f.icon} tone={f.tone} label={f.label} sub={f.sub} value={loading ? <Skeleton className="h-7 w-24"/> : <Money value={f.label === "Claimed" ? (summary?.total_inr ?? 0) : amount} animate/>} foot={`${String(rows.length)} ${rows.length === 1 ? "bill" : "bills"}`}/>);
         })}
           <Stat icon={SheetIcon} tone="violet" label="Excel rows" sub="This month" value={loading ? <Skeleton className="h-7 w-16"/> : `${String(summary?.excel_rows ?? 0)} / ${String(summary?.row_limit ?? 16)}`} foot={summary && summary.excel_rows > summary.row_limit
             ? "Over; bills combined"
@@ -210,9 +251,27 @@ export default function MyExpensesPage() {
             ? `${String(waiting.length)} not sent yet${sentBack ? `, ${String(sentBack)} sent back to you` : ""}`
             : expenses?.length
                 ? "Everything is sent."
-                : undefined} action={<ButtonLink to="/expenses/new" variant="secondary" size="sm" className="hidden md:inline-flex">
-              Add a bill
-            </ButtonLink>}/>
+                : undefined} action={<div className="flex flex-wrap items-center gap-2">
+              <div ref={downloadBox} className="relative">
+                <Button type="button" variant="secondary" size="sm" disabled={downloading !== null} aria-haspopup="menu" aria-expanded={downloadOpen} onClick={() => { setDownloadOpen((v) => !v); }}>
+                  <DownloadIcon width={14} height={14}/>
+                  {downloading ? "Preparing…" : "Download"}
+                </Button>
+                {downloadOpen ? (<div role="menu" className="pop-in absolute right-0 top-full z-30 mt-1.5 w-48 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
+                    <button role="menuitem" type="button" onClick={() => void runDownload("excel")} className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken">
+                      <span>Excel file</span>
+                      <span className="font-mono text-xs text-subtle">.xlsx</span>
+                    </button>
+                    <button role="menuitem" type="button" onClick={() => void runDownload("json")} className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken">
+                      <span>JSON file</span>
+                      <span className="font-mono text-xs text-subtle">.json</span>
+                    </button>
+                  </div>) : null}
+              </div>
+              <ButtonLink to="/expenses/new" variant="secondary" size="sm" className="hidden md:inline-flex">
+                Add a bill
+              </ButtonLink>
+            </div>}/>
         {expenses === null ? (<ListSkeleton />) : expenses.length === 0 ? (<Empty title={`No bills in ${monthLabel(month)}`} action={<ButtonLink to="/expenses/new">Add a bill</ButtonLink>}>
             Photograph a bill or upload a PDF. XPNS reads it and fills in the details.
           </Empty>) : (<ExpenseTable expenses={expenses} actions={(e) => e.status === "draft" || e.status === "sent_back" ? (<Button type="button" variant="secondary" size="sm" onClick={() => void submit(e)}>

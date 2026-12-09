@@ -42,6 +42,10 @@ describe("bill parser", () => {
         expect(suggestCategory("Hotel Saffron room tariff")).toBe("hotel");
         expect(suggestCategory("Vaishali Restaurant")).toBe("travel_meals");
     });
+    it("prefers the restaurant name over an uppercase apartment address line below it", () => {
+        const parsed = parseBillText("Punjab Se (Belapur)\nOM SHIV DHARSHAN APARTMENT,\nShop 23, Sector 15, Navi Mumbai\nDate: 02/11/26\nGrand Total 1327.00");
+        expect(parsed.vendor).toBe("Punjab Se (Belapur)");
+    });
     it("checks the GSTIN check digit", () => {
         expect(gstinIsValid("27AAPFU0939F1ZV")).toBe(true);
         expect(gstinIsValid("27AAPFU0939F1ZX")).toBe(false);

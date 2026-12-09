@@ -13,7 +13,6 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 import { ApiError, api } from "@/lib/api";
 import { CATEGORY_LABEL, CURRENCIES, STATUS_LABEL, formatDate, formatINR, formatMoney, todayISO } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
-import { useMyTrips } from "@/lib/use-trips";
 const PAYMENT_LABEL = { upi: "UPI", cash: "Cash", card: "Card", bank_transfer: "Bank transfer", other: "Other" };
 export default function ExpensePage() {
     const { id } = useParams();
@@ -199,10 +198,8 @@ function PaidPanel({ expense, act }) {
     </Card>);
 }
 function EditForm({ expense, onDone, onCancel, }) {
-    const user = useUser();
-    const trips = useMyTrips(user.id);
     const [form, setForm] = useState({
-        trip_id: expense.trip_id ? String(expense.trip_id) : "",
+        trip_name: expense.trip_name ?? "",
         bill_date: expense.bill_date,
         paid_to: expense.paid_to,
         project_client: expense.project_client,
@@ -228,7 +225,8 @@ function EditForm({ expense, onDone, onCancel, }) {
         try {
             const result = await api.put(`/expenses/${expense.id}`, {
                 ...form,
-                trip_id: form.trip_id ? Number(form.trip_id) : null,
+                trip_name: form.trip_name.trim(),
+                project_client: form.project_client.trim(),
                 cgst: form.cgst || null,
                 sgst: form.sgst || null,
                 igst: form.igst || null,
@@ -242,13 +240,8 @@ function EditForm({ expense, onDone, onCancel, }) {
     }
     return (<Card className="p-5">
       <form onSubmit={(e) => void save(e)} className="grid gap-4 sm:grid-cols-2">
-        <Field label="Trip">
-          <Select value={form.trip_id} onChange={(e) => { set({ trip_id: e.target.value }); }}>
-            <option value="">No trip</option>
-            {trips.map((t) => (<option key={t.id} value={t.id}>
-                {t.name}
-              </option>))}
-          </Select>
+        <Field label="Trip *">
+          <Input required maxLength={160} value={form.trip_name} onChange={(e) => { set({ trip_name: e.target.value }); }}/>
         </Field>
         <Field label="Bill date">
           <Input type="date" required max={todayISO()} value={form.bill_date} onChange={(e) => { set({ bill_date: e.target.value }); }}/>
@@ -270,8 +263,8 @@ function EditForm({ expense, onDone, onCancel, }) {
         {form.currency !== "INR" ? (<Field label={`1 ${form.currency} in ₹`}>
             <Input type="number" step="0.000001" min="0.000001" required value={form.fx_rate} onChange={(e) => { set({ fx_rate: e.target.value }); }}/>
           </Field>) : null}
-        <Field label="Project / client">
-          <Input value={form.project_client} onChange={(e) => { set({ project_client: e.target.value }); }}/>
+        <Field label="Project / client *">
+          <Input required maxLength={160} value={form.project_client} onChange={(e) => { set({ project_client: e.target.value }); }}/>
         </Field>
         <Field label="Description" className="sm:col-span-2">
           <Input value={form.description} onChange={(e) => { set({ description: e.target.value }); }}/>

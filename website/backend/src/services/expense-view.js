@@ -34,7 +34,7 @@ export async function toOut(rows) {
         user_id: e.user_id,
         owner_name: userName.get(e.user_id) ?? "",
         trip_id: e.trip_id,
-        trip_name: e.trip_id === null ? null : (tripName.get(e.trip_id) ?? null),
+        trip_name: e.trip_name || (e.trip_id === null ? null : (tripName.get(e.trip_id) ?? null)),
         status: e.status,
         bill_date: e.bill_date,
         paid_to: e.paid_to,

@@ -5,7 +5,7 @@ import { Logo, LogoLoader } from "./brand/logo";
 import { CommandMenu, isTyping } from "./command-menu";
 import { Avatar } from "./ui/avatar";
 import { Kbd } from "./ui/button";
-import { ArrowRightIcon, BriefcaseIcon, ChevronDownIcon, ChevronRightIcon, DownloadIcon, HelpIcon, HomeIcon, InboxIcon, KeyIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
+import { ArrowRightIcon, ChevronDownIcon, ChevronRightIcon, HelpIcon, HomeIcon, InboxIcon, KeyIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
 import { useApi } from "@/lib/use-api";
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
 function NavLink({ item, onNavigate }) {
@@ -101,12 +101,6 @@ function crumbs(pathname, isAdmin) {
         return [{ label: "My expenses", to: "/" }, { label: "Add a bill" }];
     if (/^\/expenses\/\d+/.test(pathname))
         return [isAdmin ? { label: "Bills", to: "/admin" } : { label: "My expenses", to: "/" }, { label: "Bill" }];
-    if (pathname === "/trips")
-        return [{ label: "Trips" }];
-    if (/^\/trips\/\d+/.test(pathname))
-        return [{ label: "Trips", to: "/trips" }, { label: "Trip" }];
-    if (pathname === "/downloads")
-        return [{ label: "Downloads" }];
     if (pathname === "/account")
         return [{ label: "Account" }];
     if (pathname === "/admin")
@@ -147,15 +141,12 @@ export function AppShell({ children }) {
     }, [navigate]);
     if (loading || !user || !user.onboarded)
         return <LogoLoader />;
-    // Hidden while adding a bill, and on a trip page, which has its own button that files the bill under the trip.
-    const hideAddButton = pathname.startsWith("/expenses/new") || /^\/trips\/\d+/.test(pathname);
+    const hideAddButton = pathname.startsWith("/expenses/new");
     const onBill = /^\/expenses\/\d+/.test(pathname);
     const main = [
         { href: "/", label: "My expenses", icon: ReceiptIcon, active: pathname === "/" || (onBill && !isAdmin) },
         { href: "/expenses/new", label: "Add a bill", icon: PlusIcon, active: pathname === "/expenses/new" },
-        { href: "/trips", label: "Trips", icon: BriefcaseIcon, active: pathname.startsWith("/trips") },
     ];
-    const records = [{ href: "/downloads", label: "Downloads", icon: DownloadIcon, active: pathname === "/downloads" }];
     const founder = [
         { href: "/admin", label: "Approvals", icon: InboxIcon, count: waiting, active: pathname === "/admin" || (onBill && isAdmin) },
         { href: "/admin/people", label: "People", icon: UsersIcon, active: pathname.startsWith("/admin/people") },
@@ -163,7 +154,6 @@ export function AppShell({ children }) {
     const settings = [{ href: "/account", label: "Account", icon: UserIcon, active: pathname === "/account" }];
     const nav = (<nav className="flex flex-col gap-7 py-6" aria-label="Main">
       <NavGroup title="Main" items={main} onNavigate={close}/>
-      <NavGroup title="Records" items={records} onNavigate={close}/>
       {isAdmin ? <NavGroup title="Founder" items={founder} onNavigate={close}/> : null}
       <NavGroup title="Settings" items={settings} onNavigate={close}/>
     </nav>);

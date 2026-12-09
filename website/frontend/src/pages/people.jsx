@@ -6,20 +6,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader, Stat, StatRow } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
-import { CheckCircleIcon, LockIcon, PlusIcon, UsersIcon } from "@/components/ui/icons";
+import { CheckCircleIcon, DownloadIcon, LockIcon, PlusIcon, UsersIcon } from "@/components/ui/icons";
 import { Count } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
 import { PasswordStrength } from "@/components/ui/password";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { ApiError, api } from "@/lib/api";
+import { ApiError, api, download, query } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 export default function PeoplePage() {
     return (<AdminOnly>
       <People />
     </AdminOnly>);
 }
-function PersonRow({ person, isMe, onReset, onToggle, }) {
+function PersonRow({ person, isMe, downloading, onDownload, onReset, onToggle, }) {
     const role = person.role === "admin" ? "Founder · sees everyone" : "Employee · own bills only";
     const work = [person.designation, person.reporting_manager ? `reports to ${person.reporting_manager}` : ""].filter(Boolean).join(", ");
     return (<li className={`flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center ${person.is_active ? "" : "bg-sunken/40"}`}>
@@ -37,7 +37,15 @@ function PersonRow({ person, isMe, onReset, onToggle, }) {
         <p className="truncate">{work || <span className="text-subtle">No designation</span>}</p>
         <p className={`truncate text-xs ${person.is_active ? "text-muted" : "text-danger"}`}>{person.is_active ? role : "Deactivated · cannot sign in"}</p>
       </div>
-      <div className="flex shrink-0 gap-1 sm:justify-end">
+      <div className="flex shrink-0 flex-wrap gap-1 sm:justify-end">
+        <Button type="button" variant="secondary" size="sm" className="h-9" disabled={downloading !== null} onClick={() => onDownload("excel")}>
+          <DownloadIcon width={14} height={14}/>
+          {downloading === "excel" ? "…" : "Excel"}
+        </Button>
+        <Button type="button" variant="secondary" size="sm" className="h-9" disabled={downloading !== null} onClick={() => onDownload("json")}>
+          <DownloadIcon width={14} height={14}/>
+          {downloading === "json" ? "…" : "JSON"}
+        </Button>
         <Button type="button" variant="ghost" className="h-9" onClick={onReset}>
           Reset password
         </Button>
@@ -58,6 +66,27 @@ function People() {
     const founders = people?.filter((p) => p.is_active && p.role === "admin").length ?? 0;
     const sorted = people ? [...people].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.full_name.localeCompare(b.full_name)) : null;
     const [pending, setPending] = useState(null);
+    const [downloading, setDownloading] = useState(null);
+    async function downloadFor(person, kind) {
+        const year = new Date().getFullYear();
+        const slug = person.full_name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "employee";
+        setDownloading({ userId: person.id, kind });
+        try {
+            const warnings = kind === "excel"
+                ? await download(`/exports/excel${query({ year, user_id: person.id })}`, `Reimbursement-${slug}-${year}.xlsx`)
+                : await download(`/exports/json${query({ user_id: person.id })}`, `XPNS-expenses-${slug}.json`);
+            if (warnings.length)
+                setMessage({ tone: "warning", text: warnings.join(" ") });
+            else
+                toast(`${kind === "excel" ? "Excel" : "JSON"} downloaded for ${person.full_name}.`);
+        }
+        catch (err) {
+            setMessage({ tone: "error", text: err instanceof ApiError ? err.message : "Download failed." });
+        }
+        finally {
+            setDownloading(null);
+        }
+    }
     async function done(text) {
         setPending(null);
         setMessage(null);
@@ -85,7 +114,7 @@ function People() {
       <Card className="overflow-hidden">
         <CardHeader title="Everyone" description="Sorted by name. Deactivated people stay listed so their bills keep a name."/>
         {sorted === null ? (<ListSkeleton />) : (<ul className="divide-y divide-line">
-            {sorted.map((p) => (<PersonRow key={p.id} person={p} isMe={p.id === me.id} onReset={() => { setPending({ kind: "reset", person: p }); }} onToggle={() => { setPending({ kind: "toggle", person: p }); }}/>))}
+            {sorted.map((p) => (<PersonRow key={p.id} person={p} isMe={p.id === me.id} downloading={downloading?.userId === p.id ? downloading.kind : null} onDownload={(kind) => { void downloadFor(p, kind); }} onReset={() => { setPending({ kind: "reset", person: p }); }} onToggle={() => { setPending({ kind: "toggle", person: p }); }}/>))}
           </ul>)}
       </Card>
 
