@@ -11,6 +11,7 @@
 import convertHeic from "heic-convert";
 import JSZip from "jszip";
 import PostalMime from "postal-mime";
+import { pdfOpens, photoOpens } from "./bill-quality.js";
 
 export const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 export const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -48,6 +49,29 @@ async function openZip(data) {
     return zip;
 }
 
+/** A bill file that is damaged and cannot be opened, so it would be useless as proof. */
+export class DamagedDocument extends Error {
+    constructor(kind) {
+        const fix = kind === "photo" ? "Take the photo again and upload it." : "Open the bill, save it again, and upload the new copy.";
+        super(`This ${kind} is damaged and cannot be opened. ${fix}`);
+        this.kind = kind;
+    }
+}
+
+/**
+ * Whether Word or Excel can open the package: it must declare its main part in
+ * [Content_Types].xml and point to it from _rels/.rels, as every file Office saves does.
+ */
+async function officeOpens(zip, mainPart) {
+    const types = await zip.file("[Content_Types].xml")?.async("string");
+    const rels = await zip.file("_rels/.rels")?.async("string");
+    if (!types || !rels)
+        return false;
+    const declared = types.includes(`PartName="/${mainPart}"`);
+    const linked = rels.includes(`Target="${mainPart}"`) || rels.includes(`Target="/${mainPart}"`);
+    return declared && linked;
+}
+
 /** The real type of the file, or null when it is not one XPNS reads. */
 export async function detectType(data) {
     if (startsWith(data, [0xff, 0xd8, 0xff]))
@@ -61,15 +85,22 @@ export async function detectType(data) {
     if (isHeic(data))
         return "image/heic";
     if (startsWith(data, [0x50, 0x4b, 0x03, 0x04])) {
+        let zip;
         try {
-            const zip = await openZip(data);
-            if (zip.file("word/document.xml"))
-                return DOCX;
-            if (zip.file("xl/workbook.xml"))
-                return XLSX;
+            zip = await openZip(data);
         }
         catch {
             return null;
+        }
+        if (zip.file("word/document.xml")) {
+            if (!(await officeOpens(zip, "word/document.xml")))
+                throw new DamagedDocument("Word file");
+            return DOCX;
+        }
+        if (zip.file("xl/workbook.xml")) {
+            if (!(await officeOpens(zip, "xl/workbook.xml")))
+                throw new DamagedDocument("Excel file");
+            return XLSX;
         }
         return null;
     }
@@ -88,6 +119,10 @@ export async function normalizeUpload(data, depth = 0) {
     const mime = await detectType(data);
     if (!mime)
         return null;
+    if (mime === "application/pdf" && !(await pdfOpens(data)))
+        throw new DamagedDocument("PDF");
+    if (mime.startsWith("image/") && mime !== "image/heic" && !(await photoOpens(data)))
+        throw new DamagedDocument("photo");
     if (IMAGE_TYPES.includes(mime))
         return { data, mime };
     if (mime === "image/heic") {
@@ -102,7 +137,7 @@ export async function normalizeUpload(data, depth = 0) {
             .filter((b) => b.length > 2048);
         const candidates = [];
         for (const a of attachments) {
-            const inner = await normalizeUpload(a, depth + 1);
+            const inner = await normalizeUpload(a, depth + 1).catch(() => null);
             if (inner && IMAGE_TYPES.includes(inner.mime))
                 candidates.push(inner);
         }
@@ -120,7 +155,7 @@ export async function normalizeUpload(data, depth = 0) {
             const images = [];
             for (const entry of media) {
                 const bytes = await entry.async("nodebuffer");
-                const inner = await normalizeUpload(bytes, depth + 1);
+                const inner = await normalizeUpload(bytes, depth + 1).catch(() => null);
                 if (inner && inner.mime.startsWith("image/"))
                     images.push(inner);
             }

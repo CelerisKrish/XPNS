@@ -10,16 +10,17 @@ import { me, requireAdmin } from "../middleware/auth.js";
 import { expenseFilterSchema, yearQuery } from "../schemas.js";
 import { isAdmin, targetUserId } from "../services/access.js";
 import { gstinIsValid } from "../services/checks.js";
-import { billPictures } from "../services/bill-proof.js";
-import { CapacityError, TemplateError, buildWorkbook } from "../services/excel/build.js";
-import * as storage from "../services/storage.js";
+import { CapacityError, TemplateError, buildWorkbook, formRows } from "../services/excel/build.js";
 import { IN_EXCEL, toBillLines, toOut } from "../services/expense-view.js";
+import { rowsForMonth } from "../services/excel/rows.js";
+import { buildProofPdf } from "../services/proof-pdf.js";
+import { loadHistory, loadProofs } from "../services/proof-pack.js";
 export const exportsRouter = Router();
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const filenamePart = (text) => text.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "employee";
-exportsRouter.get("/excel", async (req, res) => {
-    const user = me(res);
-    const { year, user_id } = yearQuery.parse(req.query);
+/** One person's approved and paid bills for a year, with everything shown as proof. */
+async function loadClaim(user, query) {
+    const { year, user_id } = yearQuery.parse(query);
     const owner = await db().selectFrom("users").selectAll().where("id", "=", targetUserId(user, user_id)).executeTakeFirst();
     if (!owner)
         throw notFound("Person not found.");
@@ -42,22 +43,15 @@ exportsRouter.get("/excel", async (req, res) => {
         const month = Number(a.given_on.slice(5, 7));
         advances.set(month, (advances.get(month) ?? 0) + a.amount_paise);
     }
-    // Every bill goes into the workbook as proof, as it was uploaded.
-    const proofs = new Map();
-    const receiptIds = [...new Set(rows.map((r) => r.receipt_id).filter((id) => id !== null))];
-    if (receiptIds.length) {
-        const receipts = await db().selectFrom("receipts").select(["id", "storage_key", "mime"]).where("id", "in", receiptIds).execute();
-        for (const receipt of receipts) {
-            try {
-                proofs.set(receipt.id, await billPictures(await storage.read(receipt.storage_key), receipt.mime));
-            }
-            catch {
-                proofs.set(receipt.id, { pages: [], more: 0, note: "The bill file is missing on the server." });
-            }
-        }
-    }
+    // Every bill goes into the downloads as proof, as it was uploaded, with who approved it.
+    const proofs = await loadProofs(rows);
+    const history = await loadHistory(rows.map((r) => r.id));
+    return { year, owner, rows, advances, proofs, history };
+}
+exportsRouter.get("/excel", async (req, res) => {
+    const { year, owner, rows, advances, proofs, history } = await loadClaim(me(res), req.query);
     try {
-        const result = await buildWorkbook(config().resolve(config().TEMPLATE_PATH), year, { fullName: owner.full_name, designation: owner.designation, reportingManager: owner.reporting_manager }, await toBillLines(rows), advances, proofs);
+        const result = await buildWorkbook(config().resolve(config().TEMPLATE_PATH), year, { fullName: owner.full_name, designation: owner.designation, reportingManager: owner.reporting_manager }, await toBillLines(rows), advances, proofs, history);
         res.set({
             "Content-Type": XLSX,
             "Content-Disposition": `attachment; filename="Reimbursement-${filenamePart(owner.full_name)}-${year}.xlsx"`,
@@ -73,6 +67,46 @@ exportsRouter.get("/excel", async (req, res) => {
             throw new HttpError(409, err.message);
         throw err;
     }
+});
+/** The same bills as the Excel, in one PDF that opens anywhere. */
+exportsRouter.get("/pdf", async (req, res) => {
+    const { year, owner, rows, proofs, history } = await loadClaim(me(res), req.query);
+    const lines = await toBillLines(rows);
+    let form;
+    try {
+        form = await formRows(config().resolve(config().TEMPLATE_PATH));
+    }
+    catch (err) {
+        if (err instanceof TemplateError)
+            throw new HttpError(500, err.message);
+        throw err;
+    }
+    const bills = [];
+    for (let month = 1; month <= 12; month++) {
+        const monthLines = lines.filter((l) => Number(l.billDate.slice(5, 7)) === month && Number(l.billDate.slice(0, 4)) === year);
+        if (!monthLines.length)
+            continue;
+        let grouped;
+        try {
+            grouped = rowsForMonth(monthLines, form.capacity).rows;
+        }
+        catch (err) {
+            if (err instanceof CapacityError)
+                throw new HttpError(409, err.message);
+            throw err;
+        }
+        grouped.forEach((row, offset) => {
+            for (const line of row.members)
+                bills.push({ month, row: form.firstRow + offset, line, proof: line.receiptId ? proofs.get(line.receiptId) ?? null : null, events: history.get(line.id) ?? [] });
+        });
+    }
+    const content = await buildProofPdf(year, { fullName: owner.full_name, designation: owner.designation, reportingManager: owner.reporting_manager }, bills);
+    res.set({
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="Reimbursement-bills-${filenamePart(owner.full_name)}-${year}.pdf"`,
+        "Cache-Control": "private, no-store",
+    });
+    res.send(content);
 });
 exportsRouter.get("/json", async (req, res) => {
     const user = me(res);

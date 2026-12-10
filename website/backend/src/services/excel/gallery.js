@@ -20,6 +20,11 @@ const DRAWING_TYPE = "application/vnd.openxmlformats-officedocument.drawing+xml"
 const NS_OLE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject";
 const NS_VML = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing";
 const ATTACHMENT_HEIGHT = 58;
+const CHECK_LOOK = {
+    match: { fill: "EAF6EE", line: "B9DFC6", color: "1E6B3A" },
+    mismatch: { fill: "FDECEC", line: "F2B8B5", color: "9B1C1C" },
+    unchecked: { fill: "F4F6FA", line: "D5DCE6", color: "5B6B82" },
+};
 
 /** Pixel geometry of a sheet, from its own column widths and row heights. */
 function geometry(xml) {
@@ -83,8 +88,11 @@ const paragraph = (runs) => `<a:p><a:pPr><a:spcBef><a:spcPts val="0"/></a:spcBef
 
 /**
  * Adds the gallery to one month sheet.
- * `cards`: [{ title, details: string[], pages: [{ data, ext, width, height }], note, attachment }]
- * where `attachment` ({ data, fileName, kind }) is an original file to carry inside the workbook.
+ * `cards`: [{ title, details: string[], pages: [{ data, ext, width, height }], note, attachment,
+ *   check, fingerprint }]
+ * where `attachment` ({ data, fileName, kind }) is an original file to carry inside the workbook,
+ * `check` ({ state, text }) says whether the claim matches the bill, and `fingerprint`
+ * ({ code, verified, uploadedBy, uploadedAt }) identifies the exact file that was uploaded.
  */
 export async function addGallery(book, sheet, { startCol, startRow, heading, subheading }, cards) {
     if (!cards.length)
@@ -122,8 +130,26 @@ export async function addGallery(book, sheet, { startCol, startRow, heading, sub
         const column = bottoms.indexOf(Math.min(...bottoms));
         const x = x0 + column * (CARD + GAP);
         let y = bottoms[column];
-        box(x, y, CARD, CAPTION_HEIGHT, [paragraph(run(card.title, { size: 1050, bold: true, color: "14305E" })), ...card.details.map((d) => paragraph(run(d, { size: 950, color: "5B6B82" })))], { fill: "F4F6FA" });
-        y += CAPTION_HEIGHT;
+        const caption = [paragraph(run(card.title, { size: 1050, bold: true, color: "14305E" })), ...card.details.map((d) => paragraph(run(d, { size: 950, color: "5B6B82" })))];
+        let captionHeight = CAPTION_HEIGHT;
+        if (card.fingerprint) {
+            const f = card.fingerprint;
+            caption.push(paragraph(run(`File ${f.code}  ·  uploaded ${f.uploadedAt} by ${f.uploadedBy}`, { size: 850, color: "7A8699" })));
+            captionHeight += 16;
+        }
+        box(x, y, CARD, captionHeight, caption, { fill: "F4F6FA" });
+        y += captionHeight;
+        if (card.fingerprint && !card.fingerprint.verified) {
+            box(x, y, CARD, 46, [paragraph(run("This file changed after it was uploaded. Do not accept it as proof.", { size: 950, bold: true, color: "9B1C1C" }))], { fill: "FDECEC", line: "F2B8B5", anchor: "ctr" });
+            y += 46;
+        }
+        if (card.check) {
+            const look = CHECK_LOOK[card.check.state] ?? CHECK_LOOK.unchecked;
+            const lines = Math.ceil(card.check.text.length / 58);
+            const h = 24 + lines * 15;
+            box(x, y, CARD, h, [paragraph(run(card.check.text, { size: 950, bold: card.check.state === "mismatch", color: look.color }))], { fill: look.fill, line: look.line, anchor: "ctr" });
+            y += h;
+        }
         for (const page of card.pages) {
             const scale = Math.min(CARD / page.width, MAX_PAGE_HEIGHT / page.height);
             const w = page.width * scale;

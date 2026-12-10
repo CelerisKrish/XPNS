@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { DOCX, EML, XLSX, detectType, documentText, normalizeUpload } from "../src/services/documents.js";
+import { DOCX, DamagedDocument, EML, XLSX, detectType, documentText, normalizeUpload } from "../src/services/documents.js";
 import { extractReceipt } from "../src/services/ocr/extract.js";
 import { parseBillText } from "../src/services/ocr/parse.js";
 import { closeOcrWorker } from "../src/services/ocr/tesseract.js";
@@ -17,10 +17,15 @@ const BILL_LINES = [
     "Total  2,688.00",
 ];
 
+/** The two parts every file Word or Excel saves has, so Office can open it. */
+function office(zip, mainPart, type, rel) {
+    zip.file("[Content_Types].xml", `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/${mainPart}" ContentType="${type}"/></Types>`);
+    zip.file("_rels/.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${rel}" Target="${mainPart}"/></Relationships>`);
+}
 async function docx(paragraphs, image) {
     const zip = new JSZip();
     const body = paragraphs.map((p) => `<w:p><w:r><w:t xml:space="preserve">${p.replace(/&/g, "&amp;")}</w:t></w:r></w:p>`).join("");
-    zip.file("[Content_Types].xml", "<Types/>");
+    office(zip, "word/document.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml", "officeDocument");
     zip.file("word/document.xml", `<w:document xmlns:w="w"><w:body>${body}</w:body></w:document>`);
     if (image)
         zip.file("word/media/image1.png", image);
@@ -38,7 +43,7 @@ async function xlsx(rows) {
             return `<c r="${ref}" t="s"><v>${String(strings.length - 1)}</v></c>`;
         })
         .join("")}</row>`);
-    zip.file("[Content_Types].xml", "<Types/>");
+    office(zip, "xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml", "officeDocument");
     zip.file("xl/workbook.xml", "<workbook/>");
     zip.file("xl/sharedStrings.xml", `<sst>${strings.map((s) => `<si><t>${s}</t></si>`).join("")}</sst>`);
     zip.file("xl/worksheets/sheet1.xml", `<worksheet><sheetData>${sheetRows.join("")}</sheetData></worksheet>`);
@@ -111,6 +116,12 @@ describe("file types", () => {
         expect(await detectType(await scannedPdf())).toBe("application/pdf");
         expect(await detectType(await docx(BILL_LINES))).toBe(DOCX);
         expect(await detectType(await xlsx([["Total", 10]]))).toBe(XLSX);
+    });
+    it("refuses a damaged Word or Excel file, which Office could not open", async () => {
+        const broken = new JSZip();
+        broken.file("[Content_Types].xml", "<Types/>");
+        broken.file("xl/workbook.xml", "<workbook/>");
+        await expect(detectType(await broken.generateAsync({ type: "nodebuffer" }))).rejects.toBeInstanceOf(DamagedDocument);
         expect(await detectType(eml("Total 10"))).toBe(EML);
         // An iPhone photo's header: ....ftypheic
         const heic = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypheic"), Buffer.alloc(64)]);

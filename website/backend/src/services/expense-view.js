@@ -2,6 +2,7 @@
 import { db } from "../db/database.js";
 import { MONTH_NAME, monthRange } from "../lib/dates.js";
 import { microsToString, minorToString } from "../lib/money.js";
+import { checksForReceipts } from "./bill-check.js";
 import { countRows } from "./excel/rows.js";
 export const ROW_LIMIT = 16; // bill rows per month in the company's form
 export const IN_EXCEL = ["approved", "paid"];
@@ -24,11 +25,14 @@ export async function toOut(rows) {
     const [users, trips, receipts] = await Promise.all([
         db().selectFrom("users").select(["id", "full_name"]).where("id", "in", userIds).execute(),
         tripIds.length ? db().selectFrom("trips").select(["id", "name"]).where("id", "in", tripIds).execute() : [],
-        receiptIds.length ? db().selectFrom("receipts").select(["id", "mime"]).where("id", "in", receiptIds).execute() : [],
+        receiptIds.length ? db().selectFrom("receipts").select(["id", "mime", "sha256"]).where("id", "in", receiptIds).execute() : [],
     ]);
     const userName = new Map(users.map((u) => [u.id, u.full_name]));
     const tripName = new Map(trips.map((t) => [t.id, t.name]));
     const receiptMime = new Map(receipts.map((r) => [r.id, r.mime]));
+    // The first 12 characters of the file's SHA-256: the same code printed on its proof card.
+    const checks = await checksForReceipts(receiptIds);
+    const receiptCode = new Map(receipts.map((r) => [r.id, r.sha256.slice(0, 12).toUpperCase().replace(/(.{4})(?=.)/g, "$1 ")]));
     return rows.map((e) => ({
         id: e.id,
         user_id: e.user_id,
@@ -56,6 +60,9 @@ export async function toOut(rows) {
         extraction_source: e.extraction_source,
         receipt_id: e.receipt_id,
         receipt_mime: e.receipt_id === null ? null : (receiptMime.get(e.receipt_id) ?? null),
+        receipt_fingerprint: e.receipt_id === null ? null : (receiptCode.get(e.receipt_id) ?? null),
+        // Does the claim match its own bill? { state: match | mismatch | unchecked, text }
+        bill_check: e.receipt_id === null ? null : (checks.get(e.receipt_id) ?? null),
         split_group: e.split_group,
         possible_duplicate_of: e.possible_duplicate_of,
         review_note: e.review_note,

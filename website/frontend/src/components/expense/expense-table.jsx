@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { BillCheckWord } from "@/components/expense/bill-check";
 import { StatusLabel } from "@/components/status-label";
 import { BriefcaseIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
@@ -36,9 +37,9 @@ function Flags({ expense }) {
 
 const rowDelay = (i) => ({ animationDelay: `${String(Math.min(i, 12) * 35)}ms` });
 
-export function ExpenseTable({ expenses, showOwner = false, actions, }) {
+export function ExpenseTable({ expenses, showOwner = false, showCheck = false, actions, }) {
     return (<>
-      <ul className="divide-y divide-line sm:hidden">
+      <ul className="divide-y divide-line lg:hidden">
         {expenses.map((e, i) => (<li key={e.id} className="row-in px-5 py-4" style={rowDelay(i)}>
             <div className="flex items-start justify-between gap-3">
               <Link to={`/expenses/${String(e.id)}`} className="min-w-0 font-semibold">
@@ -56,12 +57,15 @@ export function ExpenseTable({ expenses, showOwner = false, actions, }) {
             </div>
             <Flags expense={e}/>
             <div className="mt-3 flex items-center justify-between gap-3">
-              <StatusLabel status={e.status}/>
+              <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <StatusLabel status={e.status}/>
+                {showCheck && e.bill_check ? <BillCheckWord check={e.bill_check}/> : null}
+              </span>
               {actions ? actions(e) : null}
             </div>
           </li>))}
       </ul>
-      <div className="hidden overflow-x-auto sm:block">
+      <div className="hidden overflow-x-auto lg:block">
         <table className="w-full min-w-[760px] text-sm">
           <thead>
             <tr className="border-b border-line bg-sunken/70 text-left font-display text-[10.5px] font-bold uppercase tracking-[0.12em] text-subtle">
@@ -71,6 +75,7 @@ export function ExpenseTable({ expenses, showOwner = false, actions, }) {
               <th className="px-4 py-3">Category</th>
               <th className="px-4 py-3">Trip</th>
               <th className="px-4 py-3 text-right">Amount</th>
+              {showCheck ? <th className="px-4 py-3" title="Does the claim match the bill?">Bill check</th> : null}
               <th className="px-4 py-3">Status</th>
               {actions ? <th className="px-4 py-3"/> : null}
             </tr>
@@ -99,6 +104,9 @@ export function ExpenseTable({ expenses, showOwner = false, actions, }) {
                   <Money value={e.amount_inr}/>
                   {e.currency !== "INR" ? (<span className="block text-xs font-normal text-muted">{formatMoney(e.amount_original, e.currency)}</span>) : null}
                 </td>
+                {showCheck ? (<td className="whitespace-nowrap px-4 py-4">
+                    <BillCheckWord check={e.bill_check}/>
+                  </td>) : null}
                 <td className="whitespace-nowrap px-4 py-4">
                   <StatusLabel status={e.status}/>
                 </td>

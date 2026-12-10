@@ -139,6 +139,10 @@ export default function NewExpensePage() {
     }, [readingPreview]);
     /** Several bills chosen at once are read one after another; each is checked before the next. */
     const [waiting, setWaiting] = useState([]);
+    /** An uploaded photo that looks blurry or tiny: retake it, or read it anyway. */
+    const [quality, setQuality] = useState(null);
+    /** What the last error was about, so its buttons offer the right fix. */
+    const [errorIsPhoto, setErrorIsPhoto] = useState(false);
     function handleFiles(list) {
         const files = Array.from(list ?? []);
         if (!files.length)
@@ -158,6 +162,8 @@ export default function NewExpensePage() {
     async function handleFile(file) {
         setError(null);
         setInfo(null);
+        setQuality(null);
+        setErrorIsPhoto(file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name));
         if (!EXTENSIONS.test(file.name) && !SHOWABLE.includes(file.type)) {
             setError(`${file.name}: use a photo (JPG, PNG, WebP, HEIC), a PDF, a Word or Excel file, or an email (.eml).`);
             setStep("pick");
@@ -199,6 +205,16 @@ export default function NewExpensePage() {
             setStep("pick");
             return;
         }
+        if (receipt.quality_warning) {
+            setQuality({ receipt, warning: receipt.quality_warning });
+            setStep("quality");
+            return;
+        }
+        await readReceipt(receipt);
+    }
+    async function readReceipt(receipt) {
+        setQuality(null);
+        setStep("reading");
         let extraction = EMPTY;
         let gate = null;
         let source = "manual";
@@ -318,6 +334,14 @@ export default function NewExpensePage() {
             </div>
             {error ? (<div className="mt-6 w-full max-w-md text-left">
                 <Notice tone="error">{error}</Notice>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {errorIsPhoto ? (<Button type="button" size="sm" onClick={() => cameraInput.current?.click()}>
+                      <CameraIcon width={14} height={14}/> Take it again
+                    </Button>) : null}
+                  <Button type="button" size="sm" variant={errorIsPhoto ? "secondary" : "primary"} onClick={() => fileInput.current?.click()}>
+                    Choose another file
+                  </Button>
+                </div>
               </div>) : null}
             {waiting.length ? (<div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm">
                 <span className="text-muted">{waiting.length} more {waiting.length === 1 ? "bill" : "bills"} waiting.</span>
@@ -347,9 +371,29 @@ export default function NewExpensePage() {
             </button>
           </div>
 
-          <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }}/>
-          <input ref={fileInput} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }}/>
         </div>) : null}
+
+      <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }}/>
+      <input ref={fileInput} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }}/>
+
+      {step === "quality" && quality ? (<Card className="flex flex-col items-center gap-8 px-6 py-10 sm:flex-row sm:justify-center sm:gap-12">
+          <div className="h-[260px] w-[190px] shrink-0 overflow-hidden rounded-lg border border-line bg-sunken">
+            {readingPreview ? (<img src={readingPreview} alt="The photo just taken" className="size-full object-cover"/>) : (<img src={`/api/receipts/${String(quality.receipt.id)}/file`} alt="The photo just taken" className="size-full object-cover"/>)}
+          </div>
+          <div className="max-w-sm text-center sm:text-left">
+            <p className="text-base font-semibold tracking-[-0.01em]">Check this photo first</p>
+            <p className="mt-1.5 text-sm text-muted">{quality.warning}</p>
+            <p className="mt-1.5 text-sm text-muted">The founder approves from this photo, and it goes into the Excel as it is.</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2 sm:justify-start">
+              <Button type="button" onClick={() => { setQuality(null); setStep("pick"); cameraInput.current?.click(); }}>
+                <CameraIcon /> Retake photo
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => void readReceipt(quality.receipt)}>
+                Use this photo
+              </Button>
+            </div>
+          </div>
+        </Card>) : null}
 
       {step === "reading" ? (<Card className="flex flex-col items-center gap-8 px-6 py-12 sm:flex-row sm:justify-center sm:gap-12">
           <div className="relative h-[260px] w-[190px] overflow-hidden rounded-lg border border-line bg-sunken">

@@ -9,7 +9,7 @@ import { monthRange, nowISO } from "../lib/dates.js";
 import { HttpError, badRequest, conflict, notFound } from "../lib/errors.js";
 import { minorToString, toInrPaise } from "../lib/money.js";
 import { me, requireAdmin } from "../middleware/auth.js";
-import { expenseCreateSchema, expenseFilterSchema, expenseUpdateSchema, fxQuery, paidSchema, reviewSchema, yearQuery } from "../schemas.js";
+import { expenseCreateSchema, expenseFilterSchema, expenseUpdateSchema, fxQuery, paidSchema, reopenSchema, reviewSchema, yearQuery } from "../schemas.js";
 import { ensureCanView, isAdmin, targetUserId } from "../services/access.js";
 import { taxWarnings } from "../services/checks.js";
 import { findSimilar, receiptAlreadyUsed } from "../services/duplicates.js";
@@ -18,7 +18,9 @@ import { ROW_LIMIT, monthRowWarning, toBillLines, toOut } from "../services/expe
 import { RateUnavailable, rateToInr } from "../services/fx.js";
 import { CloudUnavailable, cloudConfigured, extract, remainingToday } from "../services/gemini.js";
 import { extractReceipt } from "../services/ocr/extract.js";
-import { TEXT_DOCUMENTS, normalizeUpload } from "../services/documents.js";
+import { photoWarning } from "../services/bill-quality.js";
+import { billPictures } from "../services/bill-proof.js";
+import { DamagedDocument, TEXT_DOCUMENTS, normalizeUpload } from "../services/documents.js";
 import { pdfText } from "../services/pdf.js";
 import * as storage from "../services/storage.js";
 export const expensesRouter = Router();
@@ -85,7 +87,9 @@ expensesRouter.post("/receipts", upload.single("file"), async (req, res) => {
     try {
         kept = await normalizeUpload(file.buffer);
     }
-    catch {
+    catch (error) {
+        if (error instanceof DamagedDocument)
+            throw new HttpError(422, error.message);
         kept = null;
     }
     if (!kept || !(kept.mime in storage.ALLOWED_TYPES))
@@ -105,6 +109,7 @@ expensesRouter.post("/receipts", upload.single("file"), async (req, res) => {
         sha256,
         created_at: receipt.created_at,
         duplicate_warning: duplicate ? "This exact file was already submitted. It cannot be claimed twice." : null,
+        quality_warning: mime.startsWith("image/") ? await photoWarning(kept.data).catch(() => null) : null,
         // Text layer of digital PDFs, read here; it is returned to the uploader only and not logged.
         pdf_text: mime === "application/pdf" ? await pdfText(kept.data) : null,
         cloud_available: cloudConfigured() && (await remainingToday()) > 0,
@@ -120,6 +125,18 @@ expensesRouter.get("/receipts/:id/file", async (req, res) => {
     if (TEXT_DOCUMENTS.includes(receipt.mime))
         res.attachment(`bill-${String(receipt.id)}${storage.ALLOWED_TYPES[receipt.mime] ?? ""}`);
     res.send(await storage.read(receipt.storage_key));
+});
+/** The bill as it will appear in the Excel and the PDF (first page), for the preview at upload. */
+expensesRouter.get("/receipts/:id/preview", async (req, res) => {
+    const receipt = await db().selectFrom("receipts").selectAll().where("id", "=", idParam.parse(req.params.id)).executeTakeFirst();
+    if (!receipt)
+        throw notFound();
+    ensureCanView(me(res), receipt.user_id);
+    const first = (await billPictures(await storage.read(receipt.storage_key), receipt.mime)).pages[0];
+    if (!first)
+        throw notFound("This bill has no picture to show.");
+    res.set({ "Content-Type": first.ext === "png" ? "image/png" : "image/jpeg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
+    res.send(first.data);
 });
 expensesRouter.post("/receipts/:id/extract", async (req, res) => {
     const receipt = await db().selectFrom("receipts").selectAll().where("id", "=", idParam.parse(req.params.id)).executeTakeFirst();
@@ -400,6 +417,28 @@ expensesRouter.post("/expenses/:id/review", requireAdmin, async (req, res) => {
     const { action, note } = reviewSchema.parse(req.body);
     const to = action === "approve" ? "approved" : action === "reject" ? "rejected" : "sent_back";
     await setStatus(expense, admin, to, note, { review_note: note, reviewed_at: nowISO() });
+    res.json(await one(expense.id));
+});
+/**
+ * Reopens an approved bill that is not paid yet, so a mistake can be fixed. The reason is recorded
+ * first (the database refuses to unlock the bill otherwise) and the bill goes back to "waiting".
+ */
+expensesRouter.post("/expenses/:id/reopen", requireAdmin, async (req, res) => {
+    const admin = me(res);
+    const expense = await getExpense(idParam.parse(req.params.id), admin);
+    if (expense.status === "paid")
+        throw conflict("This bill is already paid, so it stays locked.");
+    if (expense.status !== "approved")
+        throw conflict("Only approved bills can be reopened.");
+    const { reason } = reopenSchema.parse(req.body);
+    const now = nowISO();
+    await db().transaction().execute(async (trx) => {
+        await trx
+            .insertInto("status_events")
+            .values({ expense_id: expense.id, actor_id: admin.id, from_status: "approved", to_status: "reopened", note: reason, created_at: now })
+            .execute();
+        await trx.updateTable("expenses").set({ status: "submitted", reviewed_at: null, review_note: "", updated_at: now }).where("id", "=", expense.id).execute();
+    });
     res.json(await one(expense.id));
 });
 expensesRouter.post("/expenses/:id/paid", requireAdmin, async (req, res) => {

@@ -2,7 +2,9 @@
 import fs from "node:fs/promises";
 import { CATEGORIES, CATEGORY_HEADERS } from "../../categories.js";
 import { MONTH_ABBR, MONTH_NAME, daysInMonth } from "../../lib/dates.js";
+import { istTime } from "../proof-pack.js";
 import { addGallery, finishGalleries, galleryColumn } from "./gallery.js";
+import { addHistorySheet } from "./history-sheet.js";
 import { CapacityError, rowsForMonth } from "./rows.js";
 import { cellRef, dateSerial, Workbook } from "./xlsx.js";
 export class TemplateError extends Error {
@@ -143,17 +145,46 @@ function proofCards(rows, firstRow, proofs) {
                     : null,
                 note: !line.receiptId
                     ? "No bill: entered by hand (Bills Available: No)."
-                    : proof?.note ?? (proof?.more ? `${String(proof.more)} more page${proof.more === 1 ? "" : "s"} in the bill on XPNS.` : null),
+                    : proof?.note ?? (proof?.more ? `${String(proof.more)} more page${proof.more === 1 ? "" : "s"}: open the original PDF below.` : null),
+                check: line.receiptId ? proof?.checks?.get(line.id) ?? null : null,
+                fingerprint: line.receiptId ? proof?.fingerprint ?? null : null,
             });
         }
     });
     return cards;
 }
+const STEP = { submitted: "Submitted", approved: "Approved", paid: "Paid", sent_back: "Sent back", rejected: "Rejected", reopened: "Reopened" };
+const when = (event) => (event ? `${istTime(event.at)}  ·  ${event.by}` : "");
+/** One line of the Approvals sheet. */
+function historyEntry(month, year, row, line, proof, events) {
+    const last = (to) => [...events].reverse().find((e) => e.to === to) ?? null;
+    const paid = last("paid");
+    const notes = events
+        .filter((e) => e.note && e.to !== "paid")
+        .map((e) => `${STEP[e.to] ?? e.to}: ${e.note}`);
+    if (proof?.fingerprint && !proof.fingerprint.verified)
+        notes.unshift("The stored file changed after upload. Do not accept it as proof.");
+    return {
+        month: `${MONTH_ABBR[month - 1] ?? ""} ${String(year)}`,
+        row,
+        billDate: longDate(line.billDate),
+        paidTo: line.paidTo,
+        amountInr: line.amountPaise / 100,
+        file: !line.receiptId ? "No bill (entered by hand)" : proof?.fingerprint ? proof.fingerprint.code : "Missing on the server",
+        check: line.receiptId ? proof?.checks?.get(line.id)?.text ?? "" : "",
+        submitted: when(last("submitted")),
+        approved: when(last("approved")),
+        paid: paid ? `${when(paid)}${paid.note ? `  ·  ref ${paid.note}` : ""}` : "",
+        notes: notes.join(" | "),
+    };
+}
 /**
  * `proofs` (optional): receipt id -> pictures of that bill. When given, every month gets a
  * gallery of its bills beside the form, as proof of each expense.
+ * `history` (optional): expense id -> status events. When given, an "Approvals" sheet lists
+ * who submitted, approved and paid each bill.
  */
-export async function buildWorkbook(templatePath, year, header, lines, advancesByMonth, proofs = null) {
+export async function buildWorkbook(templatePath, year, header, lines, advancesByMonth, proofs = null, history = null) {
     let data;
     try {
         data = await fs.readFile(templatePath);
@@ -172,6 +203,7 @@ export async function buildWorkbook(templatePath, year, header, lines, advancesB
         byMonth.set(month, [...(byMonth.get(month) ?? []), line]);
     }
     const warnings = [];
+    const approvals = [];
     let latestSubmission = null;
     for (const [month, sheet] of sheets) {
         const layout = detectLayout(sheet);
@@ -222,6 +254,12 @@ export async function buildWorkbook(templatePath, year, header, lines, advancesB
         const abbr = MONTH_ABBR[month - 1] ?? "";
         fillHeader(sheet, header, `1-${abbr}-${year} to ${daysInMonth(year, month)}-${abbr}-${year}`, submitted ?? null);
         sheet.clearCachedFormulaValues();
+        if (history) {
+            rows.forEach((row, offset) => {
+                for (const line of row.members)
+                    approvals.push(historyEntry(month, year, layout.firstRow + offset, line, line.receiptId ? proofs?.get(line.receiptId) : null, history.get(line.id) ?? []));
+            });
+        }
         if (proofs && rows.length) {
             const cards = proofCards(rows, layout.firstRow, proofs);
             const attached = cards.filter((c) => c.pages.length).length;
@@ -239,7 +277,26 @@ export async function buildWorkbook(templatePath, year, header, lines, advancesB
         fillHeader(sheet, header, `1-Jan-${year} to 31-Dec-${year}`, latestSubmission);
         sheet.clearCachedFormulaValues();
     }
+    if (history) {
+        await addHistorySheet(book, {
+            title: `Approval history  ·  ${header.fullName}  ·  ${String(year)}`,
+            subtitle: `Every bill in this workbook, the form row it is on, its file fingerprint and who signed it off. Times are IST. Made by XPNS on ${istTime(new Date().toISOString())}.`,
+        }, approvals);
+    }
     await finishGalleries(book);
     return { content: await book.toBuffer(), warnings };
+}
+/** Where the form's bill rows start and how many it holds, read from the template itself. */
+export async function formRows(templatePath) {
+    let data;
+    try {
+        data = await fs.readFile(templatePath);
+    }
+    catch {
+        throw new TemplateError("The reimbursement template is missing on the server (backend/templates).");
+    }
+    const sheets = monthSheets(await Workbook.load(data));
+    const layout = detectLayout(sheets.get(1));
+    return { firstRow: layout.firstRow, capacity: layout.lastRow - layout.firstRow + 1 };
 }
 export { CapacityError };

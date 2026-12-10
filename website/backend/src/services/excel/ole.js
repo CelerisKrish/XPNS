@@ -68,14 +68,14 @@ export function packageObject(data, fileName) {
 const escapeSvg = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 /** The card shown for the attached file: what it is, and that a double-click opens it. */
 export async function attachmentCard(fileName, kind, width = 720, height = 116) {
-    const badge = { "Word file": "DOCX", "Excel file": "XLSX", Email: "EML" }[kind] ?? "FILE";
-    const colour = { DOCX: "#2b579a", XLSX: "#217346", EML: "#0f6cbd" }[badge] ?? "#14305e";
+    const badge = { "Word file": "DOCX", "Excel file": "XLSX", Email: "EML", PDF: "PDF" }[kind] ?? "FILE";
+    const colour = { DOCX: "#2b579a", XLSX: "#217346", EML: "#0f6cbd", PDF: "#b3261e" }[badge] ?? "#14305e";
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}">
   <rect x="1" y="1" width="${String(width - 2)}" height="${String(height - 2)}" rx="10" fill="#ffffff" stroke="#c9d3e0" stroke-width="2"/>
   <rect x="24" y="22" width="60" height="72" rx="8" fill="${colour}"/>
   <text x="54" y="66" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff">${badge}</text>
   <text x="108" y="50" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="25" font-weight="600" fill="#14305e">${escapeSvg(fileName)}</text>
-  <text x="108" y="84" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#5b6b82">Original ${escapeSvg(kind.toLowerCase())}, as uploaded. Double-click to open.</text>
+  <text x="108" y="84" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#5b6b82">Original ${escapeSvg(kind === "PDF" ? kind : kind.toLowerCase())}, as uploaded. Double-click to open.</text>
 </svg>`;
     return sharp(Buffer.from(svg)).png().toBuffer();
 }

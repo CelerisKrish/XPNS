@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader, Stat, StatRow } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
-import { CheckCircleIcon, DownloadIcon, LockIcon, PlusIcon, UsersIcon, WalletIcon } from "@/components/ui/icons";
+import { Menu } from "@/components/ui/menu";
+import { CheckCircleIcon, DownloadIcon, LockIcon, PlusIcon, UsersIcon } from "@/components/ui/icons";
 import { Count, Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
 import { PasswordStrength } from "@/components/ui/password";
@@ -23,7 +24,7 @@ export default function PeoplePage() {
 function PersonRow({ person, isMe, downloading, onDownload, onAdvance, onReset, onToggle, }) {
     const role = person.role === "admin" ? "Founder · sees everyone" : "Employee · own bills only";
     const work = [person.designation, person.reporting_manager ? `reports to ${person.reporting_manager}` : ""].filter(Boolean).join(", ");
-    return (<li className={`flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center ${person.is_active ? "" : "bg-sunken/40"}`}>
+    return (<li className={`flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:gap-4 ${person.is_active ? "" : "bg-sunken/40"}`}>
       <div className="flex min-w-0 flex-1 items-center gap-3.5">
         <Avatar name={person.full_name} size={38} muted={!person.is_active}/>
         <div className="min-w-0">
@@ -34,29 +35,25 @@ function PersonRow({ person, isMe, downloading, onDownload, onAdvance, onReset, 
           <p className="truncate text-sm text-muted">{person.email}</p>
         </div>
       </div>
-      <div className="min-w-0 text-sm sm:w-64">
+      <div className="min-w-0 text-sm md:w-56 lg:w-64">
         <p className="truncate">{work || <span className="text-subtle">No designation</span>}</p>
         <p className={`truncate text-xs ${person.is_active ? "text-muted" : "text-danger"}`}>{person.is_active ? role : "Deactivated · cannot sign in"}</p>
       </div>
-      <div className="flex shrink-0 flex-wrap gap-1 sm:justify-end">
-        <Button type="button" variant="secondary" size="sm" className="h-9" disabled={downloading !== null} onClick={() => onDownload("excel")}>
+      <div className="flex shrink-0 flex-wrap gap-1.5 md:justify-end">
+        <Button type="button" variant="secondary" size="sm" className="h-9" disabled={downloading !== null} title="The company form, every bill attached" onClick={() => onDownload("excel")}>
           <DownloadIcon width={14} height={14}/>
           {downloading === "excel" ? "…" : "Excel"}
         </Button>
-        <Button type="button" variant="secondary" size="sm" className="h-9" disabled={downloading !== null} onClick={() => onDownload("json")}>
+        <Button type="button" variant="secondary" size="sm" className="h-9" disabled={downloading !== null} title="To share or print: a page per bill" onClick={() => onDownload("pdf")}>
           <DownloadIcon width={14} height={14}/>
-          {downloading === "json" ? "…" : "JSON"}
+          {downloading === "pdf" ? "…" : "PDF"}
         </Button>
-        <Button type="button" variant="secondary" size="sm" className="h-9" onClick={onAdvance}>
-          <WalletIcon width={14} height={14}/>
-          Advance
-        </Button>
-        <Button type="button" variant="ghost" className="h-9" onClick={onReset}>
-          Reset password
-        </Button>
-        {!isMe ? (<Button type="button" variant={person.is_active ? "danger" : "secondary"} className="h-9" onClick={onToggle}>
-            {person.is_active ? "Deactivate" : "Reactivate"}
-          </Button>) : null}
+        <Menu label="More" items={[
+            { label: "Cash advance", hint: "Subtracted in their Excel", onSelect: onAdvance },
+            { label: "Download JSON", hint: "Raw data for accounting software", disabled: downloading !== null, onSelect: () => onDownload("json") },
+            { label: "Reset password", hint: "Signs them out everywhere", onSelect: onReset },
+            ...(isMe ? [] : [{ label: person.is_active ? "Deactivate" : "Reactivate", hint: person.is_active ? "They can no longer sign in" : "They can sign in again", danger: person.is_active, onSelect: onToggle }]),
+        ]}/>
       </div>
     </li>);
 }
@@ -79,11 +76,17 @@ function People() {
         try {
             const warnings = kind === "excel"
                 ? await download(`/exports/excel${query({ year, user_id: person.id })}`, `Reimbursement-${slug}-${year}.xlsx`)
-                : await download(`/exports/json${query({ user_id: person.id })}`, `XPNS-expenses-${slug}.json`);
+                : kind === "pdf"
+                    ? await download(`/exports/pdf${query({ year, user_id: person.id })}`, `Reimbursement-bills-${slug}-${year}.pdf`)
+                    : await download(`/exports/json${query({ user_id: person.id })}`, `XPNS-expenses-${slug}.json`);
             if (warnings.length)
                 setMessage({ tone: "warning", text: warnings.join(" ") });
             else
-                toast(kind === "excel" ? `Excel downloaded for ${person.full_name}, with every bill attached.` : `JSON downloaded for ${person.full_name}.`);
+                toast(kind === "excel"
+                    ? `Excel downloaded for ${person.full_name}, with every bill attached.`
+                    : kind === "pdf"
+                        ? `PDF downloaded for ${person.full_name}, with a page for every bill.`
+                        : `JSON downloaded for ${person.full_name}.`);
         }
         catch (err) {
             setMessage({ tone: "error", text: err instanceof ApiError ? err.message : "Download failed." });

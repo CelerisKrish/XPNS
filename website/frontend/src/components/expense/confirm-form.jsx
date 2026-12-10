@@ -7,7 +7,7 @@ import { Card, CardHeader, FormSection } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { ApiError, api, query } from "@/lib/api";
-import { CURRENCIES, formatINR, formatMoney, todayISO } from "@/lib/format";
+import { CURRENCIES, formatDate, formatINR, formatMoney, todayISO } from "@/lib/format";
 import { gstinIsValid, toCents } from "@/lib/ocr/checks";
 import { CategorySelect } from "./category-select";
 import { ReceiptPreview } from "./receipt-preview";
@@ -82,6 +82,13 @@ export function ConfirmForm({ prefill, onCancel, onNext = null, waiting = 0, }) 
     const totalCents = lines.reduce((sum, l) => sum + (toCents(l.amount) ?? 0), 0);
     const readTotal = toCents(x.total);
     const totalDiffers = readTotal !== null && totalCents !== readTotal && lines.length > 1;
+    // What the bill itself says, shown under a field the person changed, so a slip is caught here.
+    const billSaysAmount = readTotal !== null && lines.length === 1 && toCents(lines[0]?.amount) !== readTotal
+        ? <span className="font-medium text-[#b45f08]">Bill says {formatMoney(readTotal / 100, currency)}</span>
+        : undefined;
+    const billSaysDate = x.bill_date && billDate !== x.bill_date
+        ? <span className="font-medium text-[#b45f08]">Bill says {formatDate(x.bill_date)}</span>
+        : undefined;
     const inrTotal = currency === "INR" ? totalCents / 100 : (totalCents / 100) * Number(fxRate || 0);
     const gstinProblem = gstin && !gstinIsValid(gstin) ? "This GSTIN does not pass its check digit. Compare it with the bill." : null;
     const sourceNote = useMemo(() => {
@@ -197,6 +204,7 @@ export function ConfirmForm({ prefill, onCancel, onNext = null, waiting = 0, }) 
         {prefill.cloudNote ? <Notice tone="warning">{prefill.cloudNote}</Notice> : null}
         {memoryNote ? <Notice tone="info">{memoryNote}</Notice> : null}
         {prefill.receipt?.duplicate_warning ? <Notice tone="error">{prefill.receipt.duplicate_warning}</Notice> : null}
+        {prefill.receipt?.quality_warning ? <Notice tone="warning">{prefill.receipt.quality_warning}</Notice> : null}
         {prefill.gate ? (<details className="group rounded-xl border border-line bg-surface text-sm shadow-card" open={!prefill.gate.passed}>
             <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 font-medium [&::-webkit-details-marker]:hidden">
               What XPNS checked
@@ -231,7 +239,7 @@ export function ConfirmForm({ prefill, onCancel, onNext = null, waiting = 0, }) 
               <Field label="Trip *">
                 <TripInput userId={user.id} value={tripName} onChange={setTripName}/>
               </Field>
-              <Field label="Bill date">
+              <Field label="Bill date" hint={billSaysDate}>
                 <Input type="date" required max={todayISO()} value={billDate} onChange={(e) => { setBillDate(e.target.value); }}/>
               </Field>
               <Field label="Paid to" hint="The shop, hotel or person paid.">
@@ -270,7 +278,7 @@ export function ConfirmForm({ prefill, onCancel, onNext = null, waiting = 0, }) 
                   <Field label="Category">
                     <CategorySelect value={line.category} onChange={(category) => { updateLine(index, { category }); }}/>
                   </Field>
-                  <Field label={`Amount (${currency})`}>
+                  <Field label={`Amount (${currency})`} hint={billSaysAmount}>
                     <Input type="number" inputMode="decimal" step="0.01" min="0.01" required value={line.amount} onChange={(e) => { updateLine(index, { amount: e.target.value }); }}/>
                   </Field>
                   {lines.length > 1 ? (<Button type="button" variant="ghost" onClick={() => { setLines((l) => l.filter((_, i) => i !== index)); }}>

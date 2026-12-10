@@ -136,6 +136,7 @@ export const expenseUpdateSchema = z.object({
 export const reviewSchema = z
     .object({ action: z.enum(["approve", "reject", "send_back"]), note: text(500).default("") })
     .refine((r) => r.action === "approve" || r.note.length > 0, "Add a note so the employee knows why.");
+export const reopenSchema = z.object({ reason: z.string().trim().min(5, "Say why the bill is reopened (at least 5 characters).").max(500) });
 export const paidSchema = z.object({ paid_at: isoDate, payment_reference: text(100).default("") });
 const optionalId = id.optional();
 export const expenseFilterSchema = z.object({

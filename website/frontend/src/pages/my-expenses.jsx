@@ -187,11 +187,17 @@ export default function MyExpensesPage() {
         try {
             const warnings = kind === "excel"
                 ? await download(`/exports/excel${query({ year })}`, `Reimbursement-${year}.xlsx`)
-                : await download(`/exports/json${query({ month })}`, `XPNS-expenses-${month}.json`);
+                : kind === "pdf"
+                    ? await download(`/exports/pdf${query({ year })}`, `Reimbursement-bills-${year}.pdf`)
+                    : await download(`/exports/json${query({ month })}`, `XPNS-expenses-${month}.json`);
             if (warnings.length)
                 setWarning(warnings.join(" "));
             else
-                toast(kind === "excel" ? "Excel downloaded, with every bill attached beside its month." : "JSON downloaded.");
+                toast(kind === "excel"
+                    ? "Excel downloaded, with every bill attached beside its month."
+                    : kind === "pdf"
+                        ? "PDF downloaded, with a page for every bill."
+                        : "JSON downloaded.");
         }
         catch (err) {
             setError(err instanceof ApiError ? err.message : "Download failed.");
@@ -310,13 +316,23 @@ export default function MyExpensesPage() {
                     <button role="menuitem" type="button" onClick={() => void runDownload("excel")} className="flex w-full items-start justify-between gap-3 rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken">
                       <span>
                         Excel file
-                        <span className="block text-xs text-muted">Every bill attached beside its month</span>
+                        <span className="block text-xs text-muted">The company form, every bill attached</span>
                       </span>
                       <span className="font-mono text-xs leading-5 text-subtle">.xlsx</span>
                     </button>
-                    <button role="menuitem" type="button" onClick={() => void runDownload("json")} className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken">
-                      <span>JSON file</span>
-                      <span className="font-mono text-xs text-subtle">.json</span>
+                    <button role="menuitem" type="button" onClick={() => void runDownload("pdf")} className="flex w-full items-start justify-between gap-3 rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken">
+                      <span>
+                        PDF with every bill
+                        <span className="block text-xs text-muted">To share or print: a page per bill</span>
+                      </span>
+                      <span className="font-mono text-xs leading-5 text-subtle">.pdf</span>
+                    </button>
+                    <button role="menuitem" type="button" onClick={() => void runDownload("json")} className="flex w-full items-start justify-between gap-3 rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken">
+                      <span>
+                        JSON file
+                        <span className="block text-xs text-muted">Raw data for accounting software</span>
+                      </span>
+                      <span className="font-mono text-xs leading-5 text-subtle">.json</span>
                     </button>
                   </div>) : null}
               </div>

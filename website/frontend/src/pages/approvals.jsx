@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { AdminOnly } from "@/components/admin-only";
+import { BillCheckLine } from "@/components/expense/bill-check";
 import { ExpenseTable } from "@/components/expense/expense-table";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, Empty, PageHeader, Stat, StatRow, Tabs } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input, Select } from "@/components/ui/field";
-import { AlertIcon, CheckCircleIcon, CheckIcon, ClockIcon, DownloadIcon, SendIcon, WalletIcon } from "@/components/ui/icons";
+import { AlertIcon, CheckCircleIcon, CheckIcon, ClockIcon, DownloadIcon, EyeIcon, SendIcon, WalletIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
-import { ListSkeleton } from "@/components/ui/skeleton";
+import { Skeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { ApiError, api, download, query } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 import { weeklyTrend } from "@/lib/trend";
 import { useApi } from "@/lib/use-api";
 const TABS = [
@@ -36,6 +39,7 @@ function Approvals() {
     const [filters, setFilters] = useState({ user_id: "", date_from: "", date_to: "" });
     const [error, setError] = useState(null);
     const [approving, setApproving] = useState(null);
+    const [confirming, setConfirming] = useState(null);
     const people = useApi("/users").data ?? [];
     const scope = {
         user_id: filters.user_id || undefined,
@@ -56,8 +60,10 @@ function Approvals() {
         try {
             await api.post(`/expenses/${expense.id}/review`, { action: "approve", note: "" });
             await list.mutate();
+            setConfirming(null);
         }
         catch (err) {
+            setConfirming(null);
             setError(err instanceof ApiError ? err.message : "Could not approve.");
         }
         finally {
@@ -68,12 +74,13 @@ function Approvals() {
     const filtered = Boolean(filters.user_id || filters.date_from || filters.date_to);
     const exportParams = { ...scope, status: tab === "all" ? undefined : tab };
     return (<div>
-      <PageHeader title="Approvals" description="Every submitted bill from every person. Open a bill to see its photo before approving."/>
+      <PageHeader title="Approvals" description="Every submitted bill from every person. Bills that match their photo can be approved here; the rest open for a look first."/>
 
-      <StatRow>
+      {/* On a phone the tabs below carry the same counts, so the queue comes first. */}
+      <StatRow className="max-sm:hidden">
         {STAT_VIEWS.map((v) => {
             const { count, total, rows } = countOf(v.value);
-            return (<Stat key={v.value} icon={v.icon} tone={v.tone} label={v.label} sub={v.sub} value={<Money value={total} animate/>} foot={everything ? `${String(count)} ${count === 1 ? "bill" : "bills"}` : "Loading"} trend={weeklyTrend(rows)} active={tab === v.value} onClick={() => { setTab(v.value); }}/>);
+            return (<Stat key={v.value} icon={v.icon} tone={v.tone} label={v.label} sub={v.sub} value={everything ? <Money value={total} animate/> : <Skeleton className="mt-1 h-6 w-28"/>} foot={everything ? `${String(count)} ${count === 1 ? "bill" : "bills"}` : "Loading"} trend={weeklyTrend(rows)} active={tab === v.value} onClick={() => { setTab(v.value); }}/>);
         })}
       </StatRow>
 
@@ -106,11 +113,21 @@ function Approvals() {
 
         {list.error ? (<div className="p-4">
             <Notice tone="error">Could not load the bills.</Notice>
-          </div>) : shown === null ? (<ListSkeleton />) : shown.length === 0 ? (<Empty title={tab === "submitted" ? "Nothing waiting" : "No bills here"}>
+          </div>) : shown === null ? (<TableSkeleton />) : shown.length === 0 ? (<Empty title={tab === "submitted" ? "Nothing waiting" : "No bills here"}>
             {tab === "submitted" ? "Every submitted bill has been reviewed." : "No bills match this view."}
-          </Empty>) : (<ExpenseTable expenses={shown} showOwner actions={(e) => e.status === "submitted" && !e.possible_duplicate_of ? (<Button type="button" variant="secondary" className="h-9" busy={approving === e.id} onClick={() => void approve(e)}>
-                  <CheckIcon /> Approve
-                </Button>) : null}/>)}
+          </Empty>) : (<ExpenseTable expenses={shown} showOwner showCheck actions={(e) => {
+                if (e.status !== "submitted")
+                    return null;
+                // Approval locks the bill, so only a claim that matches its own bill is approved from the list.
+                if (!e.possible_duplicate_of && e.bill_check?.state === "match") {
+                    return (<Button type="button" variant="secondary" className="h-9" busy={approving === e.id} onClick={() => { setConfirming(e); }}>
+                      <CheckIcon /> Approve
+                    </Button>);
+                }
+                return (<ButtonLink to={`/expenses/${String(e.id)}`} variant="ghost" className="h-9">
+                    <EyeIcon /> Review
+                  </ButtonLink>);
+            }}/>)}
 
         {shown?.length ? (<div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-sunken/30 px-4 py-3 text-sm">
             <span className="text-muted tabular">
@@ -123,5 +140,11 @@ function Approvals() {
             </Button>
           </div>) : null}
       </Card>
+
+      {confirming ? (<Dialog title={`Approve ${confirming.owner_name}'s bill from ${confirming.paid_to}?`} description={<>
+              <Money value={confirming.amount_inr}/> · {formatDate(confirming.bill_date)}. Approving locks this bill and its file. You can reopen it with a reason until it is paid.
+            </>} confirm="Approve" busy={approving === confirming.id} onConfirm={() => approve(confirming)} onClose={() => { setConfirming(null); }}>
+          <BillCheckLine check={confirming.bill_check}/>
+        </Dialog>) : null}
     </div>);
 }

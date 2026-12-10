@@ -1,6 +1,11 @@
 import request from "supertest";
+import sharp from "sharp";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Workbook } from "../src/services/excel/xlsx.js";
+import { db } from "../src/db/database.js";
+import fs from "node:fs/promises";
+import { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
+import { pathFor } from "../src/services/storage.js";
 import { PASSWORD, PNG, TODAY, agentFor, expenseBody, getApp, resetDb, upload } from "./helpers.js";
 const binary = (res, cb) => {
     const chunks = [];
@@ -118,6 +123,12 @@ describe("workflow", () => {
         }
         const paid = await founder.post(`/api/expenses/${String(room.id)}/paid`).send({ paid_at: TODAY, payment_reference: "UTR1" });
         expect(paid.body.status).toBe("paid");
+        // Once approved, the claim and its bill are locked: by the API and by the database.
+        expect((await asha.put(`/api/expenses/${String(food.id)}`).send({ ...expenseBody(), amount_original: "1.00" })).status).toBe(409);
+        await expect(db().updateTable("expenses").set({ amount_inr_paise: 1 }).where("id", "=", food.id).execute()).rejects.toThrow(/locked/);
+        await expect(db().updateTable("expenses").set({ status: "draft" }).where("id", "=", food.id).execute()).rejects.toThrow(/locked/);
+        await expect(db().updateTable("receipts").set({ storage_key: "swapped" }).where("id", "=", receiptId).execute()).rejects.toThrow(/locked/);
+        await expect(db().deleteFrom("receipts").where("id", "=", receiptId).execute()).rejects.toThrow(/locked/);
         const advance = { user_id: room.user_id, trip_id: trip.id, amount_inr: "1000", given_on: TODAY };
         expect((await asha.post("/api/advances").send(advance)).status).toBe(403);
         expect((await founder.post("/api/advances").send(advance)).status).toBe(201);
@@ -139,6 +150,67 @@ describe("workflow", () => {
         expect(json.expenses[0]?.gstin).toBe("27AAPFU0939F1ZV");
         const history = (await asha.get(`/api/expenses/${String(room.id)}/history`)).body;
         expect(history.map((h) => h.to)).toEqual(["submitted", "approved", "paid"]);
+        // The Approvals sheet: each bill, its form row, its file fingerprint and who signed it off.
+        const approvals = book.sheet("Approvals");
+        expect(approvals?.read("B5").value).toBe(9);
+        expect(approvals?.read("D5").value).toBe("Hotel Saffron");
+        expect(String(approvals?.read("F5").value)).toMatch(/^[0-9A-F]{4} [0-9A-F]{4} [0-9A-F]{4}$/);
+        expect(String(approvals?.read("I5").value)).toContain("Founder");
+        expect(String(approvals?.read("J5").value)).toContain("ref UTR1");
+        // The same bills in one PDF, with the original file attached exactly as uploaded.
+        const pdf = await asha.get(`/api/exports/pdf?year=${year}`).buffer(true).parse(binary);
+        expect(pdf.status).toBe(200);
+        expect(pdf.headers["content-type"]).toBe("application/pdf");
+        const doc = await PDFDocument.load(pdf.body);
+        expect(doc.getPageCount()).toBe(3); // summary + one page for each line on the bill
+        const embedded = [...doc.context.enumerateIndirectObjects()]
+            .map(([, obj]) => obj)
+            .filter((obj) => obj instanceof PDFRawStream && obj.dict.get(PDFName.of("Type"))?.toString() === "/EmbeddedFile");
+        expect(embedded).toHaveLength(1);
+        expect(Buffer.from(decodePDFRawStream(embedded[0]).decode()).equals(PNG)).toBe(true);
+        // A bill file changed on the server after upload is called out, never passed off as proof.
+        const stored = await db().selectFrom("receipts").select("storage_key").where("id", "=", receiptId).executeTakeFirstOrThrow();
+        await fs.writeFile(pathFor(stored.storage_key), Buffer.concat([PNG, Buffer.from("tampered")]));
+        const again = await asha.get(`/api/exports/excel?year=${year}`).buffer(true).parse(binary);
+        const notes = (await Workbook.load(again.body)).sheet("Approvals")?.read("K5").value;
+        expect(String(notes)).toContain("changed after upload");
+    });
+    it("lets the founder reopen an approved bill only with a reason, on the record", async () => {
+        const expense = (await create(asha, { submit: true })).expenses[0];
+        if (!expense)
+            throw new Error("no expense");
+        expect((await founder.post(`/api/expenses/${String(expense.id)}/reopen`).send({ reason: "Wrong amount" })).status).toBe(409);
+        await founder.post(`/api/expenses/${String(expense.id)}/review`).send({ action: "approve" });
+        expect((await asha.post(`/api/expenses/${String(expense.id)}/reopen`).send({ reason: "Please" })).status).toBe(403);
+        expect((await founder.post(`/api/expenses/${String(expense.id)}/reopen`).send({ reason: "" })).status).toBe(422);
+        // Without a recorded reopen, the database itself still refuses to unlock the bill.
+        await expect(db().updateTable("expenses").set({ status: "submitted" }).where("id", "=", expense.id).execute()).rejects.toThrow(/locked/);
+        const reopened = await founder.post(`/api/expenses/${String(expense.id)}/reopen`).send({ reason: "Amount typed wrong" });
+        expect(reopened.status).toBe(200);
+        expect(reopened.body.status).toBe("submitted");
+        const history = (await asha.get(`/api/expenses/${String(expense.id)}/history`)).body;
+        expect(history.at(-1)).toMatchObject({ to: "reopened", note: "Amount typed wrong", by: "Founder" });
+        // It can then be sent back and fixed; a paid bill can never be reopened.
+        expect((await founder.post(`/api/expenses/${String(expense.id)}/review`).send({ action: "send_back", note: "Fix the amount" })).status).toBe(200);
+        const fix = { trip_name: "Pune Site Visit", bill_date: TODAY, paid_to: "Vaishali Restaurant", project_client: "Celeris", category: "travel_meals", amount_original: "410.00", description: "Lunch" };
+        expect((await asha.put(`/api/expenses/${String(expense.id)}`).send(fix)).status).toBe(200);
+        await asha.post(`/api/expenses/${String(expense.id)}/submit`);
+        await founder.post(`/api/expenses/${String(expense.id)}/review`).send({ action: "approve" });
+        await founder.post(`/api/expenses/${String(expense.id)}/paid`).send({ paid_at: TODAY, payment_reference: "UTR9" });
+        expect((await founder.post(`/api/expenses/${String(expense.id)}/reopen`).send({ reason: "Too late now" })).status).toBe(409);
+    });
+    it("shows on every bill whether the claim matches the bill", async () => {
+        const email = Buffer.from(`From: demo@xpns.test\r\nSubject: Bill\r\nContent-Type: text/plain\r\n\r\nMeru Cabs Pune\r\nDate: ${TODAY.split("-").reverse().join("/")}\r\nAirport drop  850\r\nTotal  850\r\n`);
+        const receiptId = await upload(asha, email);
+        const matching = (await create(asha, { receipt_id: receiptId, lines: [{ category: "travel_domestic", amount_original: "850.00", description: "Airport" }] })).expenses[0];
+        expect(matching?.bill_check).toMatchObject({ state: "match" });
+        expect(matching?.receipt_fingerprint).toMatch(/^[0-9A-F]{4} [0-9A-F]{4} [0-9A-F]{4}$/);
+        const other = await upload(asha, Buffer.from(email.toString().replace("850\r\nTotal  850", "900\r\nTotal  900")));
+        const differing = (await create(asha, { receipt_id: other, lines: [{ category: "travel_domestic", amount_original: "850.00", description: "Airport" }] })).expenses[0];
+        expect(differing?.bill_check).toMatchObject({ state: "mismatch" });
+        expect(differing?.bill_check?.text).toContain("bill says ₹900.00, claimed ₹850.00");
+        const handTyped = (await create(asha, {})).expenses[0];
+        expect(handTyped?.bill_check).toBeNull();
     });
     it("allows edit and resubmit after send back", async () => {
         const expense = (await create(asha, { submit: true })).expenses[0];
@@ -201,6 +273,30 @@ describe("duplicates and uploads", () => {
     it("rejects a fake image", async () => {
         const res = await asha.post("/api/receipts").attach("file", Buffer.from("not an image"), { filename: "bill.png", contentType: "image/png" });
         expect(res.status).toBe(415);
+    });
+    it("refuses a damaged photo or PDF, so the proof is never unreadable", async () => {
+        const photo = await sharp({ create: { width: 800, height: 1000, channels: 3, background: "#ffffff" } }).jpeg().toBuffer();
+        const cut = await asha.post("/api/receipts").attach("file", photo.subarray(0, photo.length / 2), { filename: "bill.jpg", contentType: "image/jpeg" });
+        expect(cut.status).toBe(422);
+        expect(cut.body.detail).toContain("photo is damaged");
+        const pdf = await asha.post("/api/receipts").attach("file", Buffer.from("%PDF-1.4\nnot really a pdf"), { filename: "bill.pdf", contentType: "application/pdf" });
+        expect(pdf.status).toBe(422);
+        expect(pdf.body.detail).toContain("PDF is damaged");
+    });
+    it("warns about a blurry or tiny photo but still keeps it", async () => {
+        const lines = Array.from({ length: 30 }, (_, i) => `<text x="40" y="${String(60 + i * 36)}" font-size="28" font-family="monospace">Item ${String(i)} ........ 100.00</text>`).join("");
+        const sharpBill = await sharp({ create: { width: 900, height: 1200, channels: 3, background: "#ffffff" } })
+            .composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200">${lines}</svg>`) }])
+            .jpeg()
+            .toBuffer();
+        const clear = await asha.post("/api/receipts").attach("file", sharpBill, { filename: "clear.jpg", contentType: "image/jpeg" });
+        expect(clear.status).toBe(201);
+        expect(clear.body.quality_warning).toBeNull();
+        const blurred = await asha.post("/api/receipts").attach("file", await sharp(sharpBill).blur(6).jpeg().toBuffer(), { filename: "blur.jpg", contentType: "image/jpeg" });
+        expect(blurred.status).toBe(201);
+        expect(blurred.body.quality_warning).toContain("blurry");
+        const tiny = await asha.post("/api/receipts").attach("file", PNG, { filename: "tiny.png", contentType: "image/png" });
+        expect(tiny.body.quality_warning).toContain("very small");
     });
     it("keeps cloud reading off by default", async () => {
         const receiptId = await upload(asha);

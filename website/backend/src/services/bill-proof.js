@@ -2,7 +2,8 @@
  * The bill as the employee uploaded it, as pictures for the Excel's proof gallery.
  *
  * - Photos go in as the very same file the employee uploaded.
- * - PDFs are drawn page by page (up to three pages), exactly as they print.
+ * - PDFs are drawn page by page, every page (up to 30), exactly as they print, and the original
+ *   PDF travels with them too.
  * - Word, Excel and email bills, which have no picture of their own, are set as a printed slip
  *   of their text, and the original file itself travels with them (`original`).
  */
@@ -13,7 +14,7 @@ import sharp from "sharp";
 import { TEXT_DOCUMENTS, documentText } from "./documents.js";
 
 const WIDTH = 1100; // pixels: sharp in Excel at any zoom, small enough to keep the file light
-const MAX_PAGES = 3;
+const MAX_PAGES = 30; // a bill longer than this is shown in part; its original PDF is attached
 const require = createRequire(import.meta.url);
 const PDFJS_DIR = path.dirname(require.resolve("pdfjs-dist/package.json"));
 // pdf.js wants these as folders with a trailing "/", forward slashes even on Windows.
@@ -126,8 +127,15 @@ export async function billPictures(data, mime) {
     try {
         if (mime.startsWith("image/"))
             return { pages: [await original(data)], more: 0, note: null };
-        if (mime === "application/pdf")
-            return { ...(await pdfPages(data)), note: null };
+        if (mime === "application/pdf") {
+            const original = { data, kind: "PDF", ext: "pdf" };
+            try {
+                return { ...(await pdfPages(data)), note: null, original };
+            }
+            catch {
+                return { pages: [], more: 0, note: "This PDF could not be drawn here: open the original below.", original };
+            }
+        }
         if (TEXT_DOCUMENTS.includes(mime)) {
             const kind = LABEL[mime] ?? "Document";
             const original = { data, kind, ext: EXTENSION[mime] ?? "bin" };

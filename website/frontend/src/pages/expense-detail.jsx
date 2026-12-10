@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from "react-router";
 import { useState } from "react";
 import { useUser } from "@/components/auth";
+import { BillCheckLine } from "@/components/expense/bill-check";
 import { CategorySelect } from "@/components/expense/category-select";
 import { ReceiptPreview } from "@/components/expense/receipt-preview";
 import { TripInput } from "@/components/expense/trip-input";
@@ -10,10 +11,13 @@ import { Card, CardHeader, Detail, Details, FormFooter, PageHeader } from "@/com
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
+import { useToast } from "@/components/ui/toast";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { ApiError, api } from "@/lib/api";
-import { CATEGORY_LABEL, CURRENCIES, STATUS_LABEL, formatDate, formatINR, formatMoney, todayISO } from "@/lib/format";
+import { CATEGORY_LABEL, CURRENCIES, formatDate, formatINR, formatMoney, todayISO } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
+const STEP_LABEL = { submitted: "Submitted", approved: "Approved", paid: "Paid", sent_back: "Sent back", rejected: "Rejected", reopened: "Reopened", draft: "Draft" };
+const STEP_DOT = { approved: "border-[#2a55d6] bg-[#2a55d6]", paid: "border-[#0b8456] bg-[#0b8456]", rejected: "border-danger bg-danger", sent_back: "border-[#b45f08] bg-[#b45f08]", reopened: "border-[#b45f08] bg-surface" };
 const PAYMENT_LABEL = { upi: "UPI", cash: "Cash", card: "Card", bank_transfer: "Bank transfer", other: "Other" };
 export default function ExpensePage() {
     const { id } = useParams();
@@ -76,7 +80,9 @@ export default function ExpensePage() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div>
+          {isAdmin ? <BillCheckLine check={expense.bill_check}/> : null}
           {expense.receipt_id ? (<ReceiptPreview src={`/api/receipts/${expense.receipt_id}/file`} mime={expense.receipt_mime ?? "image/jpeg"}/>) : (<Card className="p-6 text-sm text-muted">No bill attached.</Card>)}
+          {expense.receipt_fingerprint ? <Fingerprint code={expense.receipt_fingerprint} locked={expense.status === "approved" || expense.status === "paid"}/> : null}
         </div>
 
         <div className="space-y-6">
@@ -136,19 +142,24 @@ export default function ExpensePage() {
 
           {isAdmin && expense.status === "submitted" ? <ReviewPanel expense={expense} act={act}/> : null}
           {isAdmin && expense.status === "approved" ? <PaidPanel expense={expense} act={act}/> : null}
+          {isAdmin && expense.status === "approved" ? <ReopenPanel expense={expense} act={act}/> : null}
 
           <Card>
             <CardHeader title="History"/>
             {history.length === 0 ? (<p className="px-5 py-4 text-sm text-muted">Not submitted yet.</p>) : (<ol className="space-y-4 px-5 py-5 text-sm">
                 {history.map((h, i) => (<li key={i} className="relative pl-6">
-                    <span aria-hidden="true" className={`absolute left-0 top-[5px] size-2.5 rounded-full border-2 ${i === history.length - 1 ? "border-accent bg-accent" : "border-line-strong bg-surface"}`}/>
+                    <span aria-hidden="true" className={`absolute left-0 top-[5px] size-2.5 rounded-full border-2 ${STEP_DOT[h.to] ?? "border-line-strong bg-surface"}`}/>
                     {i < history.length - 1 ? <span aria-hidden="true" className="absolute left-[4.5px] top-4 h-[calc(100%+4px)] w-px bg-line"/> : null}
-                    <span className="font-medium">{STATUS_LABEL[h.to]}</span>
-                    <span className="text-muted">
-                      {" "}
-                      by {h.by}, {new Date(h.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <span>
+                        <span className="font-medium">{STEP_LABEL[h.to] ?? h.to}</span>
+                        <span className="text-muted"> by {h.by}</span>
+                      </span>
+                      <time dateTime={h.at} className="text-xs text-muted tabular">
+                        {new Date(h.at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} IST
+                      </time>
                     </span>
-                    {h.note ? <span className="block text-muted">“{h.note}”</span> : null}
+                    {h.note ? <span className="mt-0.5 block text-muted">“{h.note}”</span> : null}
                   </li>))}
               </ol>)}
           </Card>
@@ -160,7 +171,7 @@ function ReviewPanel({ expense, act }) {
     const [note, setNote] = useState("");
     const review = (action) => act(() => api.post(`/expenses/${expense.id}/review`, { action, note }));
     return (<Card className="overflow-hidden">
-      <CardHeader title="Review" description="Check the photo against the details before deciding."/>
+      <CardHeader title="Review" description="Check the photo against the details before deciding. Approving locks the bill and its file."/>
       <div className="p-5">
         <Field label="Note to the employee" hint="Needed when rejecting or sending back.">
           <Textarea rows={2} maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }}/>
@@ -177,6 +188,57 @@ function ReviewPanel({ expense, act }) {
           Approve
         </Button>
       </FormFooter>
+    </Card>);
+}
+/** The file's code, printed on the same bill in the Excel and the PDF, with a copy button. */
+function Fingerprint({ code, locked }) {
+    const toast = useToast();
+    return (<div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted">
+      <span>
+        File <span className="font-mono text-foreground">{code}</span>
+      </span>
+      <button type="button" className="rounded px-1.5 py-0.5 font-medium text-brand-blue hover:bg-sunken" onClick={() => {
+            void navigator.clipboard.writeText(code).then(() => { toast("File code copied."); }, () => { toast("Could not copy. Select the code instead."); });
+        }}>
+        Copy
+      </button>
+      <span className="basis-full">
+        {locked ? "Locked since approval: neither this bill nor the claim can change." : "The same code is printed on this bill in the Excel and the PDF."}
+      </span>
+    </div>);
+}
+/** A wrong approval can be undone until the bill is paid, with a reason kept in the history. */
+function ReopenPanel({ expense, act }) {
+    const [open, setOpen] = useState(false);
+    const [reason, setReason] = useState("");
+    if (!open) {
+        return (<p className="px-1 text-sm text-muted">
+          Approved by mistake?{" "}
+          <button type="button" className="font-medium text-brand-blue underline-offset-2 hover:underline" onClick={() => { setOpen(true); }}>
+            Reopen this bill
+          </button>
+        </p>);
+    }
+    return (<Card className="overflow-hidden">
+      <CardHeader title="Reopen this bill" description="It goes back to Waiting so it can be sent back or fixed. Your reason is kept in the history and in the Excel."/>
+      <form onSubmit={(e) => {
+            e.preventDefault();
+            void act(() => api.post(`/expenses/${expense.id}/reopen`, { reason }));
+        }}>
+        <div className="p-5">
+          <Field label="Reason" hint="At least 5 characters, e.g. “Amount typed wrong”.">
+            <Textarea rows={2} required minLength={5} maxLength={500} value={reason} onChange={(e) => { setReason(e.target.value); }}/>
+          </Field>
+        </div>
+        <FormFooter>
+          <Button type="button" variant="ghost" onClick={() => { setOpen(false); setReason(""); }}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="danger" disabled={reason.trim().length < 5}>
+            Reopen
+          </Button>
+        </FormFooter>
+      </form>
     </Card>);
 }
 function PaidPanel({ expense, act }) {

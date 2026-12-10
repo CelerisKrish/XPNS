@@ -88,12 +88,17 @@ export function ReceiptPreview({ src, mime }) {
           Bill
           <span className="rounded bg-sunken px-1.5 py-px font-mono text-[10.5px] font-medium uppercase text-subtle ring-1 ring-inset ring-line">{document}</span>
         </figcaption>
-        <div className="flex flex-col items-center gap-3 bg-sunken/70 px-6 py-12 text-center">
-          <p className="text-sm text-muted">This bill is a {document} file. XPNS read its text; open it to compare.</p>
-          <a href={src} className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:text-brand-blue">
-            Download the {document} file
-            <ArrowRightIcon width={13} height={13}/>
-          </a>
+        <div className="max-h-[440px] overflow-y-auto bg-sunken/70 p-4 sm:max-h-[620px] sm:p-5">
+          <img src={src.replace(/\/file$/, "/preview")} alt={`The ${document} bill as it will appear in the Excel and PDF`} className="mx-auto w-full max-w-[360px] rounded-md bg-white shadow-[0_1px_2px_rgb(8_22_42/0.08),0_8px_24px_-12px_rgb(8_22_42/0.25)]"/>
+          <p className="mx-auto mt-3 max-w-[360px] text-center text-xs text-muted">
+            This is how the bill appears in the Excel and the PDF. The original {document} file is attached to both, exactly as uploaded.
+          </p>
+          <p className="mt-2 text-center">
+            <a href={src} className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:text-brand-blue">
+              Download the {document} file
+              <ArrowRightIcon width={13} height={13}/>
+            </a>
+          </p>
         </div>
       </figure>);
     }
