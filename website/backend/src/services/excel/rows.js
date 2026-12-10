@@ -53,6 +53,7 @@ function group(lines, level) {
             amountPaise: members.reduce((sum, m) => sum + m.amountPaise, 0),
             billAvailable: missing ? "No" : "Yes",
             billCount: count,
+            members,
         });
     }
     return rows.sort((a, b) => a.billDate.localeCompare(b.billDate) || categoryIndex(a.category) - categoryIndex(b.category));

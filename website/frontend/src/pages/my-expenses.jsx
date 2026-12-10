@@ -191,7 +191,7 @@ export default function MyExpensesPage() {
             if (warnings.length)
                 setWarning(warnings.join(" "));
             else
-                toast(kind === "excel" ? "Excel downloaded." : "JSON downloaded.");
+                toast(kind === "excel" ? "Excel downloaded, with every bill attached beside its month." : "JSON downloaded.");
         }
         catch (err) {
             setError(err instanceof ApiError ? err.message : "Download failed.");
@@ -306,10 +306,13 @@ export default function MyExpensesPage() {
                   <DownloadIcon width={14} height={14}/>
                   {downloading ? "Preparing…" : "Download"}
                 </Button>
-                {downloadOpen ? (<div role="menu" className="pop-in absolute right-0 top-full z-30 mt-1.5 w-48 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
-                    <button role="menuitem" type="button" onClick={() => void runDownload("excel")} className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken">
-                      <span>Excel file</span>
-                      <span className="font-mono text-xs text-subtle">.xlsx</span>
+                {downloadOpen ? (<div role="menu" className="pop-in absolute right-0 top-full z-30 mt-1.5 w-64 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
+                    <button role="menuitem" type="button" onClick={() => void runDownload("excel")} className="flex w-full items-start justify-between gap-3 rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken">
+                      <span>
+                        Excel file
+                        <span className="block text-xs text-muted">Every bill attached beside its month</span>
+                      </span>
+                      <span className="font-mono text-xs leading-5 text-subtle">.xlsx</span>
                     </button>
                     <button role="menuitem" type="button" onClick={() => void runDownload("json")} className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken">
                       <span>JSON file</span>

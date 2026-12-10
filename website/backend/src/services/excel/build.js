@@ -2,6 +2,7 @@
 import fs from "node:fs/promises";
 import { CATEGORIES, CATEGORY_HEADERS } from "../../categories.js";
 import { MONTH_ABBR, MONTH_NAME, daysInMonth } from "../../lib/dates.js";
+import { addGallery, finishGalleries, galleryColumn } from "./gallery.js";
 import { CapacityError, rowsForMonth } from "./rows.js";
 import { cellRef, dateSerial, Workbook } from "./xlsx.js";
 export class TemplateError extends Error {
@@ -117,7 +118,42 @@ async function retargetYear(book, sheets, year) {
     for (const sheet of book.sheets)
         sheet.shiftDateYears(templateYear, year);
 }
-export async function buildWorkbook(templatePath, year, header, lines, advancesByMonth) {
+const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+function longDate(iso) {
+    const [y, m, d] = iso.split("-");
+    return `${String(Number(d))} ${MONTH_ABBR[Number(m) - 1] ?? ""} ${y ?? ""}`;
+}
+const fileStem = (vendor) => vendor.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "Bill";
+/** One caption card per bill, in the order of the form's rows. */
+function proofCards(rows, firstRow, proofs) {
+    const cards = [];
+    const total = rows.reduce((n, r) => n + r.members.length, 0);
+    rows.forEach((row, offset) => {
+        for (const line of row.members) {
+            const proof = line.receiptId ? proofs.get(line.receiptId) : null;
+            cards.push({
+                title: `Row ${String(firstRow + offset)}  ·  Bill ${String(cards.length + 1)} of ${String(total)}`,
+                details: [
+                    `${longDate(line.billDate)}  ·  ${line.paidTo || "No vendor"}`,
+                    `${inr.format(line.amountPaise / 100)}  ·  ${CATEGORY_HEADERS[line.category] ?? line.category}`,
+                ],
+                pages: proof?.pages ?? [],
+                attachment: proof?.original
+                    ? { data: proof.original.data, kind: proof.original.kind, fileName: `${fileStem(line.paidTo)}-${line.billDate}.${proof.original.ext}` }
+                    : null,
+                note: !line.receiptId
+                    ? "No bill: entered by hand (Bills Available: No)."
+                    : proof?.note ?? (proof?.more ? `${String(proof.more)} more page${proof.more === 1 ? "" : "s"} in the bill on XPNS.` : null),
+            });
+        }
+    });
+    return cards;
+}
+/**
+ * `proofs` (optional): receipt id -> pictures of that bill. When given, every month gets a
+ * gallery of its bills beside the form, as proof of each expense.
+ */
+export async function buildWorkbook(templatePath, year, header, lines, advancesByMonth, proofs = null) {
     let data;
     try {
         data = await fs.readFile(templatePath);
@@ -186,6 +222,16 @@ export async function buildWorkbook(templatePath, year, header, lines, advancesB
         const abbr = MONTH_ABBR[month - 1] ?? "";
         fillHeader(sheet, header, `1-${abbr}-${year} to ${daysInMonth(year, month)}-${abbr}-${year}`, submitted ?? null);
         sheet.clearCachedFormulaValues();
+        if (proofs && rows.length) {
+            const cards = proofCards(rows, layout.firstRow, proofs);
+            const attached = cards.filter((c) => c.pages.length).length;
+            await addGallery(book, sheet, {
+                startCol: galleryColumn(sheet, layout.headerRow),
+                startRow: layout.headerRow,
+                heading: `Bills for ${MONTH_NAME[month - 1] ?? ""} ${String(year)}`,
+                subheading: `${String(cards.length)} ${cards.length === 1 ? "bill" : "bills"} · ${String(attached)} attached exactly as uploaded to XPNS`,
+            }, cards);
+        }
     }
     for (const sheet of book.sheets) {
         if ([...sheets.values()].includes(sheet) || !sheet.name.trim().toLowerCase().startsWith("consolidated"))
@@ -193,6 +239,7 @@ export async function buildWorkbook(templatePath, year, header, lines, advancesB
         fillHeader(sheet, header, `1-Jan-${year} to 31-Dec-${year}`, latestSubmission);
         sheet.clearCachedFormulaValues();
     }
+    await finishGalleries(book);
     return { content: await book.toBuffer(), warnings };
 }
 export { CapacityError };

@@ -83,7 +83,7 @@ function People() {
             if (warnings.length)
                 setMessage({ tone: "warning", text: warnings.join(" ") });
             else
-                toast(`${kind === "excel" ? "Excel" : "JSON"} downloaded for ${person.full_name}.`);
+                toast(kind === "excel" ? `Excel downloaded for ${person.full_name}, with every bill attached.` : `JSON downloaded for ${person.full_name}.`);
         }
         catch (err) {
             setMessage({ tone: "error", text: err instanceof ApiError ? err.message : "Download failed." });

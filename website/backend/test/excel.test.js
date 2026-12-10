@@ -1,6 +1,9 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import JSZip from "jszip";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
+import { billPictures } from "../src/services/bill-proof.js";
 import { CATEGORIES } from "../src/categories.js";
 import { buildWorkbook } from "../src/services/excel/build.js";
 import { CapacityError, rowsForMonth } from "../src/services/excel/rows.js";
@@ -78,6 +81,78 @@ describe("workbook", () => {
         expect(book.sheet("Jan 2027")).toBeDefined();
         expect(book.sheet("Jan 2026")).toBeUndefined();
         expect(book.sheet("Consolidated")?.read("E9").formula).toBe("+'Jan 2027'!F25");
+    });
+});
+describe("proof of each bill", () => {
+    it("puts every bill beside its month's form, as uploaded", async () => {
+        const photo = await sharp({ create: { width: 600, height: 900, channels: 3, background: "#f4efe2" } }).jpeg().toBuffer();
+        const proofs = new Map([[11, await billPictures(photo, "image/jpeg")]]);
+        const lines = [
+            { ...line(5, "Hotel Saffron", "hotel", 4720, "2 nights"), id: 1, receiptId: 11 },
+            { ...line(6, "Auto", "travel_domestic", 80, "Station", 1, false), id: 2, receiptId: null },
+        ];
+        const result = await buildWorkbook(TEMPLATE, 2026, HEADER, lines, new Map(), proofs);
+        const zip = await JSZip.loadAsync(result.content);
+        const book = await Workbook.load(result.content);
+        const jan = book.sheet("Jan 2026");
+        // The form itself is filled exactly as before.
+        expect(jan?.read("F9").value).toBe(4720);
+        expect(jan?.read("W9").formula).toMatch(/^SUM/);
+        // One drawing, linked from January only, holding the photo and a card for each bill.
+        expect(jan?.xml).toMatch(/<drawing[^>]*r:id="rIdXpnsDrawing"/);
+        expect(book.sheet("Feb 2026")?.xml).not.toMatch(/<drawing/);
+        const drawing = await zip.file("xl/drawings/drawing1.xml")?.async("string");
+        expect(drawing).toContain("Bills for January 2026");
+        expect(drawing).toContain("Row 9  ·  Bill 1 of 2");
+        expect(drawing).toContain("Hotel Saffron");
+        expect(drawing).toContain("No bill: entered by hand");
+        expect(drawing?.match(/<xdr:pic>/g)).toHaveLength(1);
+        expect(Object.keys(zip.files).filter((n) => n.startsWith("xl/media/") && !n.endsWith("/"))).toHaveLength(1);
+        const types = await zip.file("[Content_Types].xml")?.async("string");
+        expect(types).toContain('Extension="jpeg"');
+        expect(types).toContain("/xl/drawings/drawing1.xml");
+        const relsPath = jan?.path.replace(/([^/]+)$/, "_rels/$1.rels") ?? "";
+        expect(await zip.file(relsPath)?.async("string")).toContain("../drawings/drawing1.xml");
+        // The drawing element sits where Excel expects it: before tableParts.
+        const xml = jan?.xml ?? "";
+        if (xml.includes("<tableParts"))
+            expect(xml.indexOf("<drawing")).toBeLessThan(xml.indexOf("<tableParts"));
+    });
+    it("embeds a photo as the very same file that was uploaded", async () => {
+        const photo = await sharp({ create: { width: 400, height: 600, channels: 3, background: "#ffffff" } }).jpeg().toBuffer();
+        const proof = await billPictures(photo, "image/jpeg");
+        expect(proof.pages[0]?.data.equals(photo)).toBe(true);
+    });
+    it("carries a Word, Excel or email bill inside the workbook as the original file", async () => {
+        const email = Buffer.from("From: demo@xpns.test\r\nSubject: Bill\r\nContent-Type: text/plain\r\n\r\nMeru Cabs Pune\r\nTotal 850\r\n");
+        const proofs = new Map([[21, await billPictures(email, "message/rfc822")]]);
+        const lines = [{ ...line(6, "Meru Cabs Pune", "travel_domestic", 850, "Airport"), id: 1, receiptId: 21 }];
+        const result = await buildWorkbook(TEMPLATE, 2026, HEADER, lines, new Map(), proofs);
+        const zip = await JSZip.loadAsync(result.content);
+        const jan = (await Workbook.load(result.content)).sheet("Jan 2026");
+        expect(jan?.xml).toMatch(/<oleObject progId="Packager Shell Object" dvAspect="DVASPECT_ICON"/);
+        const embedded = await zip.file("xl/embeddings/oleObject1.bin")?.async("nodebuffer");
+        expect(embedded?.includes(email)).toBe(true);
+        const types = await zip.file("[Content_Types].xml")?.async("string");
+        expect(types).toContain('PartName="/xl/embeddings/oleObject1.bin" ContentType="application/vnd.openxmlformats-officedocument.oleObject"');
+        const xml = jan?.xml ?? "";
+        expect(xml.indexOf("<drawing")).toBeLessThan(xml.indexOf("<legacyDrawing"));
+        expect(xml.indexOf("<legacyDrawing")).toBeLessThan(xml.indexOf("<oleObjects"));
+    });
+    it("draws a PDF bill page by page", async () => {
+        const pdf = [
+            "%PDF-1.4",
+            "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj",
+            "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Contents 4 0 R/Resources<</Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>>>endobj",
+            "4 0 obj<</Length 44>>stream",
+            "BT /F1 24 Tf 40 300 Td (Total 2688) Tj ET",
+            "endstream endobj",
+            "trailer<</Root 1 0 R>>",
+        ].join("\n");
+        const proof = await billPictures(Buffer.from(pdf), "application/pdf");
+        expect(proof.note).toBeNull();
+        expect(proof.pages).toHaveLength(1);
+        expect(proof.pages[0]?.height / proof.pages[0]?.width).toBeCloseTo(4 / 3, 1);
     });
 });
 const REAL_TEMPLATE = new URL("../templates/reimbursement-template.xlsx", import.meta.url);

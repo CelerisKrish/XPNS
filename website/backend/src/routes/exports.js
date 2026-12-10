@@ -10,7 +10,9 @@ import { me, requireAdmin } from "../middleware/auth.js";
 import { expenseFilterSchema, yearQuery } from "../schemas.js";
 import { isAdmin, targetUserId } from "../services/access.js";
 import { gstinIsValid } from "../services/checks.js";
+import { billPictures } from "../services/bill-proof.js";
 import { CapacityError, TemplateError, buildWorkbook } from "../services/excel/build.js";
+import * as storage from "../services/storage.js";
 import { IN_EXCEL, toBillLines, toOut } from "../services/expense-view.js";
 export const exportsRouter = Router();
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -40,8 +42,22 @@ exportsRouter.get("/excel", async (req, res) => {
         const month = Number(a.given_on.slice(5, 7));
         advances.set(month, (advances.get(month) ?? 0) + a.amount_paise);
     }
+    // Every bill goes into the workbook as proof, as it was uploaded.
+    const proofs = new Map();
+    const receiptIds = [...new Set(rows.map((r) => r.receipt_id).filter((id) => id !== null))];
+    if (receiptIds.length) {
+        const receipts = await db().selectFrom("receipts").select(["id", "storage_key", "mime"]).where("id", "in", receiptIds).execute();
+        for (const receipt of receipts) {
+            try {
+                proofs.set(receipt.id, await billPictures(await storage.read(receipt.storage_key), receipt.mime));
+            }
+            catch {
+                proofs.set(receipt.id, { pages: [], more: 0, note: "The bill file is missing on the server." });
+            }
+        }
+    }
     try {
-        const result = await buildWorkbook(config().resolve(config().TEMPLATE_PATH), year, { fullName: owner.full_name, designation: owner.designation, reportingManager: owner.reporting_manager }, await toBillLines(rows), advances);
+        const result = await buildWorkbook(config().resolve(config().TEMPLATE_PATH), year, { fullName: owner.full_name, designation: owner.designation, reportingManager: owner.reporting_manager }, await toBillLines(rows), advances, proofs);
         res.set({
             "Content-Type": XLSX,
             "Content-Disposition": `attachment; filename="Reimbursement-${filenamePart(owner.full_name)}-${year}.xlsx"`,

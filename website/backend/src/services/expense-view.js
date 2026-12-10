@@ -74,6 +74,8 @@ export async function toBillLines(rows) {
         : [];
     const project = new Map(trips.map((t) => [t.id, t.project_client]));
     return rows.map((e) => ({
+        id: e.id,
+        receiptId: e.receipt_id,
         billDate: e.bill_date,
         paidTo: e.paid_to,
         projectClient: e.project_client || (e.trip_id === null ? "" : (project.get(e.trip_id) ?? "")),
