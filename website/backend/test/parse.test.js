@@ -58,3 +58,24 @@ describe("parseBillText on a thermal restaurant bill", () => {
         ]);
     });
 });
+
+describe("parseBillText on noisy restaurant OCR", () => {
+    const NOISY_HOTEL_BILL = `4        HOTEL WL ees
+La           Vrindavan Vey Restaurant
+Bhavan's College Main Gate
+Date : 10/12/26
+Sub Totsl + 4535.00
+STATE GeT 2.5%    113.38
+CENTRAL GT 2.5%   113.38
+4/9/2 Tora ATS`;
+
+    it("prefers the real restaurant name over a noisy border line and computes total from subtotal + taxes", () => {
+        const bill = parseBillText(NOISY_HOTEL_BILL);
+        expect(bill.vendor).toBe("Vrindavan Vey Restaurant");
+        expect(bill.subtotal).toBe("4535.00");
+        expect(bill.sgst).toBe("113.38");
+        expect(bill.cgst).toBe("113.38");
+        expect(bill.total).toBe("4761.76");
+        expect(bill.line_items).toEqual([]);
+    });
+});

@@ -197,7 +197,10 @@ export function ConfirmForm({ prefill, onCancel, onNext = null, waiting = 0, }) 
     const visibleItems = items
         .map((item, idx) => ({ item, idx }))
         .slice(itemsSliceStart, itemsSliceEnd);
-    return (<form onSubmit={(e) => void save(e, true)} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start">
+    return (<form onSubmit={(e) => void save(e, true)} onKeyDown={(e) => {
+            if (e.key === "Enter" && e.target instanceof HTMLElement && e.target.tagName === "INPUT")
+                e.preventDefault();
+        }} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start">
       <div className="space-y-4 lg:sticky lg:top-6">
         {prefill.previewUrl && prefill.receipt ? (<ReceiptPreview src={prefill.previewUrl} mime={prefill.receipt.mime}/>) : (<Card className="hidden p-6 text-sm text-muted lg:block">No bill attached.</Card>)}
         <Notice tone={prefill.source !== "manual" && prefill.gate?.passed ? "success" : "info"}>{sourceNote}</Notice>
@@ -384,9 +387,9 @@ export function ConfirmForm({ prefill, onCancel, onNext = null, waiting = 0, }) 
             }}>
               Save as draft
             </Button>
-            {isLastPage ? (<Button type="submit" busy={busy === "submit"} disabled={busy !== null || isDuplicateReceipt}>
+            {isLastPage ? (<Button key="submit-btn" type="submit" busy={busy === "submit"} disabled={busy !== null || isDuplicateReceipt}>
                 Submit for approval
-              </Button>) : (<Button type="button" disabled={isDuplicateReceipt} onClick={nextPage}>
+              </Button>) : (<Button key="next-btn" type="button" disabled={isDuplicateReceipt} onClick={nextPage}>
                 Next
               </Button>)}
           </div>

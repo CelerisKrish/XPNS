@@ -1,17 +1,19 @@
 /** Server-side Tesseract.js OCR with image preprocessing and a single lazily initialized, serialized worker. */
 import sharp from "sharp";
 
-const MIN_SIDE = 1600;
-const MAX_SIDE = 2400;
+const MIN_SIDE = 1800;
+const MAX_SIDE = 2600;
+const RETRY_CONFIDENCE = 70;
 
 let workerPromise = null;
 let queue = Promise.resolve();
 
 /**
  * Prepares a receipt photo for OCR: applies EXIF rotation, scales the longest side
- * into [1600, 2400], converts to greyscale, stretches contrast, and sharpens text.
+ * into [1800, 2600], converts to greyscale, and applies either standard sharpening
+ * or adaptive contrast + thresholding for noisy/unevenly lit thermal receipts.
  */
-async function prepareForOcr(buffer) {
+async function prepareForOcr(buffer, mode = "standard") {
     try {
         const meta = await sharp(buffer).rotate().metadata();
         const width = meta.width ?? 0;
@@ -29,7 +31,17 @@ async function prepareForOcr(buffer) {
                 });
             }
         }
-        return await pipeline.grayscale().normalise().sharpen().png().toBuffer();
+        if (mode === "binarized") {
+            return await pipeline
+                .grayscale()
+                .clahe({ width: 64, height: 64, maxSlope: 3 })
+                .median(3)
+                .normalise()
+                .threshold(145)
+                .png()
+                .toBuffer();
+        }
+        return await pipeline.grayscale().normalise().sharpen({ sigma: 1.2 }).png().toBuffer();
     }
     catch {
         return buffer;
@@ -53,10 +65,17 @@ async function getWorker() {
 
 export function readImageWithTesseract(buffer) {
     const task = queue.then(async () => {
-        const prepared = await prepareForOcr(buffer);
         const worker = await getWorker();
-        const { data } = await worker.recognize(prepared);
-        return { text: data.text, confidence: data.confidence };
+        const standard = await prepareForOcr(buffer, "standard");
+        const first = await worker.recognize(standard);
+        if (first.data.confidence >= RETRY_CONFIDENCE)
+            return { text: first.data.text, confidence: first.data.confidence };
+        // Low-confidence photo (e.g. uneven lighting or faint thermal print): retry with adaptive binarization.
+        const binarized = await prepareForOcr(buffer, "binarized");
+        const second = await worker.recognize(binarized);
+        return second.data.confidence > first.data.confidence
+            ? { text: second.data.text, confidence: second.data.confidence }
+            : { text: first.data.text, confidence: first.data.confidence };
     });
     queue = task.then(() => undefined, () => undefined);
     return task;
