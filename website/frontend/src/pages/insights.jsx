@@ -36,7 +36,7 @@ function BreakdownCard({ title, description, rows, emptyText, labelOf, keyOf }) 
                   </span>
                 </div>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sunken">
-                  <div className="h-full rounded-full bg-gradient-to-r from-[#2f6bff] to-[#00bfff]" style={{ width: `${pct}%` }}/>
+                  <div className="h-full rounded-full bg-brand-blue" style={{ width: `${pct}%` }}/>
                 </div>
                 <div className="mt-1.5 flex items-center justify-between text-xs text-muted tabular">
                   <span>{r.bills} {r.bills === 1 ? "bill" : "bills"}</span>
@@ -89,9 +89,9 @@ function Insights() {
       {error ? <div className="mb-4"><Notice tone="error">{error}</Notice></div> : null}
 
       <StatRow>
-        <Stat icon={ReceiptIcon} tone="blue" label="Approved & paid" sub={year || "All years"} value={totals ? <Money value={totals.total_inr} animate/> : "–"} foot={totals ? `${totals.bills_count} ${totals.bills_count === 1 ? "bill" : "bills"}` : "Loading…"}/>
-        <Stat icon={CheckCircleIcon} tone="green" label="Claimable GST" sub="Valid GSTIN" value={totals ? <Money value={totals.claimable_gst_inr} animate/> : "–"} foot={totals ? `CGST ₹${totals.cgst_inr} · SGST ₹${totals.sgst_inr}` : "Input tax credit"}/>
-        <Stat icon={SheetIcon} tone="violet" label="Total GST paid" sub="All GST bills" value={totals ? <Money value={totals.total_gst_inr} animate/> : "–"} foot={totals ? `${totals.gst_bills_count} ${totals.gst_bills_count === 1 ? "bill" : "bills"} · IGST ₹${totals.igst_inr}` : "—"}/>
+        <Stat icon={ReceiptIcon} tone="blue" label="Approved & paid" sub={year || "All years"} value={totals ? <Money value={totals.total_inr}/> : "–"} foot={totals ? `${totals.bills_count} ${totals.bills_count === 1 ? "bill" : "bills"}` : "Loading…"}/>
+        <Stat icon={CheckCircleIcon} tone="green" label="Claimable GST" sub="Valid GSTIN" value={totals ? <Money value={totals.claimable_gst_inr}/> : "–"} foot={totals ? `CGST ₹${totals.cgst_inr} · SGST ₹${totals.sgst_inr}` : "Input tax credit"}/>
+        <Stat icon={SheetIcon} tone="violet" label="Total GST paid" sub="All GST bills" value={totals ? <Money value={totals.total_gst_inr}/> : "–"} foot={totals ? `${totals.gst_bills_count} ${totals.gst_bills_count === 1 ? "bill" : "bills"} · IGST ₹${totals.igst_inr}` : "—"}/>
         <Stat icon={AlertIcon} tone="amber" label="Missing GSTIN" sub="Cannot claim credit" value={totals ? String(totals.missing_gstin_count) : "–"} foot={totals?.missing_gstin_count ? "Check vendor GSTIN before filing" : "All GST bills have valid GSTIN"}/>
       </StatRow>
 

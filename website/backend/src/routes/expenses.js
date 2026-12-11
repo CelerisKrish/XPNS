@@ -44,17 +44,68 @@ async function one(id) {
     const row = await db().selectFrom("expenses").selectAll().where("id", "=", id).executeTakeFirstOrThrow();
     return (await toOut([row]))[0];
 }
-async function setStatus(expense, actor, to, note = "", extra = {}) {
-    const now = nowISO();
-    await db()
-        .insertInto("status_events")
-        .values({ expense_id: expense.id, actor_id: actor.id, from_status: expense.status, to_status: to, note, created_at: now })
-        .execute();
-    await db()
-        .updateTable("expenses")
-        .set({ ...extra, status: to, updated_at: now })
-        .where("id", "=", expense.id)
-        .execute();
+const STATUS_WORD = { draft: "a draft", submitted: "waiting for review", approved: "approved", rejected: "rejected", sent_back: "sent back", paid: "paid" };
+/**
+ * The version a screen last saw of a bill (its updated_at). Every action that changes a bill may
+ * send it; if the bill changed since, the action is refused instead of applied to details the
+ * person never saw.
+ */
+const versionSchema = z.object({ version: z.string().max(40).optional() });
+const versionOf = (req) => versionSchema.parse(req.body ?? {}).version;
+/**
+ * The next version stamp of a bill: now, but always later than its last one, so two changes in the
+ * same millisecond still get different versions and a stale screen is always caught.
+ */
+const nextVersion = (previous) => new Date(Math.max(Date.now(), Date.parse(previous) + 1)).toISOString();
+/** Why a bill could not be changed: someone else acted on it, it changed, or it is gone. */
+async function staleError(id, status) {
+    const now = await db().selectFrom("expenses").select("status").where("id", "=", id).executeTakeFirst();
+    if (!now)
+        return conflict("This bill was deleted. Your screen now shows the latest.");
+    if (now.status !== status)
+        return conflict(`This bill is already ${STATUS_WORD[now.status] ?? now.status}: someone acted on it while you had it open. Your screen now shows the latest.`);
+    return conflict("This bill changed after you opened it. Check the new details, then try again.");
+}
+/** Refuses at once when the screen's version is out of date. */
+async function ensureVersion(expense, version) {
+    if (version !== undefined && version !== expense.updated_at)
+        throw await staleError(expense.id, expense.status);
+}
+/**
+ * Moves a bill to a new status only if nobody changed it since it was read: the history entry and
+ * the status change are written together, or neither is. Two people acting on the same bill at the
+ * same moment (approve in one tab, send back in another) can never both succeed.
+ * The history entry goes first, because the database lets an approved bill be reopened only when
+ * its latest history entry says so.
+ */
+async function transition(expense, actor, to, { note = "", extra = {}, version, event = to } = {}) {
+    await ensureVersion(expense, version);
+    const now = nextVersion(expense.updated_at);
+    const stale = await db().transaction().execute(async (trx) => {
+        await trx
+            .insertInto("status_events")
+            .values({ expense_id: expense.id, actor_id: actor.id, from_status: expense.status, to_status: event, note, created_at: now })
+            .execute();
+        const result = await trx
+            .updateTable("expenses")
+            .set({ ...extra, status: to, updated_at: now })
+            .where("id", "=", expense.id)
+            .where("status", "=", expense.status)
+            .where("updated_at", "=", expense.updated_at)
+            .executeTakeFirst();
+        if (Number(result.numUpdatedRows) === 1)
+            return false;
+        // Undo the history entry too.
+        throw new StaleWrite();
+    }).catch((error) => {
+        if (error instanceof StaleWrite)
+            return true;
+        throw error;
+    });
+    if (stale)
+        throw await staleError(expense.id, expense.status);
+}
+class StaleWrite extends Error {
 }
 async function checkTrip(tripId, user) {
     if (!tripId)
@@ -75,13 +126,13 @@ function tell(kind, ids, actor, known = null) {
         console.error("Live sync could not announce a change:", error instanceof Error ? error.message : error);
     });
 }
-async function submit(expense, user) {
+async function submit(expense, user, version) {
     if (expense.receipt_id !== null) {
         const receipt = await db().selectFrom("receipts").select(["id", "sha256"]).where("id", "=", expense.receipt_id).executeTakeFirst();
         if (receipt && (await receiptAlreadyUsed(receipt.sha256, receipt.id)))
             throw conflict("This exact bill file was already submitted.");
     }
-    await setStatus(expense, user, "submitted", "", { submitted_at: nowISO() });
+    await transition(expense, user, "submitted", { extra: { submitted_at: nowISO() }, version });
 }
 // ---------- receipts ----------
 expensesRouter.post("/receipts", upload.single("file"), async (req, res) => {
@@ -352,6 +403,7 @@ expensesRouter.put("/expenses/:id", async (req, res) => {
         throw conflict("Only your own drafts or bills sent back can be edited.");
     }
     const body = expenseUpdateSchema.parse(req.body);
+    await ensureVersion(expense, versionOf(req));
     await checkTrip(body.trip_id, user);
     const rate = body.currency === "INR" ? 1_000_000 : body.fx_rate;
     await db()
@@ -375,10 +427,17 @@ expensesRouter.put("/expenses/:id", async (req, res) => {
         sgst_paise: body.sgst,
         igst_paise: body.igst,
         bill_available: expense.receipt_id === null ? 0 : expense.bill_available,
-        updated_at: nowISO(),
+        updated_at: nextVersion(expense.updated_at),
     })
         .where("id", "=", expense.id)
-        .execute();
+        // Still editable and unchanged since it was read (another tab may have submitted it).
+        .where("status", "in", EDITABLE)
+        .where("updated_at", "=", expense.updated_at)
+        .executeTakeFirst()
+        .then(async (result) => {
+        if (Number(result.numUpdatedRows) !== 1)
+            throw await staleError(expense.id, expense.status);
+    });
     const warnings = taxWarnings(body.gstin, body.cgst, body.sgst, body.igst);
     const siblings = expense.split_group
         ? (await db().selectFrom("expenses").select("id").where("split_group", "=", expense.split_group).execute()).map((r) => r.id)
@@ -394,7 +453,7 @@ expensesRouter.post("/expenses/:id/submit", async (req, res) => {
     const expense = await getExpense(idParam.parse(req.params.id), user);
     if (expense.user_id !== user.id || !EDITABLE.includes(expense.status))
         throw conflict("This bill cannot be submitted now.");
-    await submit(expense, user);
+    await submit(expense, user, versionOf(req));
     const warning = await monthRowWarning(user.id, expense.bill_date);
     res.json({ expenses: [await one(expense.id)], warnings: warning ? [warning] : [] });
     tell("submitted", [expense.id], user);
@@ -404,11 +463,15 @@ expensesRouter.delete("/expenses/:id", async (req, res) => {
     const expense = await getExpense(idParam.parse(req.params.id), user);
     if (expense.user_id !== user.id || expense.status !== "draft")
         throw conflict("Only drafts can be deleted.");
+    await ensureVersion(expense, versionOf(req));
     await db().transaction().execute(async (trx) => {
         // Bills that resembled this one are no longer duplicates of anything.
         await trx.updateTable("expenses").set({ possible_duplicate_of: null }).where("possible_duplicate_of", "=", expense.id).execute();
         await trx.deleteFrom("status_events").where("expense_id", "=", expense.id).execute();
-        await trx.deleteFrom("expenses").where("id", "=", expense.id).execute();
+        const result = await trx.deleteFrom("expenses").where("id", "=", expense.id).where("status", "=", "draft").executeTakeFirst();
+        // Submitted from another tab meanwhile: keep it, and its history.
+        if (Number(result.numDeletedRows) !== 1)
+            throw conflict("This bill was submitted meanwhile, so it was not deleted. Your screen now shows the latest.");
     });
     if (expense.receipt_id !== null) {
         const stillUsed = await db().selectFrom("expenses").select("id").where("receipt_id", "=", expense.receipt_id).executeTakeFirst();
@@ -430,7 +493,7 @@ expensesRouter.post("/expenses/:id/review", requireAdmin, async (req, res) => {
         throw conflict("Only submitted bills can be reviewed.");
     const { action, note } = reviewSchema.parse(req.body);
     const to = action === "approve" ? "approved" : action === "reject" ? "rejected" : "sent_back";
-    await setStatus(expense, admin, to, note, { review_note: note, reviewed_at: nowISO() });
+    await transition(expense, admin, to, { note, extra: { review_note: note, reviewed_at: nowISO() }, version: versionOf(req) });
     res.json(await one(expense.id));
     tell(to, [expense.id], admin);
 });
@@ -446,14 +509,7 @@ expensesRouter.post("/expenses/:id/reopen", requireAdmin, async (req, res) => {
     if (expense.status !== "approved")
         throw conflict("Only approved bills can be reopened.");
     const { reason } = reopenSchema.parse(req.body);
-    const now = nowISO();
-    await db().transaction().execute(async (trx) => {
-        await trx
-            .insertInto("status_events")
-            .values({ expense_id: expense.id, actor_id: admin.id, from_status: "approved", to_status: "reopened", note: reason, created_at: now })
-            .execute();
-        await trx.updateTable("expenses").set({ status: "submitted", reviewed_at: null, review_note: "", updated_at: now }).where("id", "=", expense.id).execute();
-    });
+    await transition(expense, admin, "submitted", { event: "reopened", note: reason, extra: { reviewed_at: null, review_note: "" }, version: versionOf(req) });
     res.json(await one(expense.id));
     tell("reopened", [expense.id], admin);
 });
@@ -463,7 +519,7 @@ expensesRouter.post("/expenses/:id/paid", requireAdmin, async (req, res) => {
     if (expense.status !== "approved")
         throw conflict("Only approved bills can be marked paid.");
     const body = paidSchema.parse(req.body);
-    await setStatus(expense, admin, "paid", body.payment_reference, { paid_at: body.paid_at, payment_reference: body.payment_reference });
+    await transition(expense, admin, "paid", { note: body.payment_reference, extra: { paid_at: body.paid_at, payment_reference: body.payment_reference }, version: versionOf(req) });
     res.json(await one(expense.id));
     tell("paid", [expense.id], admin);
 });

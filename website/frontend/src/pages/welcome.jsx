@@ -45,9 +45,9 @@ function FlowReading() {
     ];
     return (<div className="relative overflow-hidden rounded-lg border border-line bg-surface p-3.5 shadow-raised">
       <span aria-hidden="true" className="scan-line absolute inset-x-0 h-px bg-signal/70"/>
-      {rows.map(([k, v], i) => (<div key={k} className="flex items-center justify-between gap-3 border-b border-line py-1.5 text-[11.5px] last:border-0">
+      {rows.map(([k, v]) => (<div key={k} className="flex items-center justify-between gap-3 border-b border-line py-1.5 text-[11.5px] last:border-0">
           <span className="shrink-0 whitespace-nowrap text-subtle">{k}</span>
-          <span className="type-in truncate font-medium" style={{ animationDelay: `${String(400 + i * 350)}ms` }}>
+          <span className="truncate font-medium">
             {v}
           </span>
         </div>))}
@@ -91,7 +91,7 @@ function WelcomeStep({ user }) {
             ? "Your team sends bills; you approve them in one place. Every approved bill is written into the Celeris reimbursement form for you."
             : "No more typing bills into Excel. Photograph a bill, check what XPNS read, and send it. The reimbursement form fills itself."}
       </p>
-      <ol className="stagger mt-10 grid gap-5 xl:grid-cols-3">
+      <ol className="mt-10 grid gap-5 xl:grid-cols-3">
         {stages.map((s, i) => (<li key={s.label} className="flex flex-col sm:flex-row sm:items-center sm:gap-6 xl:flex-col xl:items-stretch xl:gap-0">
             <div className="flex h-[196px] items-center justify-center rounded-xl border border-line bg-sunken/50 px-4 sm:w-[240px] sm:shrink-0 xl:w-auto">
               <div className="w-full max-w-[180px]">{s.art}</div>
@@ -126,7 +126,7 @@ function DetailsStep({ user }) {
           </span>
           <span className="text-[11px] text-subtle">Header</span>
         </div>
-        <dl className="stagger">
+        <dl>
           {cells.map(([label, value]) => (<div key={label} className="grid grid-cols-[150px_1fr] border-b border-line text-sm last:border-0 sm:grid-cols-[180px_1fr]">
               <dt className="border-r border-line bg-sunken/30 px-4 py-3 text-muted">{label}</dt>
               <dd className="truncate px-4 py-3 font-medium">{value}</dd>
@@ -240,7 +240,7 @@ function ReadyStep({ user }) {
       <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-muted">
         Four habits that make XPNS read your bills right the first time.
       </p>
-      <ul className="stagger mt-10 grid max-w-2xl gap-x-8 gap-y-7 sm:grid-cols-2">
+      <ul className="mt-10 grid max-w-2xl gap-x-8 gap-y-7 sm:grid-cols-2">
         {TIPS.map((tip) => (<li key={tip.title} className="flex gap-4">
             <div className="shrink-0">{tip.art}</div>
             <div>
@@ -335,7 +335,7 @@ export default function WelcomePage() {
         </div>
 
         <main className="flex flex-1 items-start px-5 py-10 sm:px-10 lg:items-center lg:px-16 xl:px-24">
-          <div key={step} className="page-enter w-full max-w-3xl">
+          <div key={step} className="w-full max-w-3xl">
             <p className="mb-4 text-[13px] font-medium text-brand-blue">
               Step {step + 1} of {STEPS.length}
             </p>
@@ -349,7 +349,7 @@ export default function WelcomePage() {
           </div>
         </main>
 
-        <footer className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-line bg-background/95 px-5 py-4 backdrop-blur sm:px-10 lg:px-16 xl:px-24">
+        <footer className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-line bg-background/95 px-5 py-4 sm:px-10 lg:px-16 xl:px-24">
           <Button type="button" variant="ghost" onClick={() => { setStep((s) => Math.max(s - 1, 0)); }} className={step === 0 ? "invisible" : ""}>
             Back
           </Button>

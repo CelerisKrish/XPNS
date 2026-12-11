@@ -36,12 +36,11 @@ function Flags({ expense }) {
     </span>);
 }
 
-const rowDelay = (i) => ({ animationDelay: `${String(Math.min(i, 12) * 35)}ms` });
 
 export function ExpenseTable({ expenses, showOwner = false, showCheck = false, actions, }) {
     return (<>
       <ul className="divide-y divide-line lg:hidden">
-        {expenses.map((e, i) => (<li key={e.id} className="row-in px-5 py-4" style={rowDelay(i)}>
+        {expenses.map((e) => (<li key={e.id} className="px-5 py-4">
             <div className="flex items-start justify-between gap-3">
               <Link to={`/expenses/${String(e.id)}`} className="min-w-0 font-semibold">
                 <span className="block truncate">{e.paid_to}</span>
@@ -84,7 +83,7 @@ export function ExpenseTable({ expenses, showOwner = false, showCheck = false, a
             </tr>
           </thead>
           <tbody>
-            {expenses.map((e, i) => (<tr key={e.id} style={rowDelay(i)} className="row-in group relative border-b border-line transition-colors duration-200 last:border-0 hover:bg-[#f5f8ff]">
+            {expenses.map((e) => (<tr key={e.id} className="group relative border-b border-line transition-colors duration-200 last:border-0 hover:bg-[#f5f8ff]">
                 <td className="relative whitespace-nowrap py-4 pl-5 pr-4 text-muted tabular">
                   <span aria-hidden="true" className="bg-brand-blue absolute inset-y-2 left-0 w-[3px] origin-center scale-y-0 rounded-r-full transition-transform duration-200 group-hover:scale-y-100"/>
                   {formatDate(e.bill_date)}

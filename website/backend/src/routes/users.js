@@ -9,6 +9,7 @@ import { hashPassword } from "../lib/security.js";
 import { me, requireAdmin } from "../middleware/auth.js";
 import { passwordResetSchema, userCreateSchema, userUpdateSchema } from "../schemas.js";
 import { publicUser } from "./auth.js";
+import { announceData, endStreams } from "../services/live.js";
 export const usersRouter = Router();
 usersRouter.use(requireAdmin);
 const idParam = z.coerce.number().int().positive();
@@ -47,6 +48,7 @@ usersRouter.post("/", async (req, res) => {
         .returning("id")
         .executeTakeFirstOrThrow();
     res.status(201).json(publicUser(await getUser(id)));
+    announceData("people", id);
 });
 usersRouter.patch("/:id", async (req, res) => {
     const user = await getUser(idParam.parse(req.params.id));
@@ -66,6 +68,10 @@ usersRouter.patch("/:id", async (req, res) => {
         .where("id", "=", user.id)
         .execute();
     res.json(publicUser(await getUser(user.id)));
+    announceData("people", user.id);
+    // A new role or a deactivation takes effect on their open screens at once.
+    if (is_active === false || (changes.role !== undefined && changes.role !== user.role))
+        endStreams(user.id);
 });
 usersRouter.post("/:id/password", async (req, res) => {
     const user = await getUser(idParam.parse(req.params.id));
@@ -76,4 +82,5 @@ usersRouter.post("/:id/password", async (req, res) => {
         .where("id", "=", user.id)
         .execute();
     res.status(204).end();
+    endStreams(user.id);
 });

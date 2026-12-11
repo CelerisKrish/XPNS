@@ -53,6 +53,9 @@ export default function ExpensePage() {
         }
         catch (err) {
             setError(err instanceof ApiError ? err.message : "That did not work.");
+            // Refused because the bill changed meanwhile: show what it is now.
+            if (err instanceof ApiError && err.status === 409)
+                await load();
         }
     }
     return (<div>
@@ -126,7 +129,7 @@ export default function ExpensePage() {
             </Card>)}
 
           {editable && !editing ? (<div className="flex flex-wrap gap-2">
-              <Button type="button" onClick={() => void act(() => api.post(`/expenses/${expense.id}/submit`))}>
+              <Button type="button" onClick={() => void act(() => api.post(`/expenses/${expense.id}/submit`, { version: expense.updated_at }))}>
                 Submit for approval
               </Button>
               <Button type="button" variant="secondary" onClick={() => { setEditing(true); }}>
@@ -174,22 +177,33 @@ export default function ExpensePage() {
 }
 function ReviewPanel({ expense, act }) {
     const [note, setNote] = useState("");
-    const review = (action) => act(() => api.post(`/expenses/${expense.id}/review`, { action, note }));
+    // The version the founder has looked at. If the bill changes while this page is open, the
+    // decision waits until they confirm they checked the new details, and the server refuses a
+    // decision made on an older version.
+    const [seen, setSeen] = useState(expense.updated_at);
+    const changed = seen !== expense.updated_at;
+    const review = (action) => act(() => api.post(`/expenses/${expense.id}/review`, { action, note, version: seen }));
     return (<Card className="overflow-hidden">
       <CardHeader title="Review" description="Check the photo against the details before deciding. Approving locks the bill and its file."/>
-      <div className="p-5">
+      <div className="grid gap-3 p-5">
+        {changed ? (<Notice tone="warning">
+            This bill changed while you had it open. Check the details again before deciding.{" "}
+            <button type="button" className="font-medium underline underline-offset-2" onClick={() => { setSeen(expense.updated_at); }}>
+              I have checked it
+            </button>
+          </Notice>) : null}
         <Field label="Note to the employee" hint="Needed when rejecting or sending back.">
           <Textarea rows={2} maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }}/>
         </Field>
       </div>
       <FormFooter>
-        <Button type="button" variant="danger" disabled={!note.trim()} onClick={() => void review("reject")}>
+        <Button type="button" variant="danger" disabled={changed || !note.trim()} onClick={() => void review("reject")}>
           Reject
         </Button>
-        <Button type="button" variant="secondary" disabled={!note.trim()} onClick={() => void review("send_back")}>
+        <Button type="button" variant="secondary" disabled={changed || !note.trim()} onClick={() => void review("send_back")}>
           Send back for changes
         </Button>
-        <Button type="button" onClick={() => void review("approve")}>
+        <Button type="button" disabled={changed} onClick={() => void review("approve")}>
           Approve
         </Button>
       </FormFooter>
@@ -228,7 +242,7 @@ function ReopenPanel({ expense, act }) {
       <CardHeader title="Reopen this bill" description="It goes back to Waiting so it can be sent back or fixed. Your reason is kept in the history and in the Excel."/>
       <form onSubmit={(e) => {
             e.preventDefault();
-            void act(() => api.post(`/expenses/${expense.id}/reopen`, { reason }));
+            void act(() => api.post(`/expenses/${expense.id}/reopen`, { reason, version: expense.updated_at }));
         }}>
         <div className="p-5">
           <Field label="Reason" hint="At least 5 characters, e.g. “Amount typed wrong”.">
@@ -253,7 +267,7 @@ function PaidPanel({ expense, act }) {
       <CardHeader title="Mark as paid" description="Record when the money reached them, and the bank reference."/>
       <form className="grid gap-3 p-5 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end" onSubmit={(e) => {
             e.preventDefault();
-            void act(() => api.post(`/expenses/${expense.id}/paid`, { paid_at: paidAt, payment_reference: reference }));
+            void act(() => api.post(`/expenses/${expense.id}/paid`, { paid_at: paidAt, payment_reference: reference, version: expense.updated_at }));
         }}>
         <Field label="Paid on">
           <Input type="date" required value={paidAt} max={todayISO()} onChange={(e) => { setPaidAt(e.target.value); }}/>
@@ -285,6 +299,8 @@ function EditForm({ expense, onDone, onCancel, }) {
     });
     const [error, setError] = useState(null);
     const [busy, setBusy] = useState(false);
+    // The version the form was filled from; saving is refused if the bill changed since.
+    const [version] = useState(expense.updated_at);
     const set = (patch) => { setForm((f) => ({ ...f, ...patch })); };
     async function save(event) {
         event.preventDefault();
@@ -293,6 +309,7 @@ function EditForm({ expense, onDone, onCancel, }) {
         try {
             const result = await api.put(`/expenses/${expense.id}`, {
                 ...form,
+                version,
                 trip_name: form.trip_name.trim(),
                 project_client: form.project_client.trim(),
                 cgst: form.cgst || null,

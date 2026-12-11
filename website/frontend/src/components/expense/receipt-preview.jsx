@@ -67,7 +67,7 @@ function PdfPages({ src }) {
         </a>
       </p>);
     return (<div className="space-y-3">
-      {state.urls.map((u, i) => (<img key={u} src={u} alt={`Bill, page ${String(i + 1)}`} className="fade-in w-full rounded-md bg-white shadow-[0_1px_2px_rgb(8_22_42/0.08),0_8px_24px_-12px_rgb(8_22_42/0.25)]"/>))}
+      {state.urls.map((u, i) => (<img key={u} src={u} alt={`Bill, page ${String(i + 1)}`} className="fade-in w-full rounded-md bg-white ring-1 ring-line"/>))}
       {state.more > 0 ? <p className="text-center text-xs text-muted">{state.more} more page{state.more === 1 ? "" : "s"} in the PDF</p> : null}
     </div>);
 }
@@ -89,7 +89,7 @@ export function ReceiptPreview({ src, mime }) {
           <span className="rounded bg-sunken px-1.5 py-px font-mono text-[10.5px] font-medium uppercase text-subtle ring-1 ring-inset ring-line">{document}</span>
         </figcaption>
         <div className="max-h-[440px] overflow-y-auto bg-sunken/70 p-4 sm:max-h-[620px] sm:p-5">
-          <img src={src.replace(/\/file$/, "/preview")} alt={`The ${document} bill as it will appear in the Excel and PDF`} className="mx-auto w-full max-w-[360px] rounded-md bg-white shadow-[0_1px_2px_rgb(8_22_42/0.08),0_8px_24px_-12px_rgb(8_22_42/0.25)]"/>
+          <img src={src.replace(/\/file$/, "/preview")} alt={`The ${document} bill as it will appear in the Excel and PDF`} className="mx-auto w-full max-w-[360px] rounded-md bg-white ring-1 ring-line"/>
           <p className="mx-auto mt-3 max-w-[360px] text-center text-xs text-muted">
             This is how the bill appears in the Excel and the PDF. The original {document} file is attached to both, exactly as uploaded.
           </p>
@@ -117,7 +117,7 @@ export function ReceiptPreview({ src, mime }) {
       </figcaption>
       <div className="max-h-[440px] overflow-y-auto bg-sunken/70 p-4 sm:max-h-[620px] sm:p-5">
         {isPdf ? (<PdfPages src={src}/>) : (<a href={src} target="_blank" rel="noreferrer" className="block">
-            <img src={src} alt="Bill" className="mx-auto max-h-[560px] w-auto max-w-full rounded-md bg-white object-contain shadow-[0_1px_2px_rgb(8_22_42/0.08),0_8px_24px_-12px_rgb(8_22_42/0.25)]"/>
+            <img src={src} alt="Bill" className="mx-auto max-h-[560px] w-auto max-w-full rounded-md bg-white ring-1 ring-line object-contain"/>
           </a>)}
       </div>
     </figure>);

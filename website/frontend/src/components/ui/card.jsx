@@ -49,17 +49,17 @@ export function BackLink({ to, children }) {
     </Link>);
 }
 const TONES = {
-    slate: { tile: "from-[#eef2f9] to-[#dfe6f2] text-[#2c3e63] ring-[#cfd8e8]", line: "#3a5384" },
-    cyan: { tile: "from-[#e0f7ff] to-[#c4eefd] text-[#0284c7] ring-[#a9e3f8]", line: "#06a6e6" },
-    amber: { tile: "from-[#fff4e3] to-[#fde4c2] text-[#c2620a] ring-[#f8d4a4]", line: "#ef8f1f" },
-    green: { tile: "from-[#e3f8ef] to-[#c8efdd] text-[#0b8a58] ring-[#a9e2c7]", line: "#12b076" },
-    blue: { tile: "from-[#e9efff] to-[#d4e0ff] text-[#2f5be8] ring-[#bccdfd]", line: "#2f6bff" },
-    red: { tile: "from-[#ffecea] to-[#fdd5d1] text-[#cf3131] ring-[#f9bdb7]", line: "#e5484d" },
-    violet: { tile: "from-[#f2edff] to-[#e2d9ff] text-[#6a42e0] ring-[#d0c2fd]", line: "#7c5cff" },
+    slate: { tile: "bg-[#eef2f9] text-[#2c3e63] ring-[#cfd8e8]", line: "#3a5384" },
+    cyan: { tile: "bg-[#e0f7ff] text-[#0284c7] ring-[#a9e3f8]", line: "#06a6e6" },
+    amber: { tile: "bg-[#fff4e3] text-[#c2620a] ring-[#f8d4a4]", line: "#ef8f1f" },
+    green: { tile: "bg-[#e3f8ef] text-[#0b8a58] ring-[#a9e2c7]", line: "#12b076" },
+    blue: { tile: "bg-[#e9efff] text-[#2f5be8] ring-[#bccdfd]", line: "#2f6bff" },
+    red: { tile: "bg-[#ffecea] text-[#cf3131] ring-[#f9bdb7]", line: "#e5484d" },
+    violet: { tile: "bg-[#f2edff] text-[#6a42e0] ring-[#d0c2fd]", line: "#7c5cff" },
 };
-/** A coloured icon on a soft gradient tile of the same colour, as used on figures and empty states. */
+/** A coloured icon on a soft flat tile of the same colour, as used on figures and empty states. */
 export function IconTile({ icon: Icon, tone = "slate", size = 40 }) {
-    return (<span className={`flex shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] ring-1 ring-inset ${TONES[tone].tile}`} style={{ width: size, height: size }}>
+    return (<span className={`flex shrink-0 items-center justify-center rounded-[10px] ring-1 ring-inset ${TONES[tone].tile}`} style={{ width: size, height: size }}>
       <Icon width={Math.round(size * 0.48)} height={Math.round(size * 0.48)}/>
     </span>);
 }
@@ -67,7 +67,7 @@ export function IconTile({ icon: Icon, tone = "slate", size = 40 }) {
 /**
  * A figure that always stays inside its card: full size when it fits, scaled down just enough
  * when it does not (a lakh-rupee total on a narrow card), re-checked as the card resizes or the
- * number counts up.
+ * number changes.
  */
 function FitValue({ children }) {
     const box = useRef(null);
@@ -121,7 +121,7 @@ export function Stat({ icon, tone = "slate", label, sub, value, detail, foot, ac
         <span className="min-w-0 truncate text-[12px] font-medium text-muted">{foot}</span>
       </span>
     </>);
-    const look = `lift group relative flex w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-surface p-4 text-left shadow-card sm:p-5 ${active ? "border-brand-blue/60 ring-2 ring-brand-blue/25" : "border-line hover:border-line-strong"}`;
+    const look = `group relative flex w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-surface p-4 text-left shadow-card sm:p-5 ${active ? "border-brand-blue/60 ring-2 ring-brand-blue/25" : "border-line hover:border-line-strong"}`;
     if (!onClick)
         return <div className={look}>{body}</div>;
     return (<button type="button" aria-pressed={active} onClick={onClick} className={look}>
@@ -129,7 +129,7 @@ export function Stat({ icon, tone = "slate", label, sub, value, detail, foot, ac
     </button>);
 }
 export function StatRow({ children, className = "" }) {
-    return <div className={`stagger mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:auto-cols-fr 2xl:grid-flow-col 2xl:grid-cols-none [&>:first-child:nth-last-child(odd)]:col-span-2 lg:[&>:first-child:nth-last-child(odd)]:col-span-1 ${className}`}>
+    return <div className={`mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:auto-cols-fr 2xl:grid-flow-col 2xl:grid-cols-none [&>:first-child:nth-last-child(odd)]:col-span-2 lg:[&>:first-child:nth-last-child(odd)]:col-span-1 ${className}`}>
       {children}
     </div>;
 }
@@ -140,7 +140,7 @@ export function Tabs({ value, onChange, items, label, }) {
         {items.map((t) => {
             const active = t.value === value;
             return (<button key={t.value} type="button" aria-pressed={active} onClick={() => { onChange(t.value); }} className={`relative flex shrink-0 items-center gap-2 px-3 pb-3 pt-2 text-[13.5px] transition-colors ${active ? "font-semibold text-foreground" : "text-muted hover:text-foreground"}`}>
-              {active ? <span aria-hidden="true" className="bg-brand-blue grow-x absolute inset-x-2 bottom-0 h-[2.5px] rounded-full"/> : null}
+              {active ? <span aria-hidden="true" className="bg-brand-blue absolute inset-x-2 bottom-0 h-[2.5px] rounded-full"/> : null}
               {t.label}
               {t.count === undefined ? null : (<span className={`min-w-5 rounded px-1.5 py-px text-center text-[11.5px] tabular ${active ? "bg-brand-blue text-white" : "bg-sunken text-subtle"}`}>
                   {t.count ?? "–"}

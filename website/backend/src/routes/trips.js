@@ -8,6 +8,7 @@ import { minorToString } from "../lib/money.js";
 import { me, requireAdmin } from "../middleware/auth.js";
 import { advanceSchema, tripSchema } from "../schemas.js";
 import { ensureCanView, isAdmin, targetUserId } from "../services/access.js";
+import { announceData } from "../services/live.js";
 export const tripsRouter = Router();
 const idParam = z.coerce.number().int().positive();
 const listQuery = z.object({ user_id: idParam.optional(), trip_id: idParam.optional() });
@@ -66,6 +67,7 @@ tripsRouter.post("/trips", async (req, res) => {
         .returning("id")
         .executeTakeFirstOrThrow();
     res.status(201).json((await summaries([await getTrip(id, me(res))]))[0]);
+    announceData("trips", me(res).id);
 });
 tripsRouter.get("/trips/:id", async (req, res) => {
     res.json((await summaries([await getTrip(idParam.parse(req.params.id), me(res))]))[0]);
@@ -76,6 +78,7 @@ tripsRouter.put("/trips/:id", async (req, res) => {
         throw forbidden("Only the person who made this trip can edit it.");
     await db().updateTable("trips").set(tripSchema.parse(req.body)).where("id", "=", trip.id).execute();
     res.json((await summaries([await getTrip(trip.id, me(res))]))[0]);
+    announceData("trips", trip.user_id);
 });
 tripsRouter.delete("/trips/:id", async (req, res) => {
     const trip = await getTrip(idParam.parse(req.params.id), me(res));
@@ -87,6 +90,7 @@ tripsRouter.delete("/trips/:id", async (req, res) => {
         throw conflict("This trip has bills or advances. Remove them first.");
     await db().deleteFrom("trips").where("id", "=", trip.id).execute();
     res.status(204).end();
+    announceData("trips", trip.user_id);
 });
 const advanceOut = (a) => ({
     id: a.id,
@@ -132,10 +136,12 @@ tripsRouter.post("/advances", requireAdmin, async (req, res) => {
         .returningAll()
         .executeTakeFirstOrThrow();
     res.status(201).json(advanceOut(row));
+    announceData("advances", row.user_id);
 });
 tripsRouter.delete("/advances/:id", requireAdmin, async (req, res) => {
-    const result = await db().deleteFrom("cash_advances").where("id", "=", idParam.parse(req.params.id)).executeTakeFirst();
-    if (Number(result.numDeletedRows) === 0)
+    const gone = await db().deleteFrom("cash_advances").where("id", "=", idParam.parse(req.params.id)).returning("user_id").executeTakeFirst();
+    if (!gone)
         throw notFound("Advance not found.");
     res.status(204).end();
+    announceData("advances", gone.user_id);
 });

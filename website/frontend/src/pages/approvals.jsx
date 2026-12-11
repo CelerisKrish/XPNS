@@ -59,13 +59,16 @@ function Approvals() {
         setError(null);
         setApproving(expense.id);
         try {
-            await api.post(`/expenses/${expense.id}/review`, { action: "approve", note: "" });
+            await api.post(`/expenses/${expense.id}/review`, { action: "approve", note: "", version: expense.updated_at });
             await list.mutate();
             setConfirming(null);
         }
         catch (err) {
             setConfirming(null);
             setError(err instanceof ApiError ? err.message : "Could not approve.");
+            // Someone else acted on it, or it changed: show the list as it is now.
+            if (err instanceof ApiError && err.status === 409)
+                await list.mutate();
         }
         finally {
             setApproving(null);
@@ -81,7 +84,7 @@ function Approvals() {
       <StatRow className="max-sm:hidden">
         {STAT_VIEWS.map((v) => {
             const { count, total, rows } = countOf(v.value);
-            return (<Stat key={v.value} icon={v.icon} tone={v.tone} label={v.label} sub={v.sub} value={everything ? <Money value={total} animate/> : <Skeleton className="mt-1 h-6 w-28"/>} foot={everything ? `${String(count)} ${count === 1 ? "bill" : "bills"}` : "Loading"} trend={weeklyTrend(rows)} active={tab === v.value} onClick={() => { setTab(v.value); }}/>);
+            return (<Stat key={v.value} icon={v.icon} tone={v.tone} label={v.label} sub={v.sub} value={everything ? <Money value={total}/> : <Skeleton className="mt-1 h-6 w-28"/>} foot={everything ? `${String(count)} ${count === 1 ? "bill" : "bills"}` : "Loading"} trend={weeklyTrend(rows)} active={tab === v.value} onClick={() => { setTab(v.value); }}/>);
         })}
       </StatRow>
 

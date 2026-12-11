@@ -42,6 +42,8 @@ async function listen(token) {
     expect(res.headers.get("content-type")).toContain("text/event-stream");
     const events = [];
     const notes = [];
+    const syncs = [];
+    let ended = false;
     let ready;
     const isReady = new Promise((resolve) => { ready = resolve; });
     void (async () => {
@@ -62,15 +64,18 @@ async function listen(token) {
                         events.push({ ...JSON.parse(data), receivedAt: performance.now() });
                     if (name === "notification" && data)
                         notes.push(JSON.parse(data));
+                    if (name === "sync" && data)
+                        syncs.push(JSON.parse(data).scope);
                 }
             }
+            ended = true;
         }
         catch {
             // closed by the test
         }
     })();
     await isReady;
-    return { events, notes, close: () => { controller.abort(); } };
+    return { events, notes, syncs, ended: () => ended, close: () => { controller.abort(); } };
 }
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 150); });
 
@@ -159,6 +164,29 @@ describe("live sync", () => {
         expect(liveClients()).toBe(1);
         await db().updateTable("users").set({ is_active: 0 }).where("email", "=", "asha@xpns.test").execute();
         expect((await fetch(`${base}/api/events`, { headers: { Authorization: `Bearer ${ashaToken}` } })).status).toBe(401);
+    });
+
+    it("keeps advances, people and the bell in step across screens", async () => {
+        const founderToken = await tokenFor("founder@xpns.test");
+        const [ashaToken, rohanToken] = await Promise.all([tokenFor("asha@xpns.test"), tokenFor("rohan@xpns.test")]);
+        const asha = (await db().selectFrom("users").select("id").where("email", "=", "asha@xpns.test").executeTakeFirstOrThrow()).id;
+        const [founderTab, ashaPhone, ashaLaptop, rohan] = await Promise.all([listen(founderToken), listen(ashaToken), listen(ashaToken), listen(rohanToken)]);
+        // An advance recorded on one founder screen reaches every founder screen and the person it is for.
+        expect((await call(founderToken, "POST", "/advances", { user_id: asha, amount_inr: "500.00", given_on: expenseBody().bill_date, note: "" })).status).toBe(201);
+        // The bell read on the phone clears on the laptop, and only there.
+        expect((await call(ashaToken, "POST", "/notifications/read", {})).status).toBe(204);
+        await settle();
+        expect(founderTab.syncs).toContain("advances");
+        expect(ashaLaptop.syncs).toEqual(expect.arrayContaining(["advances", "notifications"]));
+        expect(rohan.syncs).toEqual([]);
+        expect(founderTab.syncs).not.toContain("notifications");
+        // Deactivating ends their open streams at once, not after the 30-second check.
+        expect((await call(founderToken, "PATCH", `/users/${String(asha)}`, { is_active: false })).status).toBe(200);
+        await settle();
+        expect(ashaPhone.ended() && ashaLaptop.ended()).toBe(true);
+        expect(founderTab.syncs).toContain("people");
+        founderTab.close();
+        rohan.close();
     });
 });
 

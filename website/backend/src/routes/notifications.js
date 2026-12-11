@@ -3,6 +3,7 @@ import express from "express";
 import { z } from "zod";
 import { db } from "../db/database.js";
 import { me } from "../middleware/auth.js";
+import { announceData } from "../services/live.js";
 import { vapidKeys } from "../services/push.js";
 
 export const notificationsRouter = express.Router();
@@ -23,6 +24,8 @@ notificationsRouter.post("/read", async (req, res) => {
         q = q.where("id", "in", ids);
     await q.execute();
     res.status(204).end();
+    // The bell on this person's other screens (phone, other tabs) clears too.
+    announceData("notifications", user.id);
 });
 
 notificationsRouter.get("/push-key", async (_req, res) => {

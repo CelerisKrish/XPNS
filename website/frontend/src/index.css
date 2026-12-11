@@ -5,7 +5,8 @@
 
 /*
  * XPNS visual system.
- * Navy for structure, one electric cyan-to-blue for life, a cool white canvas lit from the top.
+ * Navy for structure, one blue for actions, a cool white canvas. Flat surfaces: hairline borders
+ * separate things, not shadows or gradients, and motion is kept for showing that work is happening.
  * Plus Jakarta Sans for headings and figures, Inter for everything you read in rows.
  */
 :root {
@@ -30,11 +31,11 @@
   --brand-ink: #0c1d3d;
   --brand-ink-2: #14306a;
   --brand-paper: #f7fafa;
-  --shadow-card: 0 1px 2px rgb(11 23 48 / 0.04), 0 2px 6px -2px rgb(11 23 48 / 0.05);
-  --shadow-raised: 0 1px 2px rgb(11 23 48 / 0.05), 0 16px 36px -14px rgb(20 48 94 / 0.22);
-  --shadow-overlay: 0 0 0 1px rgb(11 23 48 / 0.06), 0 28px 70px -24px rgb(11 23 48 / 0.4);
+  /* Cards sit on borders alone; only things floating above the page (menus, dialogs) cast a shadow. */
+  --shadow-card: none;
+  --shadow-raised: 0 1px 2px rgb(11 23 48 / 0.06);
+  --shadow-overlay: 0 0 0 1px rgb(11 23 48 / 0.06), 0 8px 24px -8px rgb(11 23 48 / 0.18);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @theme inline {
@@ -136,18 +137,13 @@ h3 {
     background: transparent;
   }
 
-  /* Every press gives a small, quick give, so the app feels physical. */
+  /* Hover and press change colour quickly; nothing moves. */
   @media (prefers-reduced-motion: no-preference) {
     button:not(:disabled),
-    a[role="button"],
-    .btn-primary {
-      transition-property: color, background-color, border-color, box-shadow, transform, opacity;
-      transition-duration: 160ms;
-      transition-timing-function: var(--ease-out);
-    }
-    button:not(:disabled):active,
-    .btn-primary:active {
-      transform: scale(0.97);
+    a[role="button"] {
+      transition-property: color, background-color, border-color, opacity;
+      transition-duration: 120ms;
+      transition-timing-function: ease-out;
     }
   }
 }
@@ -169,54 +165,26 @@ h3 {
   background-color: var(--background);
 }
 
-/* The navigation: deep navy, a touch lighter at the top. */
+/* The navigation: solid deep navy. */
 .nav-surface {
   background-color: var(--nav);
-  background-image: linear-gradient(180deg, #132a58 0%, var(--nav) 40%, var(--nav-2) 100%);
 }
 
 /* The brand surface of sign-in and welcome: the same navy as the sidebar. */
 .brand-panel {
   background-color: var(--nav);
-  background-image: linear-gradient(160deg, #14306a 0%, var(--nav) 50%, var(--nav-2) 100%);
 }
 
-
-/* The main action: navy with a lit top edge and a soft shadow. */
+/* The main action: solid navy, a shade darker under the pointer. */
 .btn-primary {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
   color: #fff;
-  background-image: linear-gradient(180deg, #1f4285 0%, var(--accent) 100%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.16),
-    0 1px 2px rgb(11 23 48 / 0.2),
-    0 8px 18px -8px rgb(20 48 94 / 0.55);
+  background-color: var(--accent);
 }
 .btn-primary:hover {
-  background-image: linear-gradient(180deg, #2650a0 0%, #183a74 100%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.2),
-    0 1px 2px rgb(11 23 48 / 0.2),
-    0 10px 20px -10px rgb(20 48 94 / 0.55);
+  background-color: var(--accent-strong);
 }
 .btn-primary:disabled {
-  background-image: none;
   background-color: rgb(20 48 94 / 0.4);
-  box-shadow: none;
-}
-
-/* Cards rise a little under the pointer. */
-.lift {
-  transition:
-    transform 0.25s var(--ease-out),
-    box-shadow 0.25s var(--ease-out),
-    border-color 0.25s var(--ease-out);
-}
-.lift:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-raised);
 }
 
 /* The torn edge of a paper bill. */
@@ -228,126 +196,40 @@ h3 {
 
 .skeleton {
   border-radius: 6px;
-  background: linear-gradient(90deg, var(--surface-sunken) 0%, #f7f9fd 50%, var(--surface-sunken) 100%);
-  background-size: 200% 100%;
+  background: var(--surface-sunken);
 }
 
 /* ------------------------------------------------------------------ */
-/* Motion. Everything below is skipped for people who ask for less.    */
+/* Motion: only what shows that work is happening (reading a bill,     */
+/* loading), plus a short fade for menus and dialogs. Skipped for      */
+/* people who ask for less.                                            */
 /* ------------------------------------------------------------------ */
 
 @keyframes xpns-scan {
   from { top: 0%; }
   to { top: 100%; }
 }
-@keyframes xpns-enter {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
-}
 @keyframes xpns-fade {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-@keyframes xpns-pop {
-  from { opacity: 0; transform: translateY(8px) scale(0.97); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes xpns-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
-}
-@keyframes xpns-type {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
-}
-@keyframes xpns-grow {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-@keyframes xpns-rise {
-  from { transform: scaleY(0); }
-  to { transform: scaleY(1); }
-}
-@keyframes xpns-draw {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
-}
-@keyframes xpns-sign {
-  from { stroke-dashoffset: 260; }
-  to { stroke-dashoffset: 0; }
-}
-@keyframes xpns-breathe {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.55; transform: scale(0.94); }
-}
-
-/* Lines that draw themselves need a dash set up front, with or without motion. */
-.draw-path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-}
-.draw-line {
-  stroke-dasharray: 260;
+@keyframes xpns-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .scan-line {
     animation: xpns-scan 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
   }
-  .page-enter {
-    animation: xpns-enter 0.5s var(--ease-out) both;
-  }
-  .fade-in {
-    animation: xpns-fade 0.3s ease-out both;
-  }
-  .row-in {
-    animation: xpns-enter 0.45s var(--ease-out) both;
-  }
+  .fade-in,
   .pop-in {
-    animation: xpns-pop 0.34s var(--ease-out) both;
+    animation: xpns-fade 0.15s ease-out both;
   }
   .skeleton {
-    animation: xpns-shimmer 1.4s linear infinite;
-  }
-  .type-in {
-    animation: xpns-type 0.6s steps(16, end) both;
-  }
-  .grow-x {
-    transform-origin: left;
-    animation: xpns-grow 0.9s var(--ease-out) both;
-  }
-  .rise-y {
-    transform-origin: bottom;
-    animation: xpns-rise 0.8s var(--ease-out) both;
-  }
-  .draw-path {
-    stroke-dashoffset: 1;
-    animation: xpns-draw 1.2s 0.25s var(--ease-out) forwards;
-  }
-  .draw-line {
-    animation: xpns-sign 1.4s 0.5s var(--ease-out) both;
+    animation: xpns-pulse 1.4s ease-in-out infinite;
   }
   .logo-breathe {
-    animation: xpns-breathe 1.6s ease-in-out infinite;
-  }
-  /* Children arrive one after another. */
-  .stagger > * {
-    animation: xpns-enter 0.55s var(--ease-out) both;
-  }
-  .stagger > :nth-child(2) { animation-delay: 50ms; }
-  .stagger > :nth-child(3) { animation-delay: 100ms; }
-  .stagger > :nth-child(4) { animation-delay: 150ms; }
-  .stagger > :nth-child(5) { animation-delay: 200ms; }
-  .stagger > :nth-child(6) { animation-delay: 250ms; }
-  .stagger > :nth-child(n + 7) { animation-delay: 300ms; }
-}
-
-/* A ring chart's slices sweep round into place. */
-@keyframes xpns-sweep {
-  from { stroke-dasharray: 0 400; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ring-slice {
-    animation: xpns-sweep 1s var(--ease-out) both;
+    animation: xpns-pulse 1.6s ease-in-out infinite;
   }
 }

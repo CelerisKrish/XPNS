@@ -48,13 +48,13 @@ function ByCategory({ expenses }) {
           {rows.map(([category, amount], i) => {
             const share = all ? amount / all : 0;
             const dash = Math.max(0, share * c - (rows.length > 1 ? 2 : 0));
-            return (<circle key={category} cx="70" cy="70" r={r} fill="none" stroke={SLICE_COLORS[i % SLICE_COLORS.length]} strokeWidth="16" strokeDasharray={`${String(dash)} ${String(c)}`} strokeDashoffset={-(starts[i] ?? 0)} className="ring-slice" style={{ animationDelay: `${String(i * 120)}ms` }}/>);
+            return (<circle key={category} cx="70" cy="70" r={r} fill="none" stroke={SLICE_COLORS[i % SLICE_COLORS.length]} strokeWidth="16" strokeDasharray={`${String(dash)} ${String(c)}`} strokeDashoffset={-(starts[i] ?? 0)} style={{ animationDelay: `${String(i * 120)}ms` }}/>);
         })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-subtle">Total</span>
           <span className="font-display text-[19px] font-bold tracking-[-0.02em]">
-            <Money value={all} animate/>
+            <Money value={all}/>
           </span>
         </div>
       </div>
@@ -88,7 +88,7 @@ function DailyBars({ month, expenses }) {
           {[0, 50, 100].map((p) => (<span key={p} className="absolute inset-x-0 border-t border-dashed border-line" style={{ bottom: `${String(p)}%` }} aria-hidden="true"/>))}
           <div className="absolute inset-0 flex items-end gap-[3px]">
             {days.map((amount, i) => (<span key={i} className="group relative flex h-full flex-1 items-end justify-center">
-                <span className={`rise-y w-full max-w-[18px] rounded-t-[4px] transition-[filter] duration-200 group-hover:brightness-110 ${amount ? "bg-gradient-to-t from-[#2f6bff] to-[#00bfff] shadow-[0_6px_14px_-6px_rgb(47_107_255/0.6)]" : i + 1 === today ? "bg-line-strong" : "bg-transparent"}`} style={{ height: amount ? `${String(Math.max(6, (amount / top) * 100))}%` : "3px", animationDelay: `${String(i * 14)}ms` }}/>
+                <span className={`w-full max-w-[18px] rounded-t-[4px] ${amount ? "bg-brand-blue" : i + 1 === today ? "bg-line-strong" : "bg-transparent"}`} style={{ height: amount ? `${String(Math.max(6, (amount / top) * 100))}%` : "3px", animationDelay: `${String(i * 14)}ms` }}/>
                 {amount ? (<span className="pointer-events-none absolute bottom-full z-10 mb-2 hidden whitespace-nowrap rounded-md bg-nav px-2 py-1 text-[11px] font-medium text-white shadow-overlay group-hover:block">
                     {String(i + 1)} · {formatINR(amount)}
                   </span>) : null}
@@ -216,7 +216,7 @@ export default function MyExpensesPage() {
         setError(null);
         setWarning(null);
         try {
-            const result = await api.post(`/expenses/${String(expense.id)}/submit`);
+            const result = await api.post(`/expenses/${String(expense.id)}/submit`, { version: expense.updated_at });
             if (result.warnings.length)
                 setWarning(result.warnings.join(" "));
             else
@@ -225,6 +225,8 @@ export default function MyExpensesPage() {
         }
         catch (err) {
             setError(err instanceof ApiError ? err.message : "Could not submit.");
+            if (err instanceof ApiError && err.status === 409)
+                await list.mutate();
         }
     }
     const waiting = allExpenses?.filter((e) => e.status === "draft" || e.status === "sent_back") ?? [];
@@ -237,7 +239,7 @@ export default function MyExpensesPage() {
             Welcome back, {user.full_name.split(" ")[0] ?? ""}
           </>} description="Here's where your bills stand. Only you and the founder can see them."/>
 
-      <section className="mb-6 rounded-2xl border border-white bg-white/55 p-3 shadow-[0_1px_0_rgb(255_255_255),0_20px_50px_-30px_rgb(20_48_94/0.35)] backdrop-blur-sm sm:p-6">
+      <section className="mb-6 rounded-2xl border border-white bg-white/55 p-3 sm:p-6">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-[21px] font-bold">Overview</h2>
@@ -250,7 +252,7 @@ export default function MyExpensesPage() {
           {FIGURES.map((f) => {
             const rows = (expenses ?? []).filter((e) => f.statuses.includes(e.status));
             const amount = rows.reduce((sum, e) => sum + Number(e.amount_inr), 0);
-            return (<Stat key={f.label} icon={f.icon} tone={f.tone} label={f.label} sub={f.sub} value={loading ? <Skeleton className="h-7 w-24"/> : <Money value={amount} animate/>} foot={`${String(rows.length)} ${rows.length === 1 ? "bill" : "bills"}`}/>);
+            return (<Stat key={f.label} icon={f.icon} tone={f.tone} label={f.label} sub={f.sub} value={loading ? <Skeleton className="h-7 w-24"/> : <Money value={amount}/>} foot={`${String(rows.length)} ${rows.length === 1 ? "bill" : "bills"}`}/>);
         })}
           <Stat icon={SheetIcon} tone="violet" label="Excel rows" sub="This month" value={loading ? <Skeleton className="h-7 w-16"/> : `${String(summary?.excel_rows ?? 0)} / ${String(summary?.row_limit ?? 16)}`} foot={summary && summary.excel_rows > summary.row_limit
             ? "Over; bills combined"
@@ -258,7 +260,7 @@ export default function MyExpensesPage() {
         </StatRow>
       </section>
 
-      <div className="stagger mb-6 grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      <div className="mb-6 grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader title="Spending by day" description={`Bill dates in ${monthLabel(month)}`}/>
           <div className="p-5">

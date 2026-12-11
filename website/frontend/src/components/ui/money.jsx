@@ -1,14 +1,11 @@
-import { useCountUp } from "@/lib/use-count-up";
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /**
  * An amount in one solid colour: symbol, rupees and paise read as a single figure.
  * Screen readers get the plain figure.
  */
-export function Money({ value, className = "", animate = false, }) {
+export function Money({ value, className = "" }) {
     const target = Number(value ?? 0);
-    const counted = useCountUp(Number.isFinite(target) ? target : 0);
-    const number = animate ? counted : target;
-    const parts = inr.formatToParts(Number.isFinite(number) ? number : 0);
+    const parts = inr.formatToParts(Number.isFinite(target) ? target : 0);
     const symbol = parts.filter((p) => p.type === "currency").map((p) => p.value).join("");
     const sign = parts.find((p) => p.type === "minusSign")?.value ?? "";
     const whole = parts
@@ -25,8 +22,7 @@ export function Money({ value, className = "", animate = false, }) {
       </span>
     </span>);
 }
-/** A whole number that counts up when it appears, like the figures on a dashboard. */
+/** A whole number in figures that line up. */
 export function Count({ value }) {
-    const shown = useCountUp(value, 700);
-    return <span className="tabular">{Math.round(shown).toLocaleString("en-IN")}</span>;
+    return <span className="tabular">{Math.round(value).toLocaleString("en-IN")}</span>;
 }

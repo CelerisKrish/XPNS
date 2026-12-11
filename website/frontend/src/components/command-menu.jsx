@@ -60,7 +60,7 @@ function Palette({ onClose }) {
         command.run();
     };
     const groups = [...new Set(results.map((r) => r.group))];
-    return (<div className="fade-in fixed inset-0 z-50 flex items-start justify-center bg-[#091834]/40 px-4 backdrop-blur-[2px] pt-[12vh]" onMouseDown={onClose}>
+    return (<div className="fade-in fixed inset-0 z-50 flex items-start justify-center bg-[#091834]/40 px-4 pt-[12vh]" onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" aria-label="Quick menu" onMouseDown={(e) => { e.stopPropagation(); }} className="pop-in w-full max-w-[560px] overflow-hidden rounded-2xl border border-line bg-surface shadow-overlay">
         <div className="flex items-center gap-3 border-b border-line px-4">
           <SearchIcon className="shrink-0 text-subtle"/>

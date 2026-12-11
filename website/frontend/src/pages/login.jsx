@@ -16,11 +16,11 @@ function Tick({ className = "text-white/45" }) {
       <path d="m3 7.25 2.5 2.5L11 4.25" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
     </svg>);
 }
-function Row({ k, v, end, delay = 0, typed = true }) {
+function Row({ k, v, end }) {
     return (<div className="border-t border-white/[0.08] py-[11px] first:border-t-0">
       <p className="text-[11px] text-white/45">{k}</p>
       <div className="mt-1 flex items-center justify-between gap-4">
-        <span className={`${typed ? "type-in " : ""}text-[14.5px] font-medium tracking-[-0.005em] text-white`} style={typed ? { animationDelay: `${String(delay)}ms` } : undefined}>
+        <span className="text-[14.5px] font-medium tracking-[-0.005em] text-white">
           {v}
         </span>
         {end}
@@ -42,7 +42,7 @@ function Scene({ stage }) {
           <span className="text-white/45 tabular">1.2 MB</span>
         </div>
         <div className="mt-3 h-[3px] overflow-hidden rounded-full bg-white/10">
-          <span className="grow-x block h-full rounded-full bg-signal" style={{ animationDuration: "2s" }}/>
+          <span className="block h-full rounded-full bg-signal" style={{ animationDuration: "2s" }}/>
         </div>
         <p className="mt-4 text-[12.5px] leading-relaxed text-white/50">
           A photo or a PDF. Long bills can be added in more than one picture.
@@ -52,7 +52,7 @@ function Scene({ stage }) {
     if (stage === 1 || stage === 2) {
         const checking = stage === 2;
         return (<div>
-        {READ.map(([k, v], i) => (<Row key={k} k={k} v={v} typed={!checking} delay={200 + i * 320} end={k === "Amount" ? (checking ? (<span className="fade-in flex items-center gap-1.5 text-[12px] text-white/60">
+        {READ.map(([k, v]) => (<Row key={k} k={k} v={v} end={k === "Amount" ? (checking ? (<span className="fade-in flex items-center gap-1.5 text-[12px] text-white/60">
                     <Tick className="text-signal"/> 4 items add up
                   </span>) : (<span className="text-[12px] text-white/35">Adding up…</span>)) : checking ? (<Tick />) : null}/>))}
       </div>);
@@ -60,10 +60,10 @@ function Scene({ stage }) {
     if (stage === 3) {
         return (<div className="py-3">
         <Row k="Sent by" v="Asha Verma · Product Engineer" end={<Tick />}/>
-        <Row k="Approved by" v="Meera Founder" end={<span className="text-[12px] text-white/45 tabular">05 Dec, 6:10 pm</span>} delay={250}/>
+        <Row k="Approved by" v="Meera Founder" end={<span className="text-[12px] text-white/45 tabular">05 Dec, 6:10 pm</span>}/>
         <div className="border-t border-white/[0.08] pt-3">
           <svg viewBox="0 0 160 30" className="h-7 w-36 text-white/70" aria-hidden="true">
-            <path className="draw-line" d="M4 22c10-14 18-16 20-8s-4 10 2 4 10-12 14-6-2 10 6 6 12-14 18-6 6 8 14 2 14-6 22-4 18 2 30-2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+            <path d="M4 22c10-14 18-16 20-8s-4 10 2 4 10-12 14-6-2 10 6 6 12-14 18-6 6 8 14 2 14-6 22-4 18 2 30-2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
           </svg>
         </div>
       </div>);
@@ -114,7 +114,7 @@ function Story() {
     return (<div className="relative w-full max-w-[480px]" aria-hidden="true">
       {/* The bill itself, tucked behind the card. */}
       <div className="absolute -right-6 -top-[74px] w-[168px] rotate-[6deg] xl:-right-16">
-        <div className="torn-edge relative overflow-hidden rounded-t-[5px] bg-[#f7f4ec] px-4 pb-7 pt-4 font-mono text-[9.5px] leading-[1.55] text-[#2b3335]/75 shadow-[0_30px_60px_-24px_rgb(0_0_0/0.65)]">
+        <div className="torn-edge relative overflow-hidden rounded-t-[5px] bg-[#f7f4ec] px-4 pb-7 pt-4 font-mono text-[9.5px] leading-[1.55] text-[#2b3335]/75">
           {stage === 1 ? <span className="scan-line absolute inset-x-0 h-[2px] bg-signal/80"/> : null}
           <p className="text-center font-sans text-[10px] font-semibold tracking-[0.1em] text-[#13201f]">VAISHALI</p>
           <p className="text-center text-[8.5px] text-[#2b3335]/50">FC Road, Pune</p>
@@ -136,7 +136,7 @@ function Story() {
         </div>
       </div>
 
-      <div className="relative overflow-hidden rounded-xl border border-white/[0.13] bg-[#102a52]/90 backdrop-blur-sm shadow-[0_24px_60px_-28px_rgb(0_0_0/0.8)]">
+      <div className="relative overflow-hidden rounded-xl border border-white/[0.13] bg-[#102a52]/90">
         <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
           <span className="flex items-center gap-2 font-mono text-[12px] text-white/70">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2">
@@ -222,7 +222,7 @@ export default function LoginPage() {
         </div>
 
         <div className="flex flex-1 items-center justify-center py-12">
-          <div className="page-enter w-full max-w-[380px]">
+          <div className="w-full max-w-[380px]">
             <h1 className="text-[32px] font-bold tracking-[-0.035em] text-foreground">Sign in</h1>
             <p className="mt-1.5 text-[14.5px] text-muted">Welcome back. Your bills are waiting where you left them.</p>
 

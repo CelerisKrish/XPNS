@@ -91,6 +91,31 @@ export async function announce(kind, expenseIds, actor, known = null) {
     }
 }
 
+/**
+ * Tells screens that data other than a bill changed, so they reload it:
+ * scope trips | advances | people go to the person concerned and every founder;
+ * scope notifications (marked read) goes to that person's other screens only.
+ */
+export function announceData(scope, ownerId) {
+    const data = { scope, at: new Date().toISOString() };
+    for (const client of clients) {
+        if (client.userId === ownerId || (client.isAdmin && scope !== "notifications"))
+            send(client, "sync", data);
+    }
+}
+
+/**
+ * Closes every open stream of this person, so their screens reconnect under their new role, or
+ * stop, if they were deactivated or their password was reset. Waiting for the 30-second check
+ * would let a demoted founder keep seeing everyone's bills for that long.
+ */
+export function endStreams(userId) {
+    for (const client of clients) {
+        if (client.userId === userId)
+            client.res.end();
+    }
+}
+
 /** Sends an event to every open screen of these people. */
 export function sendTo(userIds, event, data) {
     for (const client of clients) {

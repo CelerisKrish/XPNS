@@ -370,7 +370,7 @@ export function ConfirmForm({ prefill, onCancel, onNext = null, waiting = 0, }) 
             <Notice tone="error">{error}</Notice>
           </div>) : null}
 
-        <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface/95 px-5 py-3.5 backdrop-blur sm:static sm:bg-sunken/40 sm:backdrop-blur-none">
+        <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-5 py-3.5 sm:static sm:bg-sunken/40">
           <div className="flex gap-2">
             {currentPage === 1 ? (<Button type="button" variant="ghost" onClick={onCancel}>
                 {waiting ? "Skip this bill" : "Start over"}

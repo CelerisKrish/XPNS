@@ -360,7 +360,7 @@ export default function NewExpensePage() {
                     </li>))}
               </ol>
             </Card>
-            <button type="button" onClick={startManual} className="lift group flex items-center gap-3 rounded-xl border border-line bg-surface p-4 text-left shadow-card hover:border-line-strong">
+            <button type="button" onClick={startManual} className="group flex items-center gap-3 rounded-xl border border-line bg-surface p-4 text-left shadow-card hover:border-line-strong">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-sunken text-muted ring-1 ring-inset ring-line transition-colors group-hover:text-brand-blue">
                 <PencilIcon />
               </span>

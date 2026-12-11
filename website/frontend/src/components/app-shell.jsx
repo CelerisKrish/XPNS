@@ -199,7 +199,7 @@ export function AppShell({ children }) {
           </div>
         </header>
 
-        <header className="sticky top-0 z-20 hidden h-[76px] items-center justify-between gap-6 border-b border-line/80 bg-white/75 px-8 backdrop-blur-xl backdrop-saturate-150 md:flex lg:px-10">
+        <header className="sticky top-0 z-20 hidden h-[76px] items-center justify-between gap-6 border-b border-line bg-surface px-8 md:flex lg:px-10">
           <nav aria-label="You are here" className="flex min-w-0 items-center gap-2.5 text-[14.5px]">
             <Link to="/" aria-label="Home" className="text-subtle transition-colors hover:text-foreground">
               <HomeIcon width={18} height={18}/>
@@ -246,7 +246,7 @@ export function AppShell({ children }) {
           </div>) : null}
 
         <main className={`mx-auto w-full min-w-0 max-w-[1240px] flex-1 px-4 py-7 md:px-8 md:py-10 lg:px-10 ${hideAddButton ? "" : "pb-28 md:pb-12"}`}>
-          <div key={pathname} className="page-enter">
+          <div key={pathname}>
             {children}
           </div>
         </main>
