@@ -44,7 +44,6 @@ cd website/backend
 npm install
 cp .env.example .env                                  # then set JWT_SECRET
 # Put the company's reimbursement template at website/backend/templates/reimbursement-template.xlsx (not committed)
-npm run seed:demo                                     # synthetic demo data (local only)
 npm run dev                                           # http://localhost:4000
 
 # Frontend (second terminal)
@@ -53,10 +52,10 @@ npm install
 npm run dev                                           # http://localhost:5173, /api is proxied to :4000
 ```
 
-Demo accounts (local demo data only, see `website/backend/src/cli/seed-demo.js`): `founder@xpns.test`, `asha@xpns.test`,
-`rohan@xpns.test`, password `xpns-demo-2026`.
+Accounts are issued by a founder on the People page; there is no sign-up. Each person has a monthly budget
+(₹4,000 for employees, ₹5,000 for founders by default) that a founder can change there.
 
-For a real deployment, create the founder's account instead of seeding (it asks for the password without echoing it):
+On a new install, create the first founder account (it asks for the password without echoing it):
 
 ```bash
 cd website/backend && npm run create-admin -- --email founder@company.com --name "Founder Name"

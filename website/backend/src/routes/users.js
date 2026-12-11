@@ -10,6 +10,7 @@ import { me, requireAdmin } from "../middleware/auth.js";
 import { passwordResetSchema, userCreateSchema, userUpdateSchema } from "../schemas.js";
 import { publicUser } from "./auth.js";
 import { announceData, endStreams } from "../services/live.js";
+import { defaultBudget } from "../services/budgets.js";
 export const usersRouter = Router();
 usersRouter.use(requireAdmin);
 const idParam = z.coerce.number().int().positive();
@@ -44,6 +45,7 @@ usersRouter.post("/", async (req, res) => {
         is_active: 1,
         token_version: 0,
         created_at: nowISO(),
+        monthly_budget_paise: body.monthly_budget_inr ?? defaultBudget(body.role),
     })
         .returning("id")
         .executeTakeFirstOrThrow();
@@ -56,11 +58,16 @@ usersRouter.patch("/:id", async (req, res) => {
     if (user.id === me(res).id && (changes.is_active === false || changes.role === "employee")) {
         throw badRequest("You cannot deactivate or demote your own account.");
     }
-    const { is_active, ...rest } = changes;
+    const { is_active, monthly_budget_inr, ...rest } = changes;
+    // A new role brings that role's default budget, unless the budget was set by hand.
+    const roleChanged = changes.role !== undefined && changes.role !== user.role;
+    const budget = monthly_budget_inr ??
+        (roleChanged && user.monthly_budget_paise === defaultBudget(user.role) ? defaultBudget(changes.role) : undefined);
     await db()
         .updateTable("users")
         .set({
         ...rest,
+        ...(budget === undefined ? {} : { monthly_budget_paise: budget }),
         ...(is_active === undefined ? {} : { is_active: is_active ? 1 : 0 }),
         // Deactivating signs them out everywhere.
         ...(is_active === false ? { token_version: user.token_version + 1 } : {}),

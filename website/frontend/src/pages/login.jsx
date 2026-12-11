@@ -61,8 +61,8 @@ function Scene({ stage }) {
     }
     if (stage === 3) {
         return (<div className="py-3">
-        <Row k="Sent by" v="Asha Verma · Product Engineer" end={<Tick />}/>
-        <Row k="Approved by" v="Meera Founder" end={<span className="text-[12px] text-white/45 tabular">05 Dec, 6:10 pm</span>}/>
+        <Row k="Sent by" v="Siddhi" end={<Tick />}/>
+        <Row k="Approved by" v="Heramb" end={<span className="text-[12px] text-white/45 tabular">05 Dec, 6:10 pm</span>}/>
         <div className="border-t border-white/[0.08] pt-3">
           <svg viewBox="0 0 160 30" className="h-7 w-36 text-white/70" aria-hidden="true">
             <path d="M4 22c10-14 18-16 20-8s-4 10 2 4 10-12 14-6-2 10 6 6 12-14 18-6 6 8 14 2 14-6 22-4 18 2 30-2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
@@ -94,7 +94,7 @@ function Scene({ stage }) {
     }
     return (<div className="py-4">
       <div className="flex items-baseline justify-between">
-        <span className="text-[13px] text-white/60">Reimbursed to Asha</span>
+        <span className="text-[13px] text-white/60">Reimbursed to Siddhi</span>
         <span className="text-[26px] font-semibold tracking-[-0.02em] text-white tabular">₹336.00</span>
       </div>
       <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-3 text-[12.5px]">

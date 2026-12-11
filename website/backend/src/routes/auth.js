@@ -5,6 +5,7 @@ import { db } from "../db/database.js";
 import { HttpError, badRequest } from "../lib/errors.js";
 import { COOKIE_NAME, createToken, hashPassword, verifyPassword } from "../lib/security.js";
 import { nowISO } from "../lib/dates.js";
+import { minorToString } from "../lib/money.js";
 import { me, requireUser } from "../middleware/auth.js";
 import { loginSchema, passwordChangeSchema } from "../schemas.js";
 export const authRouter = Router();
@@ -35,6 +36,7 @@ export function publicUser(user) {
         is_active: Boolean(user.is_active),
         created_at: user.created_at,
         onboarded: user.onboarded_at !== null,
+        monthly_budget_inr: minorToString(user.monthly_budget_paise ?? 0),
     };
 }
 export function setSessionCookie(res, token) {

@@ -5,17 +5,17 @@ import { useToast } from "@/components/ui/toast";
 import { showLocally, syncPush } from "@/lib/push";
 
 /** Every cached answer a bill change can alter: lists, bill pages, histories, summaries, insights. */
-const affected = (key) => typeof key === "string" && (key.startsWith("/expenses") || key.startsWith("/exports/insights"));
+const affected = (key) => typeof key === "string" && (key.startsWith("/expenses") || key.startsWith("/exports/insights") || key.startsWith("/budgets"));
 /** What each "sync" event (a change to something other than a bill) reloads. */
 const SYNC_SCOPES = {
     trips: ["/trips", "/expenses"],
     advances: ["/advances", "/expenses/summary"],
-    people: ["/users"],
+    people: ["/users", "/budgets"],
     notifications: ["/notifications"],
 };
 const startsWithAny = (prefixes) => (key) => typeof key === "string" && prefixes.some((p) => key.startsWith(p));
 /** After a reconnect, everything that may have changed meanwhile. */
-const everything = startsWithAny(["/expenses", "/exports/insights", "/trips", "/advances", "/users", "/notifications"]);
+const everything = startsWithAny(["/expenses", "/budgets", "/exports/insights", "/trips", "/advances", "/users", "/notifications"]);
 
 /** No message (not even the server's 5-second heartbeat) for this long means the connection died silently. */
 const SILENCE_LIMIT_MS = 12_000;

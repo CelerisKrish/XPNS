@@ -58,6 +58,23 @@ const currency = z
     .default("INR");
 const category = z.enum(CATEGORIES, { error: "Choose a category." });
 const id = z.coerce.number().int().positive();
+/** A monthly budget in rupees → paise. Left out (or empty) means "keep it" or "the default for their role". */
+const optionalBudget = z
+    .union([z.string(), z.number()])
+    .optional()
+    .transform((value, ctx) => {
+    if (value === undefined || value === "")
+        return undefined;
+    const minor = parseMinor(value);
+    if (minor === null || minor <= 0) {
+        ctx.addIssue({ code: "custom", message: "The monthly budget must be a positive amount with at most 2 decimals." });
+        return z.NEVER;
+    }
+    return minor;
+});
+export const budgetQuery = z.object({
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Choose a month as YYYY-MM."),
+});
 export const loginSchema = z.object({ email, password: z.string().min(1).max(128) });
 export const passwordChangeSchema = z.object({ current_password: z.string().min(1).max(128), new_password: password });
 export const passwordResetSchema = z.object({ password });
@@ -68,6 +85,7 @@ export const userCreateSchema = z.object({
     reporting_manager: text(120).default(""),
     role: z.enum(["admin", "employee"]).default("employee"),
     password,
+    monthly_budget_inr: optionalBudget,
 });
 export const userUpdateSchema = z.object({
     full_name: required(120, "Name").optional(),
@@ -75,6 +93,7 @@ export const userUpdateSchema = z.object({
     reporting_manager: text(120).optional(),
     role: z.enum(["admin", "employee"]).optional(),
     is_active: z.boolean().optional(),
+    monthly_budget_inr: optionalBudget,
 });
 export const tripSchema = z
     .object({

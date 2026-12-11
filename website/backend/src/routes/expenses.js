@@ -9,7 +9,7 @@ import { monthRange, nowISO } from "../lib/dates.js";
 import { HttpError, badRequest, conflict, notFound } from "../lib/errors.js";
 import { minorToString, toInrPaise } from "../lib/money.js";
 import { me, requireAdmin } from "../middleware/auth.js";
-import { expenseCreateSchema, expenseFilterSchema, expenseUpdateSchema, fxQuery, paidSchema, reopenSchema, reviewSchema, yearQuery } from "../schemas.js";
+import { budgetQuery, expenseCreateSchema, expenseFilterSchema, expenseUpdateSchema, fxQuery, paidSchema, reopenSchema, reviewSchema, yearQuery } from "../schemas.js";
 import { ensureCanView, isAdmin, targetUserId } from "../services/access.js";
 import { taxWarnings } from "../services/checks.js";
 import { findSimilar, receiptAlreadyUsed } from "../services/duplicates.js";
@@ -17,6 +17,7 @@ import { countRows } from "../services/excel/rows.js";
 import { ROW_LIMIT, monthRowWarning, toBillLines, toOut } from "../services/expense-view.js";
 import { RateUnavailable, rateToInr } from "../services/fx.js";
 import { publishChange } from "../services/changes.js";
+import { monthBudgets } from "../services/budgets.js";
 import { assessFile } from "../services/authenticity.js";
 import { CloudUnavailable, cloudConfigured, extract, remainingToday } from "../services/gemini.js";
 import { extractReceipt } from "../services/ocr/extract.js";
@@ -364,6 +365,12 @@ expensesRouter.get("/expenses/vendor-memory", async (req, res) => {
         .execute();
     const match = key.length >= 3 ? rows.find((r) => vendorKey(r.paid_to) === key) : undefined;
     res.json(match ?? null);
+});
+/** The month's budget use: the founder sees everyone who can sign in, an employee only themselves. */
+expensesRouter.get("/budgets", async (req, res) => {
+    const user = me(res);
+    const { month } = budgetQuery.parse(req.query);
+    res.json(await monthBudgets(month, isAdmin(user) ? undefined : [user.id]));
 });
 expensesRouter.get("/expenses/summary", async (req, res) => {
     const user = me(res);

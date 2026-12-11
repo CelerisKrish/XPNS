@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSWRConfig } from "swr";
 import { useUser } from "@/components/auth";
+import { BudgetMeter } from "@/components/budget-meter";
 import { MonthPicker } from "@/components/month-picker";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader, Stat, StatRow } from "@/components/ui/card";
@@ -160,6 +161,9 @@ export default function MyExpensesPage() {
     };
     const list = useApi(`/expenses${query({ user_id: user.id })}`);
     const months = useApi(`/expenses/summary${query({ year: month.slice(0, 4) })}`);
+    // Only your own row: the founder's list of everyone is on the People page.
+    const budgets = useApi(`/budgets${query({ month })}`);
+    const budget = budgets.data?.find((b) => b.user_id === user.id) ?? null;
     const allExpenses = list.data ?? null;
     const expenses = allExpenses ? allExpenses.filter((e) => e.bill_date.startsWith(month)) : null;
     const summary = months.data?.find((m) => m.month === month) ?? null;
@@ -180,6 +184,13 @@ export default function MyExpensesPage() {
             <p className="mt-1 text-sm text-muted">What you claimed in {monthLabel(month)}, and where each rupee is.</p>
           </div>
           <MonthPicker value={month} onChange={changeMonth}/>
+        </div>
+
+        <div className="mb-5 rounded-xl border border-line bg-surface p-4 sm:p-5">
+          {budget ? (<BudgetMeter row={budget} title={`Budget for ${monthLabel(month)}`}/>) : budgets.error ? (<p className="text-sm text-muted">Could not load your budget.</p>) : (<Skeleton className="h-[74px] w-full"/>)}
+          <p className="mt-3 text-[12px] text-subtle">
+            Counts every bill dated in the month except drafts and rejected bills. Green up to 90%, yellow above 90%, red above 100%.
+          </p>
         </div>
 
         <StatRow className="!mb-0">

@@ -6,6 +6,7 @@ import { db } from "../src/db/database.js";
 import fs from "node:fs/promises";
 import { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { pathFor } from "../src/services/storage.js";
+import { budgetLevel } from "../src/services/budgets.js";
 import { PASSWORD, PNG, TODAY, agentFor, expenseBody, getApp, resetDb, upload } from "./helpers.js";
 const binary = (res, cb) => {
     const chunks = [];
@@ -378,5 +379,48 @@ describe("the Bills page", () => {
         expect(excel.headers["content-disposition"]).toMatch(/Reimbursement-Asha-Verma-[A-Z][a-z]{2}-\d{4}\.xlsx/);
         expect((await asha.get("/api/exports/excel?month=2026-13")).status).toBe(422);
         expect((await asha.get(`/api/exports/excel?year=1999&month=${month}`)).status).toBe(422);
+    });
+});
+
+describe("monthly budgets", () => {
+    const month = TODAY.slice(0, 7);
+    const bill = (amount, extra = {}) => ({ lines: [{ category: "travel_meals", amount_original: amount, description: "Lunch" }], ...extra });
+    const budgetFor = async (agent, name) => (await agent.get(`/api/budgets?month=${month}`)).body.find((b) => b.full_name === name);
+
+    it("colours green up to 90%, yellow above 90% up to 100%, red above 100%", () => {
+        expect(budgetLevel(0, 400_000)).toBe("green");
+        expect(budgetLevel(360_000, 400_000)).toBe("green");
+        expect(budgetLevel(360_001, 400_000)).toBe("yellow");
+        expect(budgetLevel(400_000, 400_000)).toBe("yellow");
+        expect(budgetLevel(400_001, 400_000)).toBe("red");
+    });
+
+    it("gives new people their role's budget unless one is set", async () => {
+        const add = (email, role, extra = {}) => founder.post("/api/users").send({ email, full_name: email.split("@")[0], role, password: PASSWORD, ...extra });
+        expect((await add("emp@xpns.test", "employee")).body.monthly_budget_inr).toBe("4000.00");
+        expect((await add("boss@xpns.test", "admin")).body.monthly_budget_inr).toBe("5000.00");
+        expect((await add("custom@xpns.test", "employee", { monthly_budget_inr: "6500" })).body.monthly_budget_inr).toBe("6500.00");
+        expect((await add("zero@xpns.test", "employee", { monthly_budget_inr: "0" })).status).toBe(422);
+    });
+
+    it("counts sent bills but not drafts, and the founder sees everyone", async () => {
+        await create(asha, bill("3700.00", { submit: true }));
+        await create(asha, bill("900.00"));
+        const mine = (await asha.get(`/api/budgets?month=${month}`)).body;
+        expect(mine).toHaveLength(1);
+        expect(mine[0]).toMatchObject({ full_name: "Asha Verma", budget_inr: "4000.00", spent_inr: "3700.00", left_inr: "300.00", percent: 92.5, level: "yellow", bills: 1 });
+        const all = (await founder.get(`/api/budgets?month=${month}`)).body;
+        expect(all.map((b) => b.full_name).sort()).toEqual(["Asha Verma", "Founder", "Rohan Mehta"]);
+        expect((await asha.get("/api/budgets?month=2026-13")).status).toBe(422);
+    });
+
+    it("lets the founder change a budget, and goes red when it is passed", async () => {
+        await create(asha, bill("4200.00", { submit: true }));
+        expect((await budgetFor(founder, "Asha Verma")).level).toBe("red");
+        const ashaId = (await budgetFor(founder, "Asha Verma")).user_id;
+        expect((await asha.patch(`/api/users/${String(ashaId)}`).send({ monthly_budget_inr: "9000" })).status).toBe(403);
+        const res = await founder.patch(`/api/users/${String(ashaId)}`).send({ monthly_budget_inr: "5000" });
+        expect(res.body.monthly_budget_inr).toBe("5000.00");
+        expect(await budgetFor(founder, "Asha Verma")).toMatchObject({ level: "green", percent: 84 });
     });
 });

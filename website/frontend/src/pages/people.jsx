@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AdminOnly } from "@/components/admin-only";
 import { useUser } from "@/components/auth";
+import { BudgetLine } from "@/components/budget-meter";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader, Stat, StatRow } from "@/components/ui/card";
@@ -14,14 +15,14 @@ import { PasswordStrength } from "@/components/ui/password";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { ApiError, api, download, query } from "@/lib/api";
-import { formatDate, todayISO } from "@/lib/format";
+import { currentMonth, formatDate, monthLabel, todayISO } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 export default function PeoplePage() {
     return (<AdminOnly>
       <People />
     </AdminOnly>);
 }
-function PersonRow({ person, isMe, downloading, onDownload, onAdvance, onReset, onToggle, }) {
+function PersonRow({ person, isMe, budget, downloading, onDownload, onAdvance, onBudget, onReset, onToggle, }) {
     const role = person.role === "admin" ? "Founder · sees everyone" : "Employee · own bills only";
     const work = [person.designation, person.reporting_manager ? `reports to ${person.reporting_manager}` : ""].filter(Boolean).join(", ");
     return (<li className={`flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:gap-4 ${person.is_active ? "" : "bg-sunken/40"}`}>
@@ -39,6 +40,9 @@ function PersonRow({ person, isMe, downloading, onDownload, onAdvance, onReset, 
         <p className="truncate">{work || <span className="text-subtle">No designation</span>}</p>
         <p className={`truncate text-xs ${person.is_active ? "text-muted" : "text-danger"}`}>{person.is_active ? role : "Deactivated · cannot sign in"}</p>
       </div>
+      <div className="min-w-0 md:w-44">
+        {budget ? <BudgetLine row={budget}/> : person.is_active ? <span className="block h-[26px]"/> : null}
+      </div>
       <div className="flex shrink-0 flex-wrap gap-1.5 md:justify-end">
         <Button type="button" variant="secondary" size="sm" className="h-9" disabled={downloading !== null} title="The company form, every bill attached" onClick={() => onDownload("excel")}>
           <DownloadIcon width={14} height={14}/>
@@ -49,6 +53,7 @@ function PersonRow({ person, isMe, downloading, onDownload, onAdvance, onReset, 
           {downloading === "pdf" ? "…" : "PDF"}
         </Button>
         <Menu label="More" items={[
+            { label: "Monthly budget", hint: `Now ₹${Number(person.monthly_budget_inr).toLocaleString("en-IN")} a month`, onSelect: onBudget },
             { label: "Cash advance", hint: "Subtracted in their Excel", onSelect: onAdvance },
             { label: "Download JSON", hint: "Raw data for accounting software", disabled: downloading !== null, onSelect: () => onDownload("json") },
             { label: "Reset password", hint: "Signs them out everywhere", onSelect: onReset },
@@ -64,6 +69,10 @@ function People() {
     const [message, setMessage] = useState(null);
     const { data, mutate } = useApi("/users");
     const people = data ?? null;
+    const month = currentMonth();
+    const budgets = useApi(`/budgets${query({ month })}`);
+    const budgetOf = new Map((budgets.data ?? []).map((b) => [b.user_id, b]));
+    const overBudget = (budgets.data ?? []).filter((b) => b.level === "red").length;
     const active = people?.filter((p) => p.is_active).length ?? 0;
     const founders = people?.filter((p) => p.is_active && p.role === "admin").length ?? 0;
     const sorted = people ? [...people].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.full_name.localeCompare(b.full_name)) : null;
@@ -99,7 +108,7 @@ function People() {
         setPending(null);
         setMessage(null);
         toast(text);
-        await mutate();
+        await Promise.all([mutate(), budgets.mutate()]);
     }
     return (<div>
       <PageHeader title="People" description="Only people listed here can sign in. Each person gets their own password." actions={adding ? null : (<Button type="button" onClick={() => { setAdding(true); }}>
@@ -120,13 +129,14 @@ function People() {
         <Stat icon={LockIcon} tone="red" label="Deactivated" sub="Cannot sign in" value={people ? <Count value={people.length - active}/> : "–"} foot="Bills kept on record"/>
       </StatRow>
       <Card className="overflow-hidden">
-        <CardHeader title="Everyone" description="Sorted by name. Deactivated people stay listed so their bills keep a name."/>
+        <CardHeader title="Everyone" description={`Sorted by name. The bar is each person's budget for ${monthLabel(month)}: green up to 90%, yellow above 90%, red above 100%.${overBudget ? ` ${String(overBudget)} over budget.` : ""}`}/>
         {sorted === null ? (<ListSkeleton />) : (<ul className="divide-y divide-line">
-            {sorted.map((p) => (<PersonRow key={p.id} person={p} isMe={p.id === me.id} downloading={downloading?.userId === p.id ? downloading.kind : null} onDownload={(kind) => { void downloadFor(p, kind); }} onAdvance={() => { setPending({ kind: "advance", person: p }); }} onReset={() => { setPending({ kind: "reset", person: p }); }} onToggle={() => { setPending({ kind: "toggle", person: p }); }}/>))}
+            {sorted.map((p) => (<PersonRow key={p.id} person={p} isMe={p.id === me.id} budget={budgetOf.get(p.id) ?? null} onBudget={() => { setPending({ kind: "budget", person: p }); }} downloading={downloading?.userId === p.id ? downloading.kind : null} onDownload={(kind) => { void downloadFor(p, kind); }} onAdvance={() => { setPending({ kind: "advance", person: p }); }} onReset={() => { setPending({ kind: "reset", person: p }); }} onToggle={() => { setPending({ kind: "toggle", person: p }); }}/>))}
           </ul>)}
       </Card>
 
       {pending?.kind === "reset" ? (<ResetPassword person={pending.person} onClose={() => { setPending(null); }} onDone={() => done(`Password reset for ${pending.person.full_name}. They have been signed out everywhere.`)}/>) : null}
+      {pending?.kind === "budget" ? (<SetBudget person={pending.person} onClose={() => { setPending(null); }} onDone={(amount) => done(`${pending.person.full_name}'s budget is now ₹${amount} a month.`)}/>) : null}
       {pending?.kind === "advance" ? (<CashAdvances person={pending.person} onClose={() => { setPending(null); }} onDone={() => done(`Cash advance recorded for ${pending.person.full_name}.`)}/>) : null}
       {pending?.kind === "toggle" ? (<ToggleAccess person={pending.person} onClose={() => { setPending(null); }} onDone={() => done(`${pending.person.full_name} ${pending.person.is_active ? "deactivated" : "reactivated"}.`)}/>) : null}
     </div>);
@@ -152,6 +162,37 @@ function ToggleAccess({ person, onClose, onDone }) {
             ? `${first} is signed out straight away and can no longer sign in. Their bills, trips and Excel rows stay as they are, and you can reactivate them any time.`
             : `${first} can sign in again with their existing password.`} confirm={deactivating ? "Deactivate" : "Reactivate"} tone={deactivating ? "danger" : "primary"} busy={busy} onConfirm={confirm} onClose={onClose}>
       {error ? <Notice tone="error">{error}</Notice> : null}
+    </Dialog>);
+}
+/** Change one person's monthly budget. It applies to every month, including this one. */
+function SetBudget({ person, onClose, onDone }) {
+    const [amount, setAmount] = useState(String(Number(person.monthly_budget_inr)));
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState(null);
+    async function confirm() {
+        if (!(Number(amount) > 0)) {
+            setError("Enter a monthly budget above zero.");
+            return;
+        }
+        setBusy(true);
+        setError(null);
+        try {
+            const value = Number(amount).toFixed(2);
+            await api.patch(`/users/${person.id}`, { monthly_budget_inr: value });
+            await onDone(Number(value).toLocaleString("en-IN"));
+        }
+        catch (err) {
+            setError(err instanceof ApiError ? err.message : "That did not work.");
+            setBusy(false);
+        }
+    }
+    return (<Dialog title={`Monthly budget for ${person.full_name}`} description="Bills dated in a month count against that month's budget, except drafts and rejected bills. Green up to 90%, yellow above 90%, red above 100%." confirm="Save budget" busy={busy} onConfirm={confirm} onClose={onClose}>
+      <Field label="Budget per month (₹)">
+        <Input type="number" inputMode="decimal" step="0.01" min="1" required autoFocus value={amount} onChange={(e) => { setAmount(e.target.value); }}/>
+      </Field>
+      {error ? (<div className="mt-4">
+          <Notice tone="error">{error}</Notice>
+        </div>) : null}
     </Dialog>);
 }
 /**
@@ -273,6 +314,7 @@ function AddPerson({ onAdded, onCancel }) {
         reporting_manager: "",
         role: "employee",
         password: "",
+        monthly_budget_inr: "",
     });
     const [error, setError] = useState(null);
     const [busy, setBusy] = useState(false);
@@ -315,6 +357,9 @@ function AddPerson({ onAdded, onCancel }) {
         </Field>
         <Field label="Password" hint="At least 10 characters. Share it privately.">
           <Input type="text" autoComplete="off" minLength={10} required value={form.password} onChange={(e) => { set({ password: e.target.value }); }}/>
+        </Field>
+        <Field label="Monthly budget (₹)" hint={`Leave empty for the usual ₹${form.role === "admin" ? "5,000" : "4,000"}.`}>
+          <Input type="number" inputMode="decimal" step="0.01" min="1" placeholder={form.role === "admin" ? "5000" : "4000"} value={form.monthly_budget_inr} onChange={(e) => { set({ monthly_budget_inr: e.target.value }); }}/>
         </Field>
         {error ? (<div className="sm:col-span-2">
             <Notice tone="error">{error}</Notice>
