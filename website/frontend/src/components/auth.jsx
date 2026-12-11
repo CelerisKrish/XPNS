@@ -44,7 +44,7 @@ export function AuthProvider({ children }) {
 function AccountSwitched({ to }) {
     return (<main className="flex min-h-screen items-center justify-center bg-background px-6">
       <div className="w-full max-w-md rounded-xl border border-line bg-surface p-6">
-        <h1 className="text-lg font-bold">You signed in as {to.full_name} in another tab</h1>
+        <h1 className="text-lg font-semibold">You signed in as {to.full_name} in another tab</h1>
         <p className="mt-2 text-sm text-muted">
           One browser can only be signed in as one person at a time, so this tab now belongs to {to.full_name} too.
           To use two accounts side by side, open the second one in another browser or a private window.

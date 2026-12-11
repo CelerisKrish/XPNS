@@ -1,40 +1,45 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/plus-jakarta-sans";
-@import "@fontsource-variable/geist-mono";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
 
 /*
- * XPNS visual system.
- * Navy for structure, one blue for actions, a cool white canvas. Flat surfaces: hairline borders
- * separate things, not shadows or gradients, and motion is kept for showing that work is happening.
- * Plus Jakarta Sans for headings and figures, Inter for everything you read in rows.
+ * XPNS visual system: the ledger.
+ * XPNS turns paper bills into the company's Excel form, so it looks like the documents it handles:
+ * bill paper, ink, ruled lines, Celeris navy for actions and brass for what is selected or totalled.
+ * IBM Plex Sans for everything you read, IBM Plex Mono for every figure (the claim PDF uses Plex too).
+ * One corner radius (6px), no shadows except on menus and dialogs, and one animation: the scan line
+ * while a bill is being read.
  */
 :root {
-  --background: #f2f5fb;
+  --background: #f5f3ee;
   --surface: #ffffff;
-  --surface-sunken: #eef2f9;
-  --foreground: #0b1730;
-  --muted: #4b5873;
-  --subtle: #8391a9;
-  --line: #e2e8f2;
-  --line-strong: #cdd6e6;
+  --surface-sunken: #efece5;
+  --foreground: #16191f;
+  --muted: #5b6170;
+  --subtle: #646a76;
+  --line: #ddd8cc;
+  --line-strong: #c9c2b2;
   --accent: #14305e;
   --accent-strong: #0b2049;
-  --accent-soft: #e7eefc;
-  --brand-blue: #2f6bff;
-  --signal: #00bfff;
-  --danger: #d63a3a;
-  --warning: #c27410;
-  --success: #12935f;
-  --nav: #0f2347;
-  --nav-2: #091834;
-  --brand-ink: #0c1d3d;
-  --brand-ink-2: #14306a;
-  --brand-paper: #f7fafa;
-  /* Cards sit on borders alone; only things floating above the page (menus, dialogs) cast a shadow. */
+  --accent-soft: #e8ebf1;
+  /* Brass: the selected row, the current page, focus, and the double rule under totals. */
+  --brand-blue: #7a5c24;
+  /* Light brass, for the same job on the navy sidebar and sign-in panel. */
+  --signal: #e2c48a;
+  --danger: #b42318;
+  --warning: #9a5b00;
+  --success: #1e6b45;
+  --nav: #14305e;
+  --nav-2: #0b2049;
+  --brand-ink: #16191f;
+  --brand-ink-2: #14305e;
+  --brand-paper: #fbfaf6;
   --shadow-card: none;
-  --shadow-raised: 0 1px 2px rgb(11 23 48 / 0.06);
-  --shadow-overlay: 0 0 0 1px rgb(11 23 48 / 0.06), 0 8px 24px -8px rgb(11 23 48 / 0.18);
+  --shadow-raised: none;
+  --shadow-overlay: 0 0 0 1px rgb(22 25 31 / 0.08), 0 8px 24px -8px rgb(22 25 31 / 0.18);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -64,9 +69,17 @@
   --shadow-raised: var(--shadow-raised);
   --shadow-overlay: var(--shadow-overlay);
   --ease-out: var(--ease-out);
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* One radius for every rectangle; only rounded-full (avatars, dots) stays round. */
+  --radius-xs: 6px;
+  --radius-sm: 6px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
+  --radius-2xl: 6px;
+  --radius-3xl: 6px;
 }
 
 html {
@@ -78,9 +91,7 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-  /* Inter's single-storey a and flat-topped 1 read calmer in dense tables. */
-  font-feature-settings: "cv11", "cv01";
-  letter-spacing: -0.006em;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -90,17 +101,19 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
 ::selection {
-  background: rgb(0 191 255 / 0.2);
-  color: var(--accent-strong);
+  background: rgb(122 92 36 / 0.2);
+  color: var(--foreground);
 }
 
 @layer base {
   :focus-visible {
-    outline-color: var(--brand-blue);
+    outline: 2px solid var(--brand-blue);
     outline-offset: 2px;
   }
 
@@ -118,20 +131,20 @@ h3 {
   /* Slim, quiet scrollbars that match the palette instead of the browser's grey slab. */
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgb(131 145 169 / 0.45) transparent;
+    scrollbar-color: rgb(111 116 128 / 0.45) transparent;
   }
   ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgb(131 145 169 / 0.4);
+    background: rgb(111 116 128 / 0.4);
     border: 3px solid transparent;
     border-radius: 999px;
     background-clip: content-box;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: rgb(47 107 255 / 0.55);
+    background-color: rgb(122 92 36 / 0.55);
   }
   ::-webkit-scrollbar-track {
     background: transparent;
@@ -148,8 +161,21 @@ h3 {
   }
 }
 
+/* Every figure is set in Plex Mono, so columns of amounts line up like a printed ledger. */
 .tabular {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/*
+ * The accountant's double rule under a total: a single rule above the figure, a double brass rule
+ * below it, as on a printed ledger and in the claim PDF.
+ */
+.ledger-total {
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 3px double var(--brand-blue);
+  padding-block: 2px 3px;
 }
 
 .font-display {
@@ -184,7 +210,7 @@ h3 {
   background-color: var(--accent-strong);
 }
 .btn-primary:disabled {
-  background-color: rgb(20 48 94 / 0.4);
+  background-color: rgb(20 48 94 / 0.45);
 }
 
 /* The torn edge of a paper bill. */
@@ -194,42 +220,25 @@ h3 {
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
 }
 
+/* A still placeholder while data loads: no pulsing. */
 .skeleton {
   border-radius: 6px;
   background: var(--surface-sunken);
 }
 
 /* ------------------------------------------------------------------ */
-/* Motion: only what shows that work is happening (reading a bill,     */
-/* loading), plus a short fade for menus and dialogs. Skipped for      */
-/* people who ask for less.                                            */
+/* Motion: one animation, the scan line while a bill is being read.    */
+/* Menus and dialogs appear without animating. Skipped for people who  */
+/* ask for less motion.                                                */
 /* ------------------------------------------------------------------ */
 
 @keyframes xpns-scan {
   from { top: 0%; }
   to { top: 100%; }
 }
-@keyframes xpns-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes xpns-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.55; }
-}
 
 @media (prefers-reduced-motion: no-preference) {
   .scan-line {
     animation: xpns-scan 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
-  }
-  .fade-in,
-  .pop-in {
-    animation: xpns-fade 0.15s ease-out both;
-  }
-  .skeleton {
-    animation: xpns-pulse 1.4s ease-in-out infinite;
-  }
-  .logo-breathe {
-    animation: xpns-pulse 1.6s ease-in-out infinite;
   }
 }

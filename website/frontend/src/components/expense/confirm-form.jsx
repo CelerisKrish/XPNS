@@ -84,10 +84,10 @@ export function ConfirmForm({ prefill, onCancel, onNext = null, waiting = 0, }) 
     const totalDiffers = readTotal !== null && totalCents !== readTotal && lines.length > 1;
     // What the bill itself says, shown under a field the person changed, so a slip is caught here.
     const billSaysAmount = readTotal !== null && lines.length === 1 && toCents(lines[0]?.amount) !== readTotal
-        ? <span className="font-medium text-[#b45f08]">Bill says {formatMoney(readTotal / 100, currency)}</span>
+        ? <span className="font-medium text-[#9a5b00]">Bill says {formatMoney(readTotal / 100, currency)}</span>
         : undefined;
     const billSaysDate = x.bill_date && billDate !== x.bill_date
-        ? <span className="font-medium text-[#b45f08]">Bill says {formatDate(x.bill_date)}</span>
+        ? <span className="font-medium text-[#9a5b00]">Bill says {formatDate(x.bill_date)}</span>
         : undefined;
     const inrTotal = currency === "INR" ? totalCents / 100 : (totalCents / 100) * Number(fxRate || 0);
     const gstinProblem = gstin && !gstinIsValid(gstin) ? "This GSTIN does not pass its check digit. Compare it with the bill." : null;

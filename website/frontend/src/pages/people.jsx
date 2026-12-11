@@ -4,12 +4,12 @@ import { useUser } from "@/components/auth";
 import { BudgetLine } from "@/components/budget-meter";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, PageHeader, Stat, StatRow } from "@/components/ui/card";
+import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Menu } from "@/components/ui/menu";
-import { CheckCircleIcon, DownloadIcon, LockIcon, PlusIcon, UsersIcon } from "@/components/ui/icons";
-import { Count, Money } from "@/components/ui/money";
+import { DownloadIcon, PlusIcon } from "@/components/ui/icons";
+import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
 import { PasswordStrength } from "@/components/ui/password";
 import { ListSkeleton } from "@/components/ui/skeleton";
@@ -111,7 +111,9 @@ function People() {
         await Promise.all([mutate(), budgets.mutate()]);
     }
     return (<div>
-      <PageHeader title="People" description="Only people listed here can sign in. Each person gets their own password." actions={adding ? null : (<Button type="button" onClick={() => { setAdding(true); }}>
+      <PageHeader title="People" description={people
+            ? `${String(active)} ${active === 1 ? "person" : "people"} can sign in · ${String(founders)} ${founders === 1 ? "founder" : "founders"} · ${String(people.length - active)} deactivated. Only people listed here can sign in.`
+            : "Only people listed here can sign in."} actions={adding ? null : (<Button type="button" onClick={() => { setAdding(true); }}>
               <PlusIcon /> Add a person
             </Button>)}/>
       {adding ? (<AddPerson onCancel={() => { setAdding(false); }} onAdded={async (name) => {
@@ -123,13 +125,8 @@ function People() {
           <Notice tone={message.tone}>{message.text}</Notice>
         </div>) : null}
 
-      <StatRow>
-        <Stat icon={UsersIcon} tone="blue" label="Can sign in" sub="Active accounts" value={people ? <Count value={active}/> : "–"} foot={active === 1 ? "1 person" : `${String(active)} people`}/>
-        <Stat icon={CheckCircleIcon} tone="green" label="Founders" sub="Approve bills" value={people ? <Count value={founders}/> : "–"} foot="See every bill"/>
-        <Stat icon={LockIcon} tone="red" label="Deactivated" sub="Cannot sign in" value={people ? <Count value={people.length - active}/> : "–"} foot="Bills kept on record"/>
-      </StatRow>
       <Card className="overflow-hidden">
-        <CardHeader title="Everyone" description={`Sorted by name. The bar is each person's budget for ${monthLabel(month)}: green up to 90%, yellow above 90%, red above 100%.${overBudget ? ` ${String(overBudget)} over budget.` : ""}`}/>
+        <CardHeader title="Everyone" description={`Sorted by name. The bar is each person's budget for ${monthLabel(month)}: green up to 90%, amber above 90%, red above 100%.${overBudget ? ` ${String(overBudget)} over budget.` : ""}`}/>
         {sorted === null ? (<ListSkeleton />) : (<ul className="divide-y divide-line">
             {sorted.map((p) => (<PersonRow key={p.id} person={p} isMe={p.id === me.id} budget={budgetOf.get(p.id) ?? null} onBudget={() => { setPending({ kind: "budget", person: p }); }} downloading={downloading?.userId === p.id ? downloading.kind : null} onDownload={(kind) => { void downloadFor(p, kind); }} onAdvance={() => { setPending({ kind: "advance", person: p }); }} onReset={() => { setPending({ kind: "reset", person: p }); }} onToggle={() => { setPending({ kind: "toggle", person: p }); }}/>))}
           </ul>)}
@@ -186,7 +183,7 @@ function SetBudget({ person, onClose, onDone }) {
             setBusy(false);
         }
     }
-    return (<Dialog title={`Monthly budget for ${person.full_name}`} description="Bills dated in a month count against that month's budget, except drafts and rejected bills. Green up to 90%, yellow above 90%, red above 100%." confirm="Save budget" busy={busy} onConfirm={confirm} onClose={onClose}>
+    return (<Dialog title={`Monthly budget for ${person.full_name}`} description="Bills dated in a month count against that month's budget, except drafts and rejected bills. Green up to 90%, amber above 90%, red above 100%." confirm="Save budget" busy={busy} onConfirm={confirm} onClose={onClose}>
       <Field label="Budget per month (₹)">
         <Input type="number" inputMode="decimal" step="0.01" min="1" required autoFocus value={amount} onChange={(e) => { setAmount(e.target.value); }}/>
       </Field>

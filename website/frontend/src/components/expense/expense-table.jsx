@@ -7,7 +7,7 @@ import { Money } from "@/components/ui/money";
 import { CATEGORY_GROUPS, CATEGORY_LABEL, formatDate, formatMoney } from "@/lib/format";
 
 /** One colour per category group, so a column of categories reads at a glance. */
-const GROUP_DOT = { Accommodation: "bg-[#7c5cff]", Travel: "bg-signal", Meals: "bg-[#ef8f1f]", "Office related": "bg-brand-blue" };
+const GROUP_DOT = { Accommodation: "bg-[#5b6170]", Travel: "bg-signal", Meals: "bg-[#7a5c24]", "Office related": "bg-brand-blue" };
 const DOT_OF = Object.fromEntries(CATEGORY_GROUPS.flatMap((g) => g.items.map((i) => [i.value, GROUP_DOT[g.group] ?? "bg-subtle"])));
 
 function Category({ value }) {
@@ -31,8 +31,8 @@ function Flags({ expense }) {
     if (expense.bill_available && !expense.possible_duplicate_of)
         return null;
     return (<span className="mt-1.5 flex flex-wrap gap-1.5">
-      {!expense.bill_available ? <span className="rounded px-1.5 py-px text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle ring-1 ring-inset ring-line">No bill</span> : null}
-      {expense.possible_duplicate_of ? <span className="rounded bg-danger/[0.07] px-1.5 py-px text-[11px] font-semibold uppercase tracking-[0.06em] text-danger ring-1 ring-inset ring-danger/20">Possible duplicate</span> : null}
+      {!expense.bill_available ? <span className="rounded px-1.5 py-px text-[12px] font-medium text-muted ring-1 ring-inset ring-line">No bill</span> : null}
+      {expense.possible_duplicate_of ? <span className="rounded bg-danger/[0.07] px-1.5 py-px text-[12px] font-medium text-danger ring-1 ring-inset ring-danger/20">Possible duplicate</span> : null}
     </span>);
 }
 
@@ -69,7 +69,7 @@ export function ExpenseTable({ expenses, showOwner = false, showCheck = false, a
       <div className="hidden overflow-x-auto lg:block">
         <table className="w-full min-w-[760px] text-sm">
           <thead>
-            <tr className="border-b border-line bg-sunken/70 text-left font-display text-[10.5px] font-bold uppercase tracking-[0.12em] text-subtle">
+            <tr className="border-b border-line bg-sunken/70 text-left text-[12px] font-semibold text-muted">
               <th className="py-3 pl-5 pr-4">Date</th>
               {showOwner ? <th className="px-4 py-3">Person</th> : null}
               <th className="px-4 py-3">Paid to</th>
@@ -83,14 +83,13 @@ export function ExpenseTable({ expenses, showOwner = false, showCheck = false, a
             </tr>
           </thead>
           <tbody>
-            {expenses.map((e) => (<tr key={e.id} className="group relative border-b border-line transition-colors duration-200 last:border-0 hover:bg-[#f5f8ff]">
+            {expenses.map((e) => (<tr key={e.id} className="group relative border-b border-line transition-colors duration-200 last:border-0 hover:bg-[#efece5]">
                 <td className="relative whitespace-nowrap py-4 pl-5 pr-4 text-muted tabular">
-                  <span aria-hidden="true" className="bg-brand-blue absolute inset-y-2 left-0 w-[3px] origin-center scale-y-0 rounded-r-full transition-transform duration-200 group-hover:scale-y-100"/>
                   {formatDate(e.bill_date)}
                 </td>
                 {showOwner ? <td className="whitespace-nowrap px-4 py-4">{e.owner_name}</td> : null}
                 <td className="max-w-[340px] px-4 py-4">
-                  <Link to={`/expenses/${String(e.id)}`} className="block truncate font-semibold transition-colors after:absolute after:inset-0 group-hover:text-brand-blue">
+                  <Link to={`/expenses/${String(e.id)}`} className="block truncate font-semibold transition-colors after:absolute after:inset-0 group-hover:text-accent">
                     {e.paid_to}
                   </Link>
                   {e.description ? <span title={e.description} className="mt-0.5 block truncate text-xs text-muted">{e.description}</span> : null}

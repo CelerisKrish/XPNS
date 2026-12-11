@@ -61,8 +61,8 @@ function Palette({ onClose }) {
         command.run();
     };
     const groups = [...new Set(results.map((r) => r.group))];
-    return (<div className="fade-in fixed inset-0 z-50 flex items-start justify-center bg-[#091834]/40 px-4 pt-[12vh]" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Quick menu" onMouseDown={(e) => { e.stopPropagation(); }} className="pop-in w-full max-w-[560px] overflow-hidden rounded-2xl border border-line bg-surface shadow-overlay">
+    return (<div className="fixed inset-0 z-50 flex items-start justify-center bg-[#16191f]/40 px-4 pt-[12vh]" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Quick menu" onMouseDown={(e) => { e.stopPropagation(); }} className="w-full max-w-[560px] overflow-hidden rounded-2xl border border-line bg-surface shadow-overlay">
         <div className="flex items-center gap-3 border-b border-line px-4">
           <SearchIcon className="shrink-0 text-subtle"/>
           <input autoFocus value={text} onChange={(e) => {
@@ -89,7 +89,7 @@ function Palette({ onClose }) {
         </div>
         <div className="max-h-[52vh] overflow-y-auto p-2">
           {results.length === 0 ? (<p className="px-3 py-8 text-center text-sm text-muted">Nothing matches “{text}”.</p>) : (groups.map((group) => (<div key={group} className="mb-1 last:mb-0">
-                <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[0.12em] text-subtle">{group}</p>
+                <p className="px-3 pb-1 pt-2 text-[12px] font-semibold text-muted">{group}</p>
                 {results
                 .filter((r) => r.group === group)
                 .map((r) => {

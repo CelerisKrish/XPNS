@@ -58,7 +58,7 @@ function FlowSteps({ step }) {
     return (<ol className="flex items-center gap-2 text-[13px]" aria-label="Progress">
       {FLOW.map((f, i) => (<li key={f.key} className="flex items-center gap-2" aria-current={i === at ? "step" : undefined}>
           {i > 0 ? <span aria-hidden="true" className={`h-px w-5 ${i <= at ? "bg-accent" : "bg-line-strong"}`}/> : null}
-          <span className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular transition-colors ${i < at ? "bg-accent text-white" : i === at ? "bg-signal/15 text-brand-blue ring-1 ring-signal/60" : "border border-line-strong text-subtle"}`}>
+          <span className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular transition-colors ${i < at ? "bg-accent text-white" : i === at ? "bg-signal/15 text-accent ring-1 ring-signal/60" : "border border-line-strong text-subtle"}`}>
             {i < at ? "✓" : i + 1}
           </span>
           <span className={i === at ? "font-medium" : "text-muted"}>{f.label}</span>
@@ -317,7 +317,7 @@ export default function NewExpensePage() {
                 setDragging(false);
                 handleFiles(e.dataTransfer.files);
             }} className={`flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-dashed px-6 py-12 text-center transition-colors ${dragging ? "border-accent bg-accent-soft/60" : "border-line-strong bg-surface hover:border-accent/50"}`}>
-            <div aria-hidden="true" className={`relative mb-6 h-[84px] w-[120px] transition-transform duration-300 ${dragging ? "-translate-y-1.5" : ""}`}>
+            <div aria-hidden="true" className="relative mb-6 h-[84px] w-[120px]">
               <div className="torn-edge absolute left-2 top-2 h-[72px] w-[56px] -rotate-[8deg] rounded-t-[4px] border border-b-0 border-line-strong/60 bg-paper"/>
               <div className="torn-edge absolute right-2 top-1 h-[74px] w-[56px] rotate-[7deg] rounded-t-[4px] border border-b-0 border-line-strong/60 bg-paper"/>
               <div className="torn-edge absolute left-1/2 top-0 flex h-[80px] w-[60px] -translate-x-1/2 flex-col gap-1.5 rounded-t-[4px] border border-b-0 border-line-strong/70 bg-surface px-2.5 pt-3 shadow-raised">
@@ -371,7 +371,7 @@ export default function NewExpensePage() {
               </ol>
             </Card>
             <button type="button" onClick={startManual} className="group flex items-center gap-3 rounded-xl border border-line bg-surface p-4 text-left shadow-card hover:border-line-strong">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-sunken text-muted ring-1 ring-inset ring-line transition-colors group-hover:text-brand-blue">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-sunken text-muted ring-1 ring-inset ring-line transition-colors group-hover:text-accent">
                 <PencilIcon />
               </span>
               <span className="min-w-0">

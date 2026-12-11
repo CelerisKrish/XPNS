@@ -27,7 +27,8 @@ const STATUSES = [
 
 /**
  * Every bill in one place: the employee's own, or (for a founder) everyone's. Filter by month,
- * person and status; the downloads beside the filters cover exactly the bills shown.
+ * person and status. JSON covers exactly the bills shown; the Excel form and the claim PDF are the
+ * claim itself, so they hold the person's approved and paid bills for the month or year.
  */
 export default function BillsPage() {
     const user = useUser();
@@ -82,7 +83,7 @@ export default function BillsPage() {
     }
 
     return (<div>
-      <PageHeader title="Bills" description={isAdmin ? "Every bill from every person. Pick a month, a person or a status; the downloads cover exactly what is shown." : "All your bills. Pick a month or a status; the downloads cover exactly what is shown."} actions={<ButtonLink to="/expenses/new" variant="secondary" className="hidden md:inline-flex">
+      <PageHeader title="Bills" description={isAdmin ? "Every bill from every person. Pick a month, a person or a status. JSON downloads exactly what is shown; the Excel form and claim PDF hold one person's approved and paid bills." : "All your bills. Pick a month or a status. JSON downloads exactly what is shown; the Excel form and claim PDF hold your approved and paid bills."} actions={<ButtonLink to="/expenses/new" variant="secondary" className="hidden md:inline-flex">
             Add a bill
           </ButtonLink>}/>
 
@@ -127,8 +128,13 @@ export default function BillsPage() {
                   Submit
                 </Button>) : null}/>)}
 
-        {bills?.length ? (<div className="border-t border-line px-4 py-3 text-sm text-muted tabular">
-            {period} · {bills.length} {bills.length === 1 ? "bill" : "bills"} · <Money value={bills.reduce((sum, e) => sum + Number(e.amount_inr), 0)}/>
+        {bills?.length ? (<div className="flex items-baseline justify-between gap-4 border-t border-line px-4 py-3 text-sm">
+            <span className="text-muted">
+              {period} · {bills.length} {bills.length === 1 ? "bill" : "bills"}
+            </span>
+            <span className="ledger-total tabular font-medium text-foreground">
+              <Money value={bills.reduce((sum, e) => sum + Number(e.amount_inr), 0)}/>
+            </span>
           </div>) : null}
       </Card>
     </div>);
@@ -160,8 +166,8 @@ function DownloadMenu({ filters, month, person, personName, isAdmin, onError, on
     const needsPerson = isAdmin && !person;
     const options = [
         { kind: "excel", label: "Company Excel form", hint: needsPerson ? "Pick a person first" : `${personName ?? "Their"} approved and paid bills, ${month ? "this month" : year}`, ext: ".xlsx", path: `/exports/excel${query(claim)}`, name: "Reimbursement.xlsx", disabled: needsPerson },
-        { kind: "pdf", label: "Claim PDF", hint: needsPerson ? "Pick a person first" : "Statement with totals, then every bill", ext: ".pdf", path: `/exports/pdf${query(claim)}`, name: "Expense-Claim.pdf", disabled: needsPerson },
-        { kind: "json", label: "JSON", hint: "Every detail, for accounting software", ext: ".json", path: `/exports/json${query(filters)}`, name: "XPNS-expenses.json" },
+        { kind: "pdf", label: "Claim PDF", hint: needsPerson ? "Pick a person first" : `Approved and paid bills, ${month ? "this month" : year}: statement, then every bill`, ext: ".pdf", path: `/exports/pdf${query(claim)}`, name: "Expense-Claim.pdf", disabled: needsPerson },
+        { kind: "json", label: "JSON", hint: "Exactly the bills shown, for accounting software", ext: ".json", path: `/exports/json${query(filters)}`, name: "XPNS-expenses.json" },
     ];
     async function run(option) {
         setOpen(false);
@@ -187,7 +193,7 @@ function DownloadMenu({ filters, month, person, personName, isAdmin, onError, on
         <DownloadIcon width={14} height={14}/>
         {busy ? "Preparing…" : "Download"}
       </Button>
-      {open ? (<div role="menu" className="pop-in absolute right-0 top-full z-30 mt-1.5 w-72 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
+      {open ? (<div role="menu" className="absolute right-0 top-full z-30 mt-1.5 w-72 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
           {options.map((o) => (<button key={o.kind} role="menuitem" type="button" disabled={o.disabled} onClick={() => void run(o)} className="flex w-full items-start justify-between gap-3 rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent">
               <span>
                 {o.label}

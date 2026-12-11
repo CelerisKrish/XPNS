@@ -6,7 +6,6 @@ import { BudgetMeter } from "@/components/budget-meter";
 import { MonthPicker } from "@/components/month-picker";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader, Stat, StatRow } from "@/components/ui/card";
-import { CheckCircleIcon, ClockIcon, DraftIcon, ReceiptIcon, SheetIcon, WalletIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,7 +25,8 @@ function perDay(month, expenses) {
     }
     return out;
 }
-const SLICE_COLORS = ["#2f6bff", "#00bfff", "#7c5cff", "#12b076", "#ef8f1f"];
+/** The ledger palette: navy, brass, ink grey, green, paper grey. */
+const SLICE_COLORS = ["#14305e", "#7a5c24", "#5b6170", "#1e6b45", "#b3ab9b"];
 /** Where the month's money went: a ring that draws itself, with the total in the middle and a legend below. */
 function ByCategory({ expenses }) {
     const totals = new Map();
@@ -52,15 +52,15 @@ function ByCategory({ expenses }) {
         })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-subtle">Total</span>
-          <span className="font-display text-[19px] font-bold tracking-[-0.02em]">
+          <span className="text-[12px] font-semibold text-muted">Total</span>
+          <span className="text-[17px] font-medium">
             <Money value={all}/>
           </span>
         </div>
       </div>
       {rows.length ? (<ul className="w-full space-y-2.5">
           {rows.map(([category, amount], i) => (<li key={category} className="flex items-center gap-3 text-sm">
-              <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: SLICE_COLORS[i % SLICE_COLORS.length] }} aria-hidden="true"/>
+              <span className="size-2.5 shrink-0" style={{ background: SLICE_COLORS[i % SLICE_COLORS.length] }} aria-hidden="true"/>
               <span className="min-w-0 flex-1 truncate">{category === "other" ? "Everything else" : CATEGORY_LABEL[category]}</span>
               <span className="text-xs text-subtle tabular">{all ? Math.round((amount / all) * 100) : 0}%</span>
               <span className="w-24 shrink-0 text-right font-medium">
@@ -88,7 +88,7 @@ function DailyBars({ month, expenses }) {
           {[0, 50, 100].map((p) => (<span key={p} className="absolute inset-x-0 border-t border-dashed border-line" style={{ bottom: `${String(p)}%` }} aria-hidden="true"/>))}
           <div className="absolute inset-0 flex items-end gap-[3px]">
             {days.map((amount, i) => (<span key={i} className="group relative flex h-full flex-1 items-end justify-center">
-                <span className={`w-full max-w-[18px] rounded-t-[4px] ${amount ? "bg-brand-blue" : i + 1 === today ? "bg-line-strong" : "bg-transparent"}`} style={{ height: amount ? `${String(Math.max(6, (amount / top) * 100))}%` : "3px", animationDelay: `${String(i * 14)}ms` }}/>
+                <span className={`w-full max-w-[18px] ${amount ? "bg-accent" : i + 1 === today ? "bg-line-strong" : "bg-transparent"}`} style={{ height: amount ? `${String(Math.max(6, (amount / top) * 100))}%` : "3px", animationDelay: `${String(i * 14)}ms` }}/>
                 {amount ? (<span className="pointer-events-none absolute bottom-full z-10 mb-2 hidden whitespace-nowrap rounded-md bg-nav px-2 py-1 text-[11px] font-medium text-white shadow-overlay group-hover:block">
                     {String(i + 1)} · {formatINR(amount)}
                   </span>) : null}
@@ -118,12 +118,14 @@ function compactINR(n) {
         return `₹${String(Math.round(n / 100) / 10)}k`;
     return `₹${String(Math.round(n))}`;
 }
+/** Everything claimed in the month: every bill except rejected ones. */
+const CLAIMED = ["draft", "sent_back", "submitted", "approved", "paid"];
+/** The ledger strip under the month's total: where the claimed money stands. */
 const FIGURES = [
-    { label: "Claimed", sub: "This month", statuses: ["draft", "sent_back", "submitted", "approved", "paid"], icon: ReceiptIcon, tone: "slate" },
-    { label: "Not sent", sub: "Drafts", statuses: ["draft", "sent_back"], icon: DraftIcon, tone: "amber" },
-    { label: "Waiting", sub: "For approval", statuses: ["submitted"], icon: ClockIcon, tone: "cyan" },
-    { label: "Approved", sub: "To be paid", statuses: ["approved"], icon: CheckCircleIcon, tone: "blue" },
-    { label: "Paid", sub: "Reimbursed", statuses: ["paid"], icon: WalletIcon, tone: "green" },
+    { label: "Not sent", sub: "drafts", statuses: ["draft", "sent_back"] },
+    { label: "Waiting", sub: "for approval", statuses: ["submitted"] },
+    { label: "Approved", sub: "to be paid", statuses: ["approved"] },
+    { label: "Paid", sub: "reimbursed", statuses: ["paid"] },
 ];
 export default function MyExpensesPage() {
     const user = useUser();
@@ -172,38 +174,50 @@ export default function MyExpensesPage() {
     // Unsent bills in other months stay one click away, so the month picker never hides a draft.
     const monthWaiting = waiting.filter((e) => e.bill_date.startsWith(month));
     const monthSentBack = monthWaiting.filter((e) => e.status === "sent_back").length;
+    const claimed = (expenses ?? []).filter((e) => CLAIMED.includes(e.status));
+    const claimedAmount = claimed.reduce((sum, e) => sum + Number(e.amount_inr), 0);
+    const left = budget ? Number(budget.left_inr) : null;
     return (<div>
-      <PageHeader title={<>
-            Welcome back, {user.full_name.split(" ")[0] ?? ""}
-          </>} description="Here's where your bills stand. Only you and the founder can see them."/>
+      <PageHeader title={`Your ${monthLabel(month)} claim`} actions={<MonthPicker value={month} onChange={changeMonth}/>}/>
 
-      <section className="mb-6 rounded-2xl border border-white bg-white/55 p-3 sm:p-6">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="text-[21px] font-bold">Overview</h2>
-            <p className="mt-1 text-sm text-muted">What you claimed in {monthLabel(month)}, and where each rupee is.</p>
-          </div>
-          <MonthPicker value={month} onChange={changeMonth}/>
-        </div>
-
-        <div className="mb-5 rounded-xl border border-line bg-surface p-4 sm:p-5">
-          {budget ? (<BudgetMeter row={budget} title={`Budget for ${monthLabel(month)}`}/>) : budgets.error ? (<p className="text-sm text-muted">Could not load your budget.</p>) : (<Skeleton className="h-[74px] w-full"/>)}
-          <p className="mt-3 text-[12px] text-subtle">
-            Counts every bill dated in the month except drafts and rejected bills. Green up to 90%, yellow above 90%, red above 100%.
+      <section aria-label={`What you claimed in ${monthLabel(month)}`} className="mb-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-end">
+        <div>
+          <p className="text-[12px] font-semibold text-muted">Claimed in {monthLabel(month)}</p>
+          <p className="mt-3 text-[44px] font-medium leading-none text-foreground">
+            {loading ? <Skeleton className="h-11 w-56"/> : (<span className="ledger-total inline-block tabular">
+                <Money value={claimedAmount}/>
+              </span>)}
+          </p>
+          <p className="mt-4 text-[14px] text-foreground">
+            {loading ? "…" : `${String(claimed.length)} ${claimed.length === 1 ? "bill" : "bills"}`}
+            {budget && left !== null ? (<span className={left < 0 ? "text-danger" : "text-muted"}>
+                {" · "}
+                {left < 0 ? <><Money value={-left}/> over</> : <><Money value={left}/> left of</>} your <Money value={budget.budget_inr}/> budget
+              </span>) : null}
+          </p>
+          <p className="mt-1 text-[13px] text-muted">
+            Approved bills go into the Excel form. Celeris pays them on [PAYMENT DATE / CYCLE].
           </p>
         </div>
+        <div className="lg:border-l lg:border-line lg:pl-8">
+          {budget ? (<BudgetMeter row={budget} title={`Budget for ${monthLabel(month)}`}/>) : budgets.error ? (<p className="text-sm text-muted">Could not load your budget.</p>) : (<Skeleton className="h-[74px] w-full"/>)}
+          <p className="mt-3 text-[12px] text-muted">
+            Counts every bill dated in the month except drafts and rejected bills. Green up to 90%, amber above 90%, red above 100%.
+          </p>
+        </div>
+      </section>
 
-        <StatRow className="!mb-0">
-          {FIGURES.map((f) => {
+      {/* The ledger strip runs the full width of the page, edge to edge. */}
+      <StatRow className="-mx-4 mb-10 md:-mx-8 lg:-mx-10">
+        {FIGURES.map((f) => {
             const rows = (expenses ?? []).filter((e) => f.statuses.includes(e.status));
             const amount = rows.reduce((sum, e) => sum + Number(e.amount_inr), 0);
-            return (<Stat key={f.label} icon={f.icon} tone={f.tone} label={f.label} sub={f.sub} value={loading ? <Skeleton className="h-7 w-24"/> : <Money value={amount}/>} foot={`${String(rows.length)} ${rows.length === 1 ? "bill" : "bills"}`}/>);
+            return (<Stat key={f.label} label={f.label} sub={f.sub} value={loading ? <Skeleton className="h-7 w-24"/> : <Money value={amount}/>} foot={`${String(rows.length)} ${rows.length === 1 ? "bill" : "bills"}`}/>);
         })}
-          <Stat icon={SheetIcon} tone="violet" label="Excel rows" sub="This month" value={loading ? <Skeleton className="h-7 w-16"/> : `${String(summary?.excel_rows ?? 0)} / ${String(summary?.row_limit ?? 16)}`} foot={summary && summary.excel_rows > summary.row_limit
+        <Stat label="Excel rows" sub="this month" value={loading ? <Skeleton className="h-7 w-16"/> : `${String(summary?.excel_rows ?? 0)} / ${String(summary?.row_limit ?? 16)}`} foot={summary && summary.excel_rows > summary.row_limit
             ? "Over; bills combined"
             : `${String(Math.max(0, (summary?.row_limit ?? 16) - (summary?.excel_rows ?? 0)))} left`}/>
-        </StatRow>
-      </section>
+      </StatRow>
 
       <div className="mb-6 grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <Card>
@@ -213,15 +227,15 @@ export default function MyExpensesPage() {
           </div>
         </Card>
         <Card>
-          <CardHeader title="By category" description={`${monthLabel(month)}, largest first`}/>
+          <CardHeader title="By category" description={`${monthLabel(month)}, largest first, without rejected bills`}/>
           <div className="p-5">
-            <ByCategory expenses={expenses ?? []}/>
+            <ByCategory expenses={claimed}/>
           </div>
         </Card>
       </div>
 
       <div className="mb-6 space-y-3 empty:hidden">
-        {offlineCount > 0 ? (<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm shadow-card">
+        {offlineCount > 0 ? (<div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3 text-sm">
             <span>
               <strong>{offlineCount}</strong> offline {offlineCount === 1 ? "bill" : "bills"} saved on this device.
             </span>
@@ -233,7 +247,7 @@ export default function MyExpensesPage() {
         {waiting.length ? (<Notice tone="info">
             {waiting.length === 1 ? "1 bill is" : `${String(waiting.length)} bills are`} not sent for approval yet
             {monthSentBack ? `, ${String(monthSentBack)} sent back to you this month` : ""}.{" "}
-            <Link to="/bills?month=all" className="font-semibold text-brand-blue underline-offset-4 hover:underline">
+            <Link to="/bills?month=all" className="font-semibold text-accent underline-offset-4 hover:underline">
               Open Bills
             </Link>
           </Notice>) : null}
@@ -243,7 +257,7 @@ export default function MyExpensesPage() {
           </Notice>) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-5 py-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm">
         <span className="text-muted">
           {expenses?.length ? `${String(expenses.length)} ${expenses.length === 1 ? "bill" : "bills"} in ${monthLabel(month)}.` : `No bills in ${monthLabel(month)}.`} Every bill, with filters and downloads, is in Bills.
         </span>

@@ -30,7 +30,7 @@ export function Logo({ className = "", onDark = false, tagline }) {
 /** The whole-screen wait while XPNS checks who is signed in: the mark alone, breathing. */
 export function LogoLoader() {
     return (<div className="flex min-h-screen items-center justify-center bg-background" role="status">
-      <LogoMark size={40} className="logo-breathe"/>
+      <LogoMark size={40}/>
       <span className="sr-only">Loading XPNS</span>
     </div>);
 }

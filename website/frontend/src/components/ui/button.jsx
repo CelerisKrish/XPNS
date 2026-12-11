@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 const styles = {
     primary: "btn-primary",
-    secondary: "border border-line-strong bg-surface text-foreground hover:border-[#b9c4d8] hover:bg-sunken/60 disabled:text-subtle",
+    secondary: "border border-line-strong bg-surface text-foreground hover:border-subtle hover:bg-sunken/60 disabled:text-subtle",
     danger: "border border-danger/25 bg-surface text-danger hover:bg-danger/5",
     ghost: "text-muted hover:bg-sunken hover:text-foreground",
 };
@@ -13,10 +13,7 @@ const sizes = {
 const BASE = "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 export function Button({ variant = "primary", size = "md", busy = false, className = "", children, disabled, ...rest }) {
     return (<button {...rest} disabled={disabled || busy} aria-busy={busy || undefined} className={`${BASE} ${sizes[size]} disabled:cursor-not-allowed ${styles[variant]} ${className}`}>
-      {busy ? (<>
-          <span className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"/>
-          Please wait
-        </>) : (children)}
+      {busy ? "Please wait…" : children}
     </button>);
 }
 /** A link that looks like a button (a button inside a link is invalid HTML). */

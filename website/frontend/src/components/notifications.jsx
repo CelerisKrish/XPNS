@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { enablePush, permission, pushSupported } from "@/lib/push";
 import { useApi } from "@/lib/use-api";
 
-const DOT = { success: "bg-[#2f9e6e]", error: "bg-danger", warning: "bg-[#e08a1e]", info: "bg-brand-blue" };
+const DOT = { success: "bg-[#1e6b45]", error: "bg-danger", warning: "bg-[#9a5b00]", info: "bg-brand-blue" };
 
 function ago(iso) {
     const seconds = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
@@ -54,14 +54,14 @@ export function NotificationBell({ onDark = false }) {
     return (<div ref={box} className="relative">
       <button type="button" aria-label={unread ? `Notifications, ${String(unread)} unread` : "Notifications"} aria-haspopup="dialog" aria-expanded={open} className={button} onClick={() => { setOpen((v) => !v); }}>
         <BellIcon width={20} height={20}/>
-        {unread ? (<span className="absolute right-1 top-1 flex min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[10.5px] font-bold leading-[18px] text-white tabular ring-2 ring-white">
+        {unread ? (<span className="absolute right-1 top-1 flex min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[10.5px] font-semibold leading-[18px] text-white tabular ring-2 ring-white">
             {unread > 99 ? "99+" : unread}
           </span>) : null}
       </button>
-      {open ? (<div role="dialog" aria-label="Notifications" className="pop-in fixed inset-x-3 top-[64px] z-40 overflow-hidden rounded-xl border border-line bg-surface text-foreground shadow-overlay sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[380px]">
+      {open ? (<div role="dialog" aria-label="Notifications" className="fixed inset-x-3 top-[64px] z-40 overflow-hidden rounded-xl border border-line bg-surface text-foreground shadow-overlay sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[380px]">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <p className="text-sm font-semibold">Notifications</p>
-            {unread ? (<button type="button" className="text-[13px] font-medium text-brand-blue hover:underline" onClick={() => void markRead(null)}>
+            {unread ? (<button type="button" className="text-[13px] font-medium text-accent hover:underline" onClick={() => void markRead(null)}>
                 Mark all read
               </button>) : null}
           </div>
@@ -79,7 +79,7 @@ export function NotificationBell({ onDark = false }) {
             {!data ? (<li className="px-4 py-6 text-center text-sm text-muted">Loading…</li>) : data.items.length === 0 ? (<li className="px-4 py-8 text-center text-sm text-muted">
                 Nothing yet. You will be told here the moment a bill needs you.
               </li>) : data.items.map((n) => (<li key={n.id}>
-                  <button type="button" onClick={() => { openNote(n); }} className={`flex w-full gap-3 px-4 py-3 text-left hover:bg-sunken/70 ${n.read_at ? "" : "bg-[#f5f8ff]"}`}>
+                  <button type="button" onClick={() => { openNote(n); }} className={`flex w-full gap-3 px-4 py-3 text-left hover:bg-sunken/70 ${n.read_at ? "" : "bg-[#efece5]"}`}>
                     <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${n.read_at ? "bg-line-strong" : (DOT[n.tone] ?? DOT.info)}`}/>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-3">

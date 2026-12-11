@@ -18,7 +18,7 @@ import { ApiError, api } from "@/lib/api";
 import { CATEGORY_LABEL, CURRENCIES, formatDate, formatINR, formatMoney, todayISO } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 const STEP_LABEL = { submitted: "Submitted", approved: "Approved", paid: "Paid", sent_back: "Sent back", rejected: "Rejected", reopened: "Reopened", draft: "Draft" };
-const STEP_DOT = { approved: "border-[#2a55d6] bg-[#2a55d6]", paid: "border-[#0b8456] bg-[#0b8456]", rejected: "border-danger bg-danger", sent_back: "border-[#b45f08] bg-[#b45f08]", reopened: "border-[#b45f08] bg-surface" };
+const STEP_DOT = { approved: "border-[#14305e] bg-[#14305e]", paid: "border-[#1e6b45] bg-[#1e6b45]", rejected: "border-danger bg-danger", sent_back: "border-[#9a5b00] bg-[#9a5b00]", reopened: "border-[#9a5b00] bg-surface" };
 const PAYMENT_LABEL = { upi: "UPI", cash: "Cash", card: "Card", bank_transfer: "Bank transfer", other: "Other" };
 export default function ExpensePage() {
     const { id } = useParams();
@@ -216,7 +216,7 @@ function Fingerprint({ code, locked }) {
       <span>
         File <span className="font-mono text-foreground">{code}</span>
       </span>
-      <button type="button" className="rounded px-1.5 py-0.5 font-medium text-brand-blue hover:bg-sunken" onClick={() => {
+      <button type="button" className="rounded px-1.5 py-0.5 font-medium text-accent hover:bg-sunken" onClick={() => {
             void navigator.clipboard.writeText(code).then(() => { toast("File code copied."); }, () => { toast("Could not copy. Select the code instead."); });
         }}>
         Copy
@@ -233,7 +233,7 @@ function ReopenPanel({ expense, act }) {
     if (!open) {
         return (<p className="px-1 text-sm text-muted">
           Approved by mistake?{" "}
-          <button type="button" className="font-medium text-brand-blue underline-offset-2 hover:underline" onClick={() => { setOpen(true); }}>
+          <button type="button" className="font-medium text-accent underline-offset-2 hover:underline" onClick={() => { setOpen(true); }}>
             Reopen this bill
           </button>
         </p>);

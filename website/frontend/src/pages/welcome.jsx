@@ -310,7 +310,7 @@ export default function WelcomePage() {
             return (<li key={s.title}>
                 <button type="button" disabled={i > step} onClick={() => { setStep(i); }} className="relative flex w-full items-center gap-4 rounded-lg py-3 text-left disabled:cursor-default">
                   <span className={`relative z-10 flex size-[31px] shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular transition-colors duration-300 ${current
-                    ? "border-signal bg-[#173a78] text-white"
+                    ? "border-signal bg-[#14305e] text-white"
                     : done
                         ? "border-white/40 bg-ink text-white"
                         : "border-white/[0.15] bg-ink text-white/40"}`}>
@@ -349,7 +349,7 @@ export default function WelcomePage() {
 
         <main className="flex flex-1 items-start px-5 py-10 sm:px-10 lg:items-center lg:px-16 xl:px-24">
           <div key={step} className="w-full max-w-3xl">
-            <p className="mb-4 text-[13px] font-medium text-brand-blue">
+            <p className="mb-4 text-[13px] font-medium text-accent">
               Step {step + 1} of {STEPS.length}
             </p>
             {step === 0 ? <WelcomeStep user={user}/> : null}

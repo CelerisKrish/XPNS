@@ -103,10 +103,10 @@ function Insights() {
           </div>
 
           <Card className="overflow-hidden">
-            <CardHeader title="GST paid — Accountant report" description="Approved and paid bills with GST amounts or a vendor GSTIN."/>
+            <CardHeader title="GST paid: accountant report" description="Approved and paid bills with GST amounts or a vendor GSTIN."/>
             {data.gst_bills.length === 0 ? (<Empty title="No GST bills yet">Bills with CGST, SGST, IGST or a GSTIN appear here.</Empty>) : (<div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-line bg-sunken/50 text-xs uppercase tracking-wider text-muted">
+                  <thead className="border-b border-line bg-sunken/50 text-[12px] font-semibold text-muted">
                     <tr>
                       <th className="px-4 py-3 font-medium">Date</th>
                       <th className="px-4 py-3 font-medium">Employee</th>

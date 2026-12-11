@@ -6,8 +6,8 @@ const mark = {
     info: <path d="M8 7.5v4M8 4.75v.01" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/>,
 };
 const markColor = {
-    success: "bg-[#2f7d5a] text-white",
-    error: "bg-[#d4483b] text-white",
+    success: "bg-[#1e6b45] text-white",
+    error: "bg-[#b42318] text-white",
     info: "bg-white/15 text-white",
 };
 /** Short confirmations that slide up from the bottom and leave by themselves. */
@@ -26,12 +26,12 @@ export function ToastProvider({ children }) {
     return (<ToastContext.Provider value={value}>
       {children}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-4 md:bottom-6 md:items-end md:px-6">
-        {toasts.map((t) => (<div key={t.id} role={t.tone === "error" ? "alert" : "status"} className="pop-in pointer-events-auto flex max-w-sm items-start gap-3 rounded-xl bg-ink px-4 py-3 text-sm text-paper shadow-overlay">
+        {toasts.map((t) => (<div key={t.id} role={t.tone === "error" ? "alert" : "status"} className="pointer-events-auto flex max-w-sm items-start gap-3 rounded-xl bg-ink px-4 py-3 text-sm text-paper shadow-overlay">
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className={`mt-px shrink-0 rounded-full ${markColor[t.tone]}`}>
               {mark[t.tone]}
             </svg>
             <span className="leading-snug">{t.text}</span>
-            {t.action ? (<button type="button" className="-my-0.5 shrink-0 rounded-md px-2 py-0.5 text-[13px] font-semibold text-[#8fd8ff] hover:bg-white/10" onClick={() => {
+            {t.action ? (<button type="button" className="-my-0.5 shrink-0 rounded-md px-2 py-0.5 text-[13px] font-semibold text-[#e2c48a] hover:bg-white/10" onClick={() => {
                     setToasts((all) => all.filter((x) => x.id !== t.id));
                     t.action.onClick();
                 }}>

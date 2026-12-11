@@ -1,171 +1,72 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
-import { ArrowRightIcon, LockIcon, MailIcon } from "@/components/ui/icons";
+import { LockIcon, MailIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { PasswordInput } from "@/components/ui/password";
 import { ApiError, api } from "@/lib/api";
 import { announceAccount } from "@/lib/account-channel";
 import { needsDeviceSetup } from "@/lib/device-access";
 /* ------------------------------------------------------------------ */
-/* The brand panel's story: one bill, six stages, told in one card.    */
+/* The brand panel: one bill and the row of the company form it        */
+/* became. A still picture, no animation. Synthetic demo figures.      */
 /* ------------------------------------------------------------------ */
-const STAGES = ["Upload", "Reading", "Check", "Approval", "Excel", "Paid"];
-const STAGE_MS = 2600;
-function Tick({ className = "text-white/45" }) {
-    return (<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className={`shrink-0 ${className}`}>
-      <path d="m3 7.25 2.5 2.5L11 4.25" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-    </svg>);
-}
-function Row({ k, v, end }) {
-    return (<div className="border-t border-white/[0.08] py-[11px] first:border-t-0">
-      <p className="text-[11px] text-white/45">{k}</p>
-      <div className="mt-1 flex items-center justify-between gap-4">
-        <span className="text-[14.5px] font-medium tracking-[-0.005em] text-white">
-          {v}
-        </span>
-        {end}
-      </div>
-    </div>);
-}
-const READ = [
-    ["Paid to", "Vaishali Restaurant"],
-    ["GSTIN", "27AAPFU0939F1ZV"],
-    ["Category", "Travel meals"],
-    ["Amount", "₹336.00"],
+const SHEET = [
+    ["12", "02 Dec", "Meru Cabs", ""],
+    ["13", "03 Dec", "Hotel Saffron", ""],
+    ["14", "05 Dec", "Vaishali Restaurant", "336.00"],
+    ["15", "06 Dec", "Cafe Madras", "520.00"],
+    ["16", "", "", ""],
 ];
-/** What the card shows at each stage. Each scene is its own small, honest picture of the step. */
-function Scene({ stage }) {
-    if (stage === 0) {
-        return (<div className="py-4">
-        <div className="flex items-center justify-between text-[13px]">
-          <span className="text-white/80">Uploading from phone camera</span>
-          <span className="text-white/45 tabular">1.2 MB</span>
-        </div>
-        <div className="mt-3 h-[3px] overflow-hidden rounded-full bg-white/10">
-          <span className="block h-full rounded-full bg-signal" style={{ animationDuration: "2s" }}/>
-        </div>
-        <p className="mt-4 text-[12.5px] leading-relaxed text-white/50">
-          A photo or a PDF. Long bills can be added in more than one picture.
-        </p>
-      </div>);
-    }
-    if (stage === 1 || stage === 2) {
-        const checking = stage === 2;
-        return (<div>
-        {READ.map(([k, v]) => (<Row key={k} k={k} v={v} end={k === "Amount" ? (checking ? (<span className="fade-in flex items-center gap-1.5 text-[12px] text-white/60">
-                    <Tick className="text-signal"/> 4 items add up
-                  </span>) : (<span className="text-[12px] text-white/35">Adding up…</span>)) : checking ? (<Tick />) : null}/>))}
-      </div>);
-    }
-    if (stage === 3) {
-        return (<div className="py-3">
-        <Row k="Sent by" v="Siddhi" end={<Tick />}/>
-        <Row k="Approved by" v="Heramb" end={<span className="text-[12px] text-white/45 tabular">05 Dec, 6:10 pm</span>}/>
-        <div className="border-t border-white/[0.08] pt-3">
-          <svg viewBox="0 0 160 30" className="h-7 w-36 text-white/70" aria-hidden="true">
-            <path d="M4 22c10-14 18-16 20-8s-4 10 2 4 10-12 14-6-2 10 6 6 12-14 18-6 6 8 14 2 14-6 22-4 18 2 30-2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-          </svg>
-        </div>
-      </div>);
-    }
-    if (stage === 4) {
-        const rows = [
-            ["03 Dec", "Cab to airport", "640.00", false],
-            ["05 Dec", "Vaishali Restaurant", "336.00", true],
-            ["06 Dec", "Hotel stay, Pune", "4,120.00", false],
-        ];
-        return (<div className="py-3">
-        <div className="overflow-hidden rounded-md border border-white/10 text-[12.5px]">
-          <div className="grid grid-cols-[64px_1fr_80px] bg-white/[0.05] text-[11px] text-white/45">
-            <span className="px-2.5 py-1.5">Date</span>
-            <span className="border-l border-white/10 px-2.5 py-1.5">Paid to</span>
-            <span className="border-l border-white/10 px-2.5 py-1.5 text-right">Travel meals</span>
-          </div>
-          {rows.map(([d, p, a, hit], i) => (<div key={d} className={`grid grid-cols-[64px_1fr_80px] border-t border-white/10 ${hit ? "fade-in bg-signal/[0.12] text-white" : "text-white/55"}`} style={hit ? { animationDelay: "300ms" } : undefined}>
-              <span className="px-2.5 py-1.5 tabular">{d}</span>
-              <span className="truncate border-l border-white/10 px-2.5 py-1.5">{p}</span>
-              <span className="border-l border-white/10 px-2.5 py-1.5 text-right tabular">{i === 2 ? "—" : a}</span>
-            </div>))}
-        </div>
-        <p className="mt-3 text-[12.5px] text-white/50">Row 14 of the December sheet, under Travel meals.</p>
-      </div>);
-    }
-    return (<div className="py-4">
-      <div className="flex items-baseline justify-between">
-        <span className="text-[13px] text-white/60">Reimbursed to Siddhi</span>
-        <span className="text-[26px] font-semibold tracking-[-0.02em] text-white tabular">₹336.00</span>
-      </div>
-      <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-3 text-[12.5px]">
-        <span className="text-white/45">UPI reference</span>
-        <span className="text-white/80 tabular">4417 2091 8830</span>
-      </div>
-    </div>);
-}
-function Story() {
-    const [stage, setStage] = useState(1);
-    useEffect(() => {
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-            return;
-        const timer = window.setInterval(() => {
-            setStage((s) => (s + 1) % STAGES.length);
-        }, STAGE_MS);
-        return () => { window.clearInterval(timer); };
-    }, []);
-    return (<div className="relative w-full max-w-[480px]" aria-hidden="true">
-      {/* The bill itself, tucked behind the card. */}
-      <div className="absolute -right-6 -top-[74px] w-[168px] rotate-[6deg] xl:-right-16">
-        <div className="torn-edge relative overflow-hidden rounded-t-[5px] bg-[#f7f4ec] px-4 pb-7 pt-4 font-mono text-[9.5px] leading-[1.55] text-[#2b3335]/75">
-          {stage === 1 ? <span className="scan-line absolute inset-x-0 h-[2px] bg-signal/80"/> : null}
-          <p className="text-center font-sans text-[10px] font-semibold tracking-[0.1em] text-[#13201f]">VAISHALI</p>
-          <p className="text-center text-[8.5px] text-[#2b3335]/50">FC Road, Pune</p>
-          <div className="my-2 border-t border-dashed border-[#2b3335]/25"/>
+function Exhibit() {
+    return (<figure aria-label="A restaurant bill for ₹336 and row 14 of the December sheet it filled">
+      <div className="flex items-start gap-6">
+      {/* The bill as photographed. */}
+      <div className="w-[196px] shrink-0 -rotate-2" aria-hidden="true">
+        <div className="torn-edge bg-paper px-5 pb-7 pt-4 font-mono text-[11px] leading-[1.55] text-ink/80">
+          <p className="text-center font-sans text-[12px] font-semibold tracking-[0.1em] text-ink">VAISHALI</p>
+          <p className="text-center text-[10px] text-ink/55">FC Road, Pune · 05/12/2026</p>
+          <div className="my-2.5 border-t border-dashed border-ink/25"/>
           {[
             ["Masala dosa ×2", "240.00"],
             ["Filter coffee ×2", "80.00"],
             ["CGST 2.5%", "8.00"],
             ["SGST 2.5%", "8.00"],
-        ].map(([a, b]) => (<div key={a} className="flex justify-between">
+        ].map(([a, b]) => (<div key={a} className="flex justify-between gap-3">
               <span>{a}</span>
               <span>{b}</span>
             </div>))}
-          <div className="my-2 border-t border-dashed border-[#2b3335]/25"/>
-          <div className="flex justify-between font-sans text-[10px] font-semibold text-[#13201f]">
+          <div className="my-2.5 border-t border-dashed border-ink/25"/>
+          <div className="flex justify-between font-semibold text-ink">
             <span>TOTAL</span>
             <span>₹336.00</span>
           </div>
         </div>
       </div>
-
-      <div className="relative overflow-hidden rounded-xl border border-white/[0.13] bg-[#102a52]/90">
-        <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
-          <span className="flex items-center gap-2 font-mono text-[12px] text-white/70">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2">
-              <path d="M3 1.5h5.5L11 4v8.5H3z"/>
-              <path d="M8.5 1.5V4H11"/>
-            </svg>
-            vaishali-bill.jpg
-          </span>
-          <span className="text-[12px] text-white/40 tabular">05 Dec · 13:42</span>
+      {/* The December sheet, running out to the panel's edge. */}
+      <div className="-mr-16 mt-8 min-w-0 flex-1 border-y border-white/20 bg-white/[0.04] font-mono text-[12px] text-white/70" aria-hidden="true">
+        <div className="grid grid-cols-[30px_64px_minmax(0,1fr)_96px] border-b border-white/20 font-sans text-[12px] font-semibold text-white/80">
+          <span className="px-2 py-1.5 text-right text-white/50">#</span>
+          <span className="border-l border-white/15 px-2 py-1.5">Date</span>
+          <span className="border-l border-white/15 px-2 py-1.5">Paid to</span>
+          <span className="whitespace-nowrap border-l border-white/15 px-2 py-1.5 text-right">Travel meals</span>
         </div>
-        <div key={stage} className="fade-in min-h-[236px] px-4 pb-1">
-          <Scene stage={stage}/>
-        </div>
+        {SHEET.map(([n, d, p, amount]) => {
+            const hit = n === "14";
+            return (<div key={n} className={`grid grid-cols-[30px_64px_minmax(0,1fr)_96px] border-b border-white/10 last:border-b-0 ${hit ? "bg-signal/15 text-white shadow-[inset_3px_0_0_var(--signal)]" : ""}`}>
+                <span className="px-2 py-1.5 text-right text-white/45">{n}</span>
+                <span className="whitespace-nowrap border-l border-white/10 px-2 py-1.5">{d}</span>
+                <span className="truncate border-l border-white/10 px-2 py-1.5 font-sans">{p}</span>
+                <span className="border-l border-white/10 px-2 py-1.5 text-right">{amount}</span>
+              </div>);
+        })}
       </div>
-
-      <div className="mt-5">
-        <div className="flex gap-1.5">
-          {STAGES.map((s, i) => (<span key={s} className={`h-[3px] flex-1 rounded-full transition-colors duration-500 ${i < stage ? "bg-white/40" : i === stage ? "bg-signal" : "bg-white/[0.12]"}`}/>))}
-        </div>
-        <div className="mt-2.5 flex justify-between text-[12.5px]">
-          <span className="text-white/75">{STAGES[stage]}</span>
-          <span className="text-white/40 tabular">
-            Stage {stage + 1} of {STAGES.length}
-          </span>
-        </div>
       </div>
-    </div>);
+      <figcaption className="mt-3 text-[12px] text-white/70">
+        Row 14 of the December sheet, under Travel meals. The founder approved it on 05 Dec.
+      </figcaption>
+    </figure>);
 }
 /* ------------------------------------------------------------------ */
 export default function LoginPage() {
@@ -194,26 +95,24 @@ export default function LoginPage() {
         }
     }
     return (<main className="grid min-h-screen bg-surface lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-      <section className="brand-panel relative hidden flex-col justify-between overflow-hidden p-[52px] text-white lg:flex">
+      <section className="brand-panel relative hidden flex-col justify-between overflow-hidden px-16 pb-10 pt-12 text-white lg:flex">
         <div className="flex items-center gap-2.5">
           <Logo onDark/>
         </div>
 
-        <div className="max-w-[480px]">
-          <h2 className="text-[40px] font-bold leading-[1.1] tracking-[-0.035em]">
-            From paper bill to Excel,
-            <br />
-            <span className="text-[#7cc8ff]">without typing a thing.</span>
+        <div>
+          <h2 className="max-w-[620px] text-[44px] font-semibold leading-[1.12]">
+            Send a photo of the bill. It comes back as a row in the Celeris expense form.
           </h2>
-          <p className="mt-4 max-w-[380px] text-[15px] leading-relaxed text-white/[0.62]">
-            XPNS reads every bill, checks the numbers and fills the Celeris reimbursement form. The founder approves each one.
+          <p className="mt-4 max-w-[460px] text-[16px] text-white/75">
+            XPNS reads the payee, date, amount and GSTIN, checks them against the bill, and the founder approves each one before it goes into the Excel.
           </p>
-          <div className="mt-20">
-            <Story />
+          <div className="mt-10">
+            <Exhibit />
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-6 text-[12.5px] text-white/45">
+        <div className="flex items-center justify-between gap-6 text-[12px] text-white/60">
           <span>© {new Date().getFullYear()} Celeris Venture Systems</span>
           <span>Bills are visible only to you and the founder.</span>
         </div>
@@ -229,10 +128,10 @@ export default function LoginPage() {
           </span>
         </div>
 
-        <div className="flex flex-1 items-center justify-center py-12">
+        <div className="flex flex-1 items-center justify-start py-12 sm:pl-4 lg:pl-12">
           <div className="w-full max-w-[380px]">
-            <h1 className="text-[32px] font-bold tracking-[-0.035em] text-foreground">Sign in</h1>
-            <p className="mt-1.5 text-[14.5px] text-muted">Welcome back. Your bills are waiting where you left them.</p>
+            <h1 className="text-[28px] font-semibold text-foreground">Sign in</h1>
+            <p className="mt-1.5 text-[14px] text-muted">Use the email the founder set up for you.</p>
 
             <form onSubmit={onSubmit} className="mt-9 space-y-5">
               <Field label="Email address">
@@ -255,21 +154,16 @@ export default function LoginPage() {
                   The founder manages passwords. Ask them to reset yours and you&apos;ll get a new one to sign in with.
                 </Notice>) : null}
               {error ? <Notice tone="error">{error}</Notice> : null}
-              <Button type="submit" busy={busy} size="lg" className="group w-full">
+              <Button type="submit" busy={busy} size="lg" className="w-full">
                 Sign in
-                <ArrowRightIcon width={16} height={16} className="transition-transform duration-200 group-hover:translate-x-0.5"/>
               </Button>
             </form>
 
-            <div className="mt-10 flex items-center gap-3 text-[12.5px] text-subtle">
-              <span className="h-px flex-1 bg-line"/>
-              <span>Signed in for 12 hours on this device</span>
-              <span className="h-px flex-1 bg-line"/>
-            </div>
+            <p className="mt-6 text-[12px] text-muted">You stay signed in for 12 hours on this device.</p>
           </div>
         </div>
 
-        <p className="text-center text-[12px] text-subtle lg:text-right">Celeris Venture Systems · internal tool</p>
+        <p className="text-center text-[12px] text-muted lg:text-left">Celeris Venture Systems · internal tool</p>
       </section>
     </main>);
 }

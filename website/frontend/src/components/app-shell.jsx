@@ -12,20 +12,20 @@ import { useApi } from "@/lib/use-api";
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
 function NavLink({ item, onNavigate }) {
     const Icon = item.icon;
-    return (<Link to={item.href} onClick={onNavigate} aria-current={item.active ? "page" : undefined} className={`group relative mx-3 flex h-11 items-center gap-3.5 rounded-lg px-3.5 text-[14.5px] transition-[background-color,color] duration-200 ${item.active
+    return (<Link to={item.href} onClick={onNavigate} aria-current={item.active ? "page" : undefined} className={`group relative mx-3 flex h-11 items-center gap-3.5 rounded-lg px-3.5 text-[14.5px] ${item.active
             ? "bg-white/[0.08] font-semibold text-white"
             : "font-medium text-white/70 hover:bg-white/[0.05] hover:text-white"}`}>
-      {item.active ? (<span className="absolute -left-3 inset-y-1.5 w-[3px] rounded-r-full bg-signal" aria-hidden="true"/>) : null}
-      <Icon width={19} height={19} className={`transition-colors duration-200 ${item.active ? "text-signal" : "text-white/50 group-hover:text-white/85"}`}/>
+      {item.active ? (<span className="absolute -left-3 inset-y-1.5 w-[3px] bg-signal" aria-hidden="true"/>) : null}
+      <Icon width={19} height={19} className={item.active ? "text-signal" : "text-white/60 group-hover:text-white/85"}/>
       <span className="flex-1">{item.label}</span>
-      {item.count ? (<span className="min-w-6 rounded-full bg-signal/15 px-2 py-0.5 text-center text-[11.5px] font-semibold text-signal tabular" aria-label={`${String(item.count)} waiting`}>
+      {item.count ? (<span className="min-w-6 rounded bg-signal/15 px-2 py-0.5 text-center text-[11.5px] font-semibold text-signal tabular" aria-label={`${String(item.count)} waiting`}>
           {item.count}
         </span>) : null}
     </Link>);
 }
 function NavGroup({ title, items, onNavigate }) {
     return (<div>
-      <p className="px-6 pb-2 font-display text-[10.5px] font-bold uppercase tracking-[0.16em] text-white/40">{title}</p>
+      <p className="px-6 pb-2 text-[12px] font-semibold text-white/60">{title}</p>
       {items.map((item) => (<NavLink key={item.href} item={item} onNavigate={onNavigate}/>))}
     </div>);
 }
@@ -61,14 +61,14 @@ function AccountMenu() {
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen((v) => !v); }} className="flex items-center gap-3 rounded-lg py-1.5 pl-1.5 pr-2 text-left transition-colors hover:bg-sunken">
         <Avatar name={user.full_name} size={36} solid/>
         <span className="hidden min-w-0 lg:block">
-          <span className="block max-w-40 truncate font-display text-[14px] font-bold leading-tight">{user.full_name}</span>
+          <span className="block max-w-40 truncate font-display text-[14px] font-semibold leading-tight">{user.full_name}</span>
           <span className="block max-w-40 truncate text-[12.5px] leading-tight text-muted">
             {user.role === "admin" ? "Founder" : user.designation || "Employee"}
           </span>
         </span>
         <ChevronDownIcon width={16} height={16} className={`text-subtle transition-transform ${open ? "rotate-180" : ""}`}/>
       </button>
-      {open ? (<div role="menu" className="pop-in absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
+      {open ? (<div role="menu" className="absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
           <div className="border-b border-line px-3 pb-3 pt-2">
             <p className="truncate text-sm font-semibold">{user.full_name}</p>
             <p className="truncate text-xs text-muted">{user.email}</p>
@@ -124,7 +124,7 @@ function TopTitle({ pathname, isAdmin }) {
           <ChevronLeftIcon width={18} height={18}/>
         </button>) : null}
       <div className="min-w-0">
-        <p className="truncate font-display text-[17px] font-bold leading-tight">{title}</p>
+        <p className="truncate font-display text-[17px] font-semibold leading-tight">{title}</p>
         {back ? <p className="truncate text-[12.5px] leading-tight text-muted">{back.label}</p> : null}
       </div>
     </div>);
@@ -188,7 +188,7 @@ export function AppShell({ children }) {
     return (<div className="min-h-screen md:grid md:grid-cols-[272px_minmax(0,1fr)]">
       <aside className="nav-surface hidden md:sticky md:top-0 md:flex md:h-screen md:flex-col">
         <Link to="/" className="flex h-[76px] shrink-0 items-center border-b border-white/[0.08] px-6" aria-label="XPNS home">
-          <Logo onDark tagline="Just snap it."/>
+          <Logo onDark/>
         </Link>
         <div className="flex-1 overflow-y-auto">{nav}</div>
         <a href="https://celerisventures.ai" target="_blank" rel="noreferrer" title="Celeris Venture Systems" className="group flex items-center gap-3 border-t border-white/[0.08] px-6 py-[18px] transition-colors hover:bg-white/[0.03]">
@@ -244,8 +244,8 @@ export function AppShell({ children }) {
         </header>
 
         {menuOpen ? (<div className="fixed inset-0 top-[60px] z-20 md:hidden">
-            <div className="fade-in absolute inset-0 bg-nav-2/40" onClick={close} aria-hidden="true"/>
-            <div className="nav-surface pop-in relative max-h-[calc(100vh-60px)] overflow-y-auto shadow-raised">
+            <div className="absolute inset-0 bg-nav-2/40" onClick={close} aria-hidden="true"/>
+            <div className="nav-surface relative max-h-[calc(100vh-60px)] overflow-y-auto shadow-raised">
               {nav}
               <MobileAccount />
             </div>

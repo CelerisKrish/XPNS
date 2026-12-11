@@ -1,11 +1,11 @@
 import { STATUS_LABEL } from "@/lib/format";
 const color = {
-    draft: "text-muted bg-sunken ring-line-strong/60",
-    submitted: "text-[#0277b0] bg-[#e3f6fd] ring-[#b4e6f9]",
-    sent_back: "text-[#b45f08] bg-[#fff3e2] ring-[#f9d9ad]",
-    approved: "text-[#2a55d6] bg-[#ebf0ff] ring-[#c8d6fd]",
-    rejected: "text-danger bg-[#ffeeec] ring-[#f9c9c4]",
-    paid: "text-[#0b8456] bg-[#e5f7ef] ring-[#b6e6cf]",
+    draft: "text-muted bg-surface ring-line-strong",
+    submitted: "text-foreground bg-[#efece5] ring-[#c9c2b2]",
+    sent_back: "text-[#9a5b00] bg-[#f6eedf] ring-[#e3cfa8]",
+    approved: "text-[#14305e] bg-[#e8ebf1] ring-[#c3cad8]",
+    rejected: "text-danger bg-[#f8ecea] ring-[#e8c4bf]",
+    paid: "text-[#1e6b45] bg-[#eaf2ec] ring-[#c5dccd]",
 };
 /** How far along the claim is, drawn as a circle that fills up: empty, half, full, full with a tick. */
 function Progress({ status }) {

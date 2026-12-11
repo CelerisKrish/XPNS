@@ -22,7 +22,7 @@ export function Menu({ label, icon = null, items, size = "sm", className = "" })
         {icon}
         {label}
       </Button>
-      {open ? (<div role="menu" className="pop-in absolute right-0 top-full z-30 mt-1.5 w-60 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
+      {open ? (<div role="menu" className="absolute right-0 top-full z-30 mt-1.5 w-60 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
           {items.map((item) => (<button key={item.label} role="menuitem" type="button" disabled={item.disabled} onClick={() => { setOpen(false); item.onSelect(); }} className={`flex w-full items-start gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-sunken disabled:opacity-50 ${item.danger ? "text-danger" : "text-foreground"}`}>
               <span>
                 {item.label}

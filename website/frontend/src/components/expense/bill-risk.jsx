@@ -1,10 +1,10 @@
 /** Fake-bill risk: how likely the bill file is AI-made, generated or edited. Founder only. */
 const LOOK = {
-    high: { word: "High", text: "text-danger", bar: "bg-danger", box: "border-[#f9c9c4] bg-[#fff5f4]", title: "Likely fake, AI-made or edited" },
-    medium: { word: "Check", text: "text-[#b45f08]", bar: "bg-[#e08a1e]", box: "border-[#f9d9ad] bg-[#fffaf2]", title: "Some signs: check this bill carefully" },
-    low: { word: "Low", text: "text-muted", bar: "bg-[#2f9e6e]", box: "border-line bg-surface", title: "No real signs of a fake" },
+    high: { word: "High", text: "text-danger", bar: "bg-danger", box: "border-[#e8c4bf] bg-[#f8ecea]", title: "Likely fake, AI-made or edited" },
+    medium: { word: "Check", text: "text-[#9a5b00]", bar: "bg-[#9a5b00]", box: "border-[#e3cfa8] bg-[#f6eedf]", title: "Some signs: check this bill carefully" },
+    low: { word: "Low", text: "text-muted", bar: "bg-[#1e6b45]", box: "border-line bg-surface", title: "No real signs of a fake" },
 };
-const DOT = { strong: "bg-danger", some: "bg-[#e08a1e]", weak: "bg-line-strong", good: "bg-[#2f9e6e]", info: "bg-[#8aa0c0]" };
+const DOT = { strong: "bg-danger", some: "bg-[#9a5b00]", weak: "bg-line-strong", good: "bg-[#1e6b45]", info: "bg-[#646a76]" };
 
 /**
  * The verdict when the file itself says AI made or changed it: stated plainly, apart from the %.
@@ -16,9 +16,9 @@ export function AiVerdict({ risk, compact = false }) {
         return null;
     const title = ai.verdict === "generated" ? "AI-generated bill" : "Bill edited with AI";
     if (compact)
-        return <span className="rounded bg-danger px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">{ai.verdict === "generated" ? "AI" : "AI-edited"}</span>;
-    return (<div role="alert" className="mb-3 rounded-xl border border-danger/40 bg-[#fff5f4] px-4 py-3">
-      <p className="text-sm font-bold text-danger">
+        return <span className="rounded bg-danger px-1.5 py-0.5 text-[12px] font-semibold text-white">{ai.verdict === "generated" ? "AI" : "AI-edited"}</span>;
+    return (<div role="alert" className="mb-3 rounded-xl border border-danger/40 bg-[#f8ecea] px-4 py-3">
+      <p className="text-sm font-semibold text-danger">
         {title}{ai.tool ? ` · ${ai.tool}` : ""}
       </p>
       <p className="mt-1 text-[13px] text-foreground">{ai.evidence}</p>
@@ -51,7 +51,7 @@ export function RiskLine({ risk }) {
         return null;
     const look = LOOK[risk.level] ?? LOOK.low;
     if (risk.ai)
-        return (<p className="mt-2 rounded-lg border border-danger/40 bg-[#fff5f4] px-3.5 py-2.5 text-sm">
+        return (<p className="mt-2 rounded-lg border border-danger/40 bg-[#f8ecea] px-3.5 py-2.5 text-sm">
         <span className="font-semibold text-danger">{risk.ai.verdict === "generated" ? "AI-generated bill. " : "Edited with AI. "}</span>
         <span className="text-muted">{risk.ai.evidence}</span>
       </p>);
@@ -71,7 +71,7 @@ export function RiskPanel({ risk }) {
       <section aria-label="Fake-bill risk" className={`mb-3 rounded-xl border px-4 py-3.5 ${look.box}`}>
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-sm font-semibold text-foreground">Fake-bill risk</p>
-        <p className={`font-display text-[22px] font-bold leading-none tabular ${look.text}`}>{risk.percent}%</p>
+        <p className={`font-display text-[22px] font-semibold leading-none tabular ${look.text}`}>{risk.percent}%</p>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sunken" role="img" aria-label={`${String(risk.percent)} percent risk`}>
         <div className={`h-full rounded-full ${look.bar}`} style={{ width: `${String(Math.max(risk.percent, 3))}%` }}/>

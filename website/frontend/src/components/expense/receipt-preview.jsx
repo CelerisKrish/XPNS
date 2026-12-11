@@ -62,12 +62,12 @@ function PdfPages({ src }) {
     if (state.failed)
         return (<p className="px-4 py-16 text-center text-sm text-muted">
         This PDF could not be shown here.{" "}
-        <a href={src} target="_blank" rel="noreferrer" className="font-medium text-brand-blue hover:underline">
+        <a href={src} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">
           Open it
         </a>
       </p>);
     return (<div className="space-y-3">
-      {state.urls.map((u, i) => (<img key={u} src={u} alt={`Bill, page ${String(i + 1)}`} className="fade-in w-full rounded-md bg-white ring-1 ring-line"/>))}
+      {state.urls.map((u, i) => (<img key={u} src={u} alt={`Bill, page ${String(i + 1)}`} className="w-full rounded-md bg-white ring-1 ring-line"/>))}
       {state.more > 0 ? <p className="text-center text-xs text-muted">{state.more} more page{state.more === 1 ? "" : "s"} in the PDF</p> : null}
     </div>);
 }
@@ -86,7 +86,7 @@ export function ReceiptPreview({ src, mime }) {
         return (<figure className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
         <figcaption className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-[13px] font-semibold">
           Bill
-          <span className="rounded bg-sunken px-1.5 py-px font-mono text-[10.5px] font-medium uppercase text-subtle ring-1 ring-inset ring-line">{document}</span>
+          <span className="rounded bg-sunken px-1.5 py-px font-mono text-[11px] font-medium text-muted ring-1 ring-inset ring-line">{document}</span>
         </figcaption>
         <div className="max-h-[440px] overflow-y-auto bg-sunken/70 p-4 sm:max-h-[620px] sm:p-5">
           <img src={src.replace(/\/file$/, "/preview")} alt={`The ${document} bill as it will appear in the Excel and PDF`} className="mx-auto w-full max-w-[360px] rounded-md bg-white ring-1 ring-line"/>
@@ -94,7 +94,7 @@ export function ReceiptPreview({ src, mime }) {
             This is how the bill appears in the Excel and the PDF. The original {document} file is attached to both, exactly as uploaded.
           </p>
           <p className="mt-2 text-center">
-            <a href={src} className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:text-brand-blue">
+            <a href={src} className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:text-accent">
               Download the {document} file
               <ArrowRightIcon width={13} height={13}/>
             </a>
@@ -106,11 +106,11 @@ export function ReceiptPreview({ src, mime }) {
       <figcaption className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
         <span className="flex items-center gap-2 text-[13px] font-semibold">
           Bill
-          <span className="rounded bg-sunken px-1.5 py-px font-mono text-[10.5px] font-medium uppercase text-subtle ring-1 ring-inset ring-line">
+          <span className="rounded bg-sunken px-1.5 py-px font-mono text-[11px] font-medium text-muted ring-1 ring-inset ring-line">
             {isPdf ? "PDF" : "Photo"}
           </span>
         </span>
-        <a href={src} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12.5px] font-medium text-muted transition-colors hover:text-brand-blue">
+        <a href={src} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12.5px] font-medium text-muted transition-colors hover:text-accent">
           Open full size
           <ArrowRightIcon width={13} height={13}/>
         </a>
