@@ -21,7 +21,6 @@ const schema = z.object({
     GEMINI_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(200),
     FX_API_URL: z.url().default("https://api.frankfurter.dev/v1"),
     FRONTEND_DIST: z.string().default("../frontend/dist"),
-    SUBMIT_COOLDOWN_MINUTES: z.coerce.number().int().nonnegative().default(60),
 });
 let cached = null;
 export function config() {

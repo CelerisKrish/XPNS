@@ -67,24 +67,6 @@ async function flagDuplicate(expense, exclude) {
     await db().updateTable("expenses").set({ possible_duplicate_of: other }).where("id", "=", expense.id).execute();
     return other !== null;
 }
-async function enforceSubmitCooldown(userId) {
-    const cooldownMs = config().SUBMIT_COOLDOWN_MINUTES * 60_000;
-    if (cooldownMs <= 0)
-        return;
-    const cutoff = new Date(Date.now() - cooldownMs).toISOString();
-    const recent = await db()
-        .selectFrom("expenses")
-        .select("submitted_at")
-        .where("user_id", "=", userId)
-        .where("submitted_at", "is not", null)
-        .where("submitted_at", ">", cutoff)
-        .orderBy("submitted_at", "desc")
-        .executeTakeFirst();
-    if (!recent?.submitted_at)
-        return;
-    const waitMin = Math.max(1, Math.ceil((new Date(recent.submitted_at).getTime() + cooldownMs - Date.now()) / 60_000));
-    throw new HttpError(429, `You can only submit one bill per hour. Try again in ${waitMin} minute${waitMin === 1 ? "" : "s"} (or save as a draft).`);
-}
 async function submit(expense, user) {
     if (expense.receipt_id !== null) {
         const receipt = await db().selectFrom("receipts").select(["id", "sha256"]).where("id", "=", expense.receipt_id).executeTakeFirst();
@@ -193,8 +175,6 @@ expensesRouter.get("/fx", async (req, res) => {
 expensesRouter.post("/expenses", async (req, res) => {
     const user = me(res);
     const body = expenseCreateSchema.parse(req.body);
-    if (body.submit)
-        await enforceSubmitCooldown(user.id);
     const trip = await checkTrip(body.trip_id, user);
     const receiptId = body.receipt_id ?? null;
     if (receiptId !== null) {
@@ -402,7 +382,6 @@ expensesRouter.post("/expenses/:id/submit", async (req, res) => {
     const expense = await getExpense(idParam.parse(req.params.id), user);
     if (expense.user_id !== user.id || !EDITABLE.includes(expense.status))
         throw conflict("This bill cannot be submitted now.");
-    await enforceSubmitCooldown(user.id);
     await submit(expense, user);
     const warning = await monthRowWarning(user.id, expense.bill_date);
     res.json({ expenses: [await one(expense.id)], warnings: warning ? [warning] : [] });

@@ -10,4 +10,3 @@ process.env.STORAGE_DIR = path.join(tmp, "storage");
 process.env.TEMPLATE_PATH = fileURLToPath(new URL("./fixtures/template.xlsx", import.meta.url));
 process.env.GEMINI_ENABLED = "false";
 process.env.FRONTEND_DIST = path.join(tmp, "no-frontend");
-process.env.SUBMIT_COOLDOWN_MINUTES = "0";

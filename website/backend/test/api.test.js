@@ -1,7 +1,6 @@
 import request from "supertest";
 import sharp from "sharp";
 import { beforeEach, describe, expect, it } from "vitest";
-import { resetConfig } from "../src/config.js";
 import { Workbook } from "../src/services/excel/xlsx.js";
 import { db } from "../src/db/database.js";
 import fs from "node:fs/promises";
@@ -314,26 +313,17 @@ describe("duplicates and uploads", () => {
         expect((await asha.delete(`/api/expenses/${String(draft.id)}`)).status).toBe(204);
         expect((await asha.get(`/api/expenses/${String(flagged.id)}`)).body.possible_duplicate_of).toBeNull();
     });
-    it("allows a user to submit only one bill per hour", async () => {
-        process.env.SUBMIT_COOLDOWN_MINUTES = "60";
-        resetConfig();
-        try {
-            const first = await asha.post("/api/expenses").send(expenseBody({ submit: true }));
-            expect(first.status).toBe(201);
-            const second = await asha.post("/api/expenses").send(expenseBody({ submit: true }));
-            expect(second.status).toBe(429);
-            expect(second.body.detail).toContain("one bill per hour");
-            // Saving as draft is still allowed; submitting that draft is blocked until the hour passes.
-            const draft = await create(asha, { submit: false });
-            const submitDraft = await asha.post(`/api/expenses/${String(draft.expenses[0].id)}/submit`);
-            expect(submitDraft.status).toBe(429);
-            // A different user can still submit their own bill.
-            const other = await rohan.post("/api/expenses").send(expenseBody({ submit: true }));
-            expect(other.status).toBe(201);
+    it("lets a person submit as many bills as they have, one after another", async () => {
+        for (let i = 0; i < 12; i++) {
+            const res = await asha.post("/api/expenses").send(expenseBody({ submit: true, amount_original: `${String(100 + i)}.00` }));
+            expect(res.status).toBe(201);
         }
-        finally {
-            process.env.SUBMIT_COOLDOWN_MINUTES = "0";
-            resetConfig();
-        }
+        // A sent-back bill can be fixed and resubmitted straight away.
+        const draft = (await create(asha, { submit: false })).expenses[0];
+        expect((await asha.post(`/api/expenses/${String(draft.id)}/submit`)).status).toBe(200);
+        await founder.post(`/api/expenses/${String(draft.id)}/review`).send({ action: "send_back", note: "Fix the date" });
+        expect((await asha.post(`/api/expenses/${String(draft.id)}/submit`)).status).toBe(200);
+        const mine = (await asha.get("/api/expenses")).body;
+        expect(mine.filter((e) => e.status === "submitted").length).toBe(13);
     });
 });
