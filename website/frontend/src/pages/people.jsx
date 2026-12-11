@@ -44,7 +44,7 @@ function PersonRow({ person, isMe, downloading, onDownload, onAdvance, onReset, 
           <DownloadIcon width={14} height={14}/>
           {downloading === "excel" ? "…" : "Excel"}
         </Button>
-        <Button type="button" variant="secondary" size="sm" className="h-9" disabled={downloading !== null} title="To share or print: a page per bill" onClick={() => onDownload("pdf")}>
+        <Button type="button" variant="secondary" size="sm" className="h-9" disabled={downloading !== null} title="Claim PDF: statement with totals, then every bill" onClick={() => onDownload("pdf")}>
           <DownloadIcon width={14} height={14}/>
           {downloading === "pdf" ? "…" : "PDF"}
         </Button>
@@ -77,7 +77,7 @@ function People() {
             const warnings = kind === "excel"
                 ? await download(`/exports/excel${query({ year, user_id: person.id })}`, `Reimbursement-${slug}-${year}.xlsx`)
                 : kind === "pdf"
-                    ? await download(`/exports/pdf${query({ year, user_id: person.id })}`, `Reimbursement-bills-${slug}-${year}.pdf`)
+                    ? await download(`/exports/pdf${query({ year, user_id: person.id })}`, `Expense-Claim-${slug}-${year}.pdf`)
                     : await download(`/exports/json${query({ user_id: person.id })}`, `XPNS-expenses-${slug}.json`);
             if (warnings.length)
                 setMessage({ tone: "warning", text: warnings.join(" ") });
@@ -85,7 +85,7 @@ function People() {
                 toast(kind === "excel"
                     ? `Excel downloaded for ${person.full_name}, with every bill attached.`
                     : kind === "pdf"
-                        ? `PDF downloaded for ${person.full_name}, with a page for every bill.`
+                        ? `Claim PDF downloaded for ${person.full_name}: the statement, then every bill.`
                         : `JSON downloaded for ${person.full_name}.`);
         }
         catch (err) {

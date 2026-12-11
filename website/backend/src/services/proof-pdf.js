@@ -1,11 +1,15 @@
 /**
- * One PDF with the claim and every bill, for anyone who cannot use the Excel's attachments
- * (Mac, phone, email): a summary of every bill, then one page per bill page, each headed with the
- * form row, the amount claimed, the check against the bill, the file fingerprint and who approved
- * it. Photos are placed as the very file uploaded; PDF bills are placed page for page without
+ * The claim as one PDF, laid out like a formal expense statement: a letterhead, the claimant's
+ * details, a ruled statement of every bill with a total, notes for anything that needs attention,
+ * totals by category, a declaration with signature lines, then an annexure with each supporting
+ * document on its own page. Black on white, one typeface (IBM Plex Sans), red only for problems.
+ * Photos are placed as the very file uploaded; PDF bills are placed page for page without
  * redrawing; every original file is also attached inside the PDF.
  */
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import fontkit from "@pdf-lib/fontkit";
+import { PDFDocument, rgb } from "pdf-lib";
 import sharp from "sharp";
 import { CATEGORY_HEADERS } from "../categories.js";
 import { MONTH_ABBR, MONTH_NAME } from "../lib/dates.js";
@@ -13,21 +17,18 @@ import { riskText } from "./excel/gallery.js";
 import { istTime } from "./proof-pack.js";
 
 const A4 = [595.28, 841.89];
-const MARGIN = 40;
-const NAVY = rgb(0.078, 0.188, 0.369);
-const INK = rgb(0.11, 0.153, 0.22);
-const MUTED = rgb(0.357, 0.42, 0.51);
-const LINE = rgb(0.835, 0.863, 0.902);
-const RISK = {
-    high: { fill: rgb(0.992, 0.925, 0.925), ink: rgb(0.608, 0.11, 0.11) },
-    medium: { fill: rgb(1, 0.965, 0.91), ink: rgb(0.54, 0.294, 0.031) },
-    low: { fill: rgb(0.957, 0.965, 0.98), ink: rgb(0.357, 0.42, 0.51) },
-};
-const LOOK = {
-    match: { fill: rgb(0.918, 0.965, 0.933), ink: rgb(0.118, 0.42, 0.227) },
-    mismatch: { fill: rgb(0.992, 0.925, 0.925), ink: rgb(0.608, 0.11, 0.11) },
-    unchecked: { fill: rgb(0.957, 0.965, 0.98), ink: MUTED },
-};
+const LEFT = 56;
+const RIGHT = A4[0] - 56;
+const WIDTH = RIGHT - LEFT;
+const TOP = A4[1] - 52;
+const BOTTOM = 58;
+const INK = rgb(0.07, 0.07, 0.07);
+const TEXT = rgb(0.16, 0.16, 0.16);
+const GREY = rgb(0.42, 0.42, 0.42);
+const RULE = rgb(0.72, 0.72, 0.72);
+const HAIR = rgb(0.86, 0.86, 0.86);
+const ALERT = rgb(0.62, 0.1, 0.1);
+const COMPANY = "CELERIS VENTURE SYSTEMS";
 const EXT = {
     "image/jpeg": "jpg",
     "image/png": "png",
@@ -38,32 +39,114 @@ const EXT = {
     "message/rfc822": "eml",
 };
 
-const inr = (paise) => `INR ${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// ---------- type ----------
+// IBM Plex Sans comes split in two files: Latin, and Latin extended (which holds ₹). Each piece
+// of text is drawn with whichever file has its characters.
+const require = createRequire(import.meta.url);
+const fontFile = (subset, weight) => readFileSync(require.resolve(`@fontsource/ibm-plex-sans/files/ibm-plex-sans-${subset}-${String(weight)}-normal.woff`));
+let fontBytes = null;
+function loadFonts() {
+    fontBytes ??= Object.fromEntries([400, 600].map((w) => {
+        const files = ["latin", "latin-ext"].map((s) => fontFile(s, w));
+        return [w, { files, cover: files.map((f) => fontkit.create(f)) }];
+    }));
+    return fontBytes;
+}
+const SWAP = { "–": "-", "—": "-", "‘": "'", "’": "'", "“": '"', "”": '"', "…": "...", " ": " " };
+
+async function makeFace(pdf, weight) {
+    const { files, cover } = loadFonts()[weight];
+    const fonts = await Promise.all(files.map((f) => pdf.embedFont(f, { subset: true })));
+    /** Text split into runs, each with the font file that can draw it. */
+    const runs = (value) => {
+        const out = [];
+        for (let ch of String(value ?? "")) {
+            let at = cover.findIndex((c) => c.hasGlyphForCodePoint(ch.codePointAt(0)));
+            if (at < 0) {
+                ch = SWAP[ch] ?? "?";
+                at = 0;
+            }
+            const last = out.at(-1);
+            if (last && last.at === at)
+                last.text += ch;
+            else
+                out.push({ at, text: ch });
+        }
+        return out;
+    };
+    const width = (value, size, tracking = 0) => {
+        const text = String(value ?? "");
+        return runs(text).reduce((w, r) => w + fonts[r.at].widthOfTextAtSize(r.text, size), 0) + tracking * Math.max(0, [...text].length - 1);
+    };
+    const draw = (page, value, x, y, { size = 9, color = TEXT, align = "left", tracking = 0 } = {}) => {
+        let cx = align === "right" ? x - width(value, size, tracking) : x;
+        for (const r of runs(value)) {
+            if (tracking) {
+                for (const ch of r.text) {
+                    page.drawText(ch, { x: cx, y, size, font: fonts[r.at], color });
+                    cx += fonts[r.at].widthOfTextAtSize(ch, size) + tracking;
+                }
+            }
+            else {
+                page.drawText(r.text, { x: cx, y, size, font: fonts[r.at], color });
+                cx += fonts[r.at].widthOfTextAtSize(r.text, size);
+            }
+        }
+    };
+    /** Shortens text to fit, ending in an ellipsis. */
+    const clip = (value, size, room) => {
+        let text = String(value ?? "");
+        if (width(text, size) <= room)
+            return text;
+        while (text.length > 1 && width(`${text}…`, size) > room)
+            text = text.slice(0, -1);
+        return `${text.trimEnd()}…`;
+    };
+    /** Breaks text into lines no wider than `room`. */
+    const wrap = (value, size, room) => {
+        const lines = [];
+        for (const para of String(value ?? "").split("\n")) {
+            let line = "";
+            for (const word of para.split(" ")) {
+                const next = line ? `${line} ${word}` : word;
+                if (line && width(next, size) > room) {
+                    lines.push(line);
+                    line = word;
+                }
+                else
+                    line = next;
+            }
+            lines.push(line);
+        }
+        return lines;
+    };
+    return { draw, width, clip, wrap };
+}
+
+// ---------- words ----------
+const money = (paise) => (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rupees = (paise) => `₹${money(paise)}`;
 function longDate(iso) {
     const [y, m, d] = iso.split("-");
     return `${String(Number(d))} ${MONTH_ABBR[Number(m) - 1] ?? ""} ${y ?? ""}`;
 }
-/** The standard PDF fonts only know Latin-1: anything else is replaced, never dropped silently. */
-const safe = (text) => String(text ?? "").replace(/₹/g, "INR ").replace(/[–—]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/·/g, "-").replace(/[^\x20-\x7e\xa0-\xff]/g, "?");
+const dayOnly = (ist) => ist.replace(/\s+\d{1,2}:\d{2}.*$/, "");
 const fileStem = (vendor) => vendor.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "Bill";
 
-/** Breaks text into lines that fit `width` points. */
-function wrapText(text, font, size, width) {
-    const lines = [];
-    for (const para of safe(text).split("\n")) {
-        let line = "";
-        for (const word of para.split(" ")) {
-            const next = line ? `${line} ${word}` : word;
-            if (font.widthOfTextAtSize(next, size) > width && line) {
-                lines.push(line);
-                line = word;
-            }
-            else
-                line = next;
-        }
-        lines.push(line);
-    }
-    return lines;
+/** How the bill stands against its document, in a word, and whether it needs attention. */
+function verification(b) {
+    if (!b.line.receiptId)
+        return { word: "No receipt", issue: false };
+    if (!b.proof?.fingerprint)
+        return { word: "File missing", issue: true, note: "The bill file is missing on the server." };
+    if (!b.proof.fingerprint.verified)
+        return { word: "File altered", issue: true, note: "This file changed after it was uploaded. Do not accept it as proof." };
+    const check = b.proof.checks?.get(b.line.id);
+    if (check?.state === "match")
+        return { word: "Verified", issue: false };
+    if (check?.state === "mismatch")
+        return { word: "Differs", issue: true, note: check.text };
+    return { word: "Not verified", issue: false };
 }
 
 /**
@@ -72,108 +155,254 @@ function wrapText(text, font, size, width) {
  */
 export async function buildProofPdf(year, header, bills) {
     const pdf = await PDFDocument.create();
-    pdf.setTitle(safe(`Reimbursement bills - ${header.fullName} - ${String(year)}`));
-    pdf.setAuthor("XPNS");
+    pdf.registerFontkit(fontkit);
+    const title = `Expense Reimbursement Claim - ${header.fullName} - ${String(year)}`;
+    pdf.setTitle(title);
+    pdf.setAuthor(header.fullName);
+    pdf.setSubject(`Expense reimbursement claim for ${String(year)}`);
     pdf.setCreator("XPNS");
+    pdf.setProducer("XPNS");
     pdf.setCreationDate(new Date());
-    const regular = await pdf.embedFont(StandardFonts.Helvetica);
-    const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-    const text = (page, value, x, y, { size = 10, font = regular, color = INK } = {}) => page.drawText(safe(value), { x, y, size, font, color });
+    const R = await makeFace(pdf, 400);
+    const S = await makeFace(pdf, 600);
+    const rule = (page, y, { color = RULE, thickness = 0.6, from = LEFT, to = RIGHT } = {}) => page.drawLine({ start: { x: from, y }, end: { x: to, y }, thickness, color });
+    const prepared = istTime(new Date().toISOString());
 
-    // ---------- summary ----------
-    let page = pdf.addPage(A4);
-    let y = A4[1] - MARGIN;
-    page.drawRectangle({ x: 0, y: A4[1] - 6, width: A4[0], height: 6, color: NAVY });
-    text(page, "Reimbursement bills", MARGIN, (y -= 22), { size: 20, font: bold, color: NAVY });
-    text(page, `${header.fullName}${header.designation ? `  -  ${header.designation}` : ""}  -  ${String(year)}`, MARGIN, (y -= 20), { size: 12 });
-    text(page, `Reporting manager: ${header.reportingManager || "-"}   |   Made by XPNS on ${istTime(new Date().toISOString())} IST`, MARGIN, (y -= 16), { size: 9, color: MUTED });
-    const total = bills.reduce((s, b) => s + b.line.amountPaise, 0);
-    const attached = bills.filter((b) => b.line.receiptId).length;
-    const flagged = bills.filter((b) => b.proof?.checks?.get(b.line.id)?.state === "mismatch" || (b.proof?.fingerprint && !b.proof.fingerprint.verified) || (b.proof?.risk && b.proof.risk.level !== "low")).length;
-    y -= 26;
-    const stats = [["Bills", String(bills.length)], ["With a bill attached", String(attached)], ["Needs a look", String(flagged)], ["Total claimed", inr(total)]];
-    stats.forEach(([label, value], i) => {
-        const x = MARGIN + i * 129;
-        page.drawRectangle({ x, y: y - 34, width: 121, height: 44, color: rgb(0.957, 0.965, 0.98), borderColor: LINE, borderWidth: 0.75 });
-        text(page, label, x + 8, y - 4, { size: 8, color: MUTED });
-        text(page, value, x + 8, y - 24, { size: 13, font: bold, color: label === "Needs a look" && flagged ? LOOK.mismatch.ink : NAVY });
-    });
-    y -= 62;
-    const cols = [
-        { label: "#", x: MARGIN, w: 18 },
-        { label: "Month / row", x: MARGIN + 18, w: 62 },
-        { label: "Date", x: MARGIN + 80, w: 62 },
-        { label: "Paid to", x: MARGIN + 142, w: 120 },
-        { label: "Amount", x: MARGIN + 262, w: 74 },
-        { label: "Check against the bill", x: MARGIN + 336, w: 110 },
-        { label: "File", x: MARGIN + 446, w: 69 },
-    ];
-    const tableHeader = () => {
-        page.drawRectangle({ x: MARGIN - 4, y: y - 5, width: A4[0] - 2 * MARGIN + 8, height: 18, color: NAVY });
-        for (const c of cols)
-            text(page, c.label, c.x, y, { size: 8, font: bold, color: rgb(1, 1, 1) });
-        y -= 18;
+    /** The company line and a firm rule at the top of every page. */
+    const letterhead = (page, right) => {
+        S.draw(page, COMPANY, LEFT, TOP, { size: 8.5, color: INK, tracking: 1.4 });
+        R.draw(page, right, RIGHT, TOP, { size: 8, color: GREY, align: "right" });
+        rule(page, TOP - 10, { color: INK, thickness: 0.9 });
     };
-    tableHeader();
-    bills.forEach((b, i) => {
-        if (y < MARGIN + 30) {
-            page = pdf.addPage(A4);
-            y = A4[1] - MARGIN;
-            tableHeader();
-        }
-        const check = b.line.receiptId ? b.proof?.checks?.get(b.line.id) : null;
-        const risky = b.proof?.risk && b.proof.risk.level !== "low" ? `, fake risk ${String(b.proof.risk.percent)}%` : "";
-        const state = (!b.line.receiptId ? "No bill" : !b.proof?.fingerprint ? "Missing" : !b.proof.fingerprint.verified ? "File changed" : check?.state === "match" ? "Matches" : check?.state === "mismatch" ? "Differs" : "Not checked") + risky;
-        const cells = [String(i + 1), `${MONTH_ABBR[b.month - 1] ?? ""} / ${String(b.row)}`, longDate(b.line.billDate), b.line.paidTo, inr(b.line.amountPaise), state, b.proof?.fingerprint?.code ?? "-"];
-        cols.forEach((c, j) => {
-            let value = safe(cells[j]);
-            if (regular.widthOfTextAtSize(value, 8.5) > c.w - 4) {
-                while (value.length > 1 && regular.widthOfTextAtSize(`${value}..`, 8.5) > c.w - 4)
-                    value = value.slice(0, -1);
-                value = `${value.trimEnd()}..`;
-            }
-            const warn = j === 5 && (state === "Differs" || state === "File changed" || state === "Missing");
-            text(page, value, c.x, y, { size: 8.5, font: warn ? bold : regular, color: warn ? LOOK.mismatch.ink : j === 5 && state === "Matches" ? LOOK.match.ink : INK });
-        });
-        page.drawLine({ start: { x: MARGIN - 4, y: y - 5 }, end: { x: A4[0] - MARGIN + 4, y: y - 5 }, thickness: 0.5, color: LINE });
-        y -= 16;
+
+    // ---------- the statement ----------
+    let page = pdf.addPage(A4);
+    letterhead(page, `Prepared ${dayOnly(prepared)}`);
+    let y = TOP - 46;
+    S.draw(page, "Expense Reimbursement Claim", LEFT, y, { size: 19, color: INK });
+    y -= 18;
+    R.draw(page, `Statement of expenses for the calendar year ${String(year)}`, LEFT, y, { size: 10, color: GREY });
+
+    const total = bills.reduce((s, b) => s + b.line.amountPaise, 0);
+    const withReceipt = bills.filter((b) => b.line.receiptId).length;
+    const months = [...new Set(bills.map((b) => b.month))].sort((a, b) => a - b);
+    const period = !months.length ? "No bills" : months.length === 1 ? `${MONTH_NAME[months[0] - 1] ?? ""} ${String(year)}` : `${MONTH_NAME[months[0] - 1] ?? ""} to ${MONTH_NAME[months.at(-1) - 1] ?? ""} ${String(year)}`;
+    const details = [
+        ["Employee", header.fullName],
+        ["Designation", header.designation || "-"],
+        ["Reporting manager", header.reportingManager || "-"],
+        ["Claim period", period],
+        ["Bills claimed", `${String(bills.length)} (${String(withReceipt)} with a receipt)`],
+        ["Total claimed", rupees(total)],
+    ];
+    y -= 34;
+    details.forEach(([label, value], i) => {
+        const x = LEFT + (i % 3) * (WIDTH / 3);
+        const rowY = y - Math.floor(i / 3) * 30;
+        R.draw(page, label.toUpperCase(), x, rowY, { size: 7, color: GREY, tracking: 0.6 });
+        (label === "Total claimed" ? S : R).draw(page, R.clip(value, 10, WIDTH / 3 - 12), x, rowY - 13, { size: 10, color: INK });
     });
-    if (y > MARGIN + 30) {
-        y -= 8;
-        text(page, "Each bill follows on its own page, exactly as uploaded. Original files are attached to this PDF (open the attachments or paperclip panel).", MARGIN, y, { size: 8, color: MUTED });
+    y -= 2 * 30 + 6;
+    rule(page, y, { color: HAIR });
+
+    const continued = () => {
+        page = pdf.addPage(A4);
+        letterhead(page, `Expense Reimbursement Claim, ${header.fullName}, ${String(year)} (continued)`);
+        y = TOP - 36;
+    };
+    const room = (needed) => {
+        if (y - needed < BOTTOM)
+            continued();
+    };
+    const heading = (text) => {
+        room(40);
+        y -= 24;
+        S.draw(page, text, LEFT, y, { size: 10.5, color: INK });
+        y -= 10;
+    };
+
+    // Statement table.
+    const cols = [
+        { label: "No.", x: LEFT, w: 22 },
+        { label: "Date", x: LEFT + 22, w: 58 },
+        { label: "Payee", x: LEFT + 80, w: 126 },
+        { label: "Category", x: LEFT + 206, w: 100 },
+        { label: "Form ref.", x: LEFT + 306, w: 40 },
+        { label: "Verification", x: LEFT + 346, w: 78 },
+        { label: "Amount (₹)", x: RIGHT, w: 60, right: true },
+    ];
+    const tableHead = () => {
+        rule(page, y, { color: INK, thickness: 0.6 });
+        y -= 12;
+        for (const c of cols)
+            S.draw(page, c.label, c.x, y, { size: 7.5, color: INK, align: c.right ? "right" : "left" });
+        y -= 6;
+        rule(page, y, { color: INK, thickness: 0.6 });
+    };
+    heading("Statement of expenses");
+    tableHead();
+    const notes = [];
+    bills.forEach((b, i) => {
+        if (y - 16 < BOTTOM + 20) {
+            continued();
+            tableHead();
+        }
+        const v = verification(b);
+        const marks = [];
+        if (v.note)
+            marks.push(notes.push({ item: i + 1, text: v.note, issue: true }));
+        const risk = b.proof?.risk;
+        if (risk && risk.level !== "low")
+            marks.push(notes.push({ item: i + 1, text: riskText(risk), issue: risk.level === "high" }));
+        const word = `${v.word}${marks.length ? ` [${marks.join(",")}]` : ""}`;
+        const flagged = v.issue || marks.length > 0;
+        y -= 12;
+        const cells = [
+            String(i + 1),
+            longDate(b.line.billDate),
+            b.line.paidTo || "-",
+            CATEGORY_HEADERS[b.line.category] ?? b.line.category,
+            `${MONTH_ABBR[b.month - 1] ?? ""} ${String(b.row)}`,
+            word,
+            money(b.line.amountPaise),
+        ];
+        cols.forEach((c, j) => {
+            const color = j === 5 ? (flagged ? ALERT : v.word === "Verified" ? TEXT : GREY) : TEXT;
+            R.draw(page, c.right ? cells[j] : R.clip(cells[j], 8.5, c.w - 6), c.x, y, { size: 8.5, color, align: c.right ? "right" : "left" });
+        });
+        y -= 4;
+        rule(page, y, { color: HAIR, thickness: 0.4 });
+    });
+    room(30);
+    y -= 13;
+    S.draw(page, "Total", cols[2].x, y, { size: 9, color: INK });
+    S.draw(page, money(total), RIGHT, y, { size: 9, color: INK, align: "right" });
+    y -= 6;
+    rule(page, y, { color: INK, thickness: 0.6 });
+    rule(page, y - 2, { color: INK, thickness: 0.6 });
+    y -= 2;
+
+    // Notes for anything that needs a closer look.
+    if (notes.length) {
+        heading("Notes");
+        notes.forEach((n, i) => {
+            const lines = R.wrap(`Item ${String(n.item)}: ${n.text}`, 8.5, WIDTH - 26);
+            room(lines.length * 12 + 4);
+            y -= 12;
+            R.draw(page, `[${String(i + 1)}]`, LEFT, y, { size: 8.5, color: n.issue ? ALERT : GREY });
+            lines.forEach((line, k) => {
+                R.draw(page, line, LEFT + 22, y - k * 12, { size: 8.5, color: n.issue ? ALERT : TEXT });
+            });
+            y -= (lines.length - 1) * 12;
+        });
     }
 
-    // ---------- one section per bill ----------
-    const HEAD = 142;
-    const billHead = (target, b, index, pageNo, pageCount) => {
-        const top = A4[1] - MARGIN;
-        target.drawRectangle({ x: 0, y: A4[1] - 6, width: A4[0], height: 6, color: NAVY });
-        text(target, `Bill ${String(index + 1)} of ${String(bills.length)}  -  ${MONTH_NAME[b.month - 1] ?? ""} ${String(year)}, form row ${String(b.row)}${pageCount > 1 ? `  -  page ${String(pageNo)} of ${String(pageCount)}` : ""}`, MARGIN, top - 12, { size: 9, font: bold, color: MUTED });
-        text(target, b.line.paidTo || "No vendor", MARGIN, top - 32, { size: 15, font: bold, color: NAVY });
-        const amount = inr(b.line.amountPaise);
-        text(target, amount, A4[0] - MARGIN - bold.widthOfTextAtSize(safe(amount), 15), top - 32, { size: 15, font: bold, color: NAVY });
+    // Totals by category.
+    const byCategory = new Map();
+    for (const b of bills) {
+        const key = CATEGORY_HEADERS[b.line.category] ?? b.line.category;
+        const now = byCategory.get(key) ?? { bills: 0, paise: 0 };
+        byCategory.set(key, { bills: now.bills + 1, paise: now.paise + b.line.amountPaise });
+    }
+    if (byCategory.size) {
+        heading("Summary by category");
+        const half = LEFT + WIDTH * 0.62;
+        room(18);
+        rule(page, y, { color: INK, thickness: 0.6, to: half });
+        y -= 12;
+        S.draw(page, "Category", LEFT, y, { size: 7.5, color: INK });
+        S.draw(page, "Bills", half - 70, y, { size: 7.5, color: INK, align: "right" });
+        S.draw(page, "Amount (₹)", half, y, { size: 7.5, color: INK, align: "right" });
+        y -= 6;
+        rule(page, y, { color: INK, thickness: 0.6, to: half });
+        for (const [name, sum] of [...byCategory].sort((a, b) => b[1].paise - a[1].paise)) {
+            room(16);
+            y -= 12;
+            R.draw(page, R.clip(name, 8.5, half - 120 - LEFT), LEFT, y, { size: 8.5 });
+            R.draw(page, String(sum.bills), half - 70, y, { size: 8.5, align: "right" });
+            R.draw(page, money(sum.paise), half, y, { size: 8.5, align: "right" });
+            y -= 4;
+            rule(page, y, { color: HAIR, thickness: 0.4, to: half });
+        }
+        y -= 13;
+        S.draw(page, "Total", LEFT, y, { size: 9, color: INK });
+        S.draw(page, String(bills.length), half - 70, y, { size: 9, color: INK, align: "right" });
+        S.draw(page, money(total), half, y, { size: 9, color: INK, align: "right" });
+        y -= 6;
+        rule(page, y, { color: INK, thickness: 0.6, to: half });
+        rule(page, y - 2, { color: INK, thickness: 0.6, to: half });
+    }
+
+    // Declaration and sign-off.
+    const approvals = bills.flatMap((b) => [...b.events].reverse().filter((e) => e.to === "approved").slice(0, 1));
+    const approvers = [...new Set(approvals.map((e) => e.by))];
+    const allApproved = bills.length > 0 && approvals.length === bills.length;
+    const lastApproval = approvals.map((e) => e.at).sort().at(-1);
+    const declaration = R.wrap(`I certify that the expenses listed above were incurred by me on the official business of Celeris Venture Systems, that none of them has been claimed before, and that the supporting documents in the annexure are genuine.`, 8.5, WIDTH);
+    room(34 + declaration.length * 12 + 36 + 38);
+    heading("Declaration");
+    declaration.forEach((line) => {
+        y -= 12;
+        R.draw(page, line, LEFT, y, { size: 8.5 });
+    });
+    y -= 36;
+    const sign = (x, label, name, note) => {
+        rule(page, y, { color: INK, thickness: 0.6, from: x, to: x + 200 });
+        R.draw(page, label.toUpperCase(), x, y - 12, { size: 7, color: GREY, tracking: 0.6 });
+        R.draw(page, name, x, y - 25, { size: 9.5, color: INK });
+        if (note)
+            R.draw(page, note, x, y - 37, { size: 7.5, color: GREY });
+    };
+    sign(LEFT, "Claimant", header.fullName, `Submitted through XPNS`);
+    sign(RIGHT - 200, "Approved by", approvers.join(", ") || header.reportingManager || "", allApproved && lastApproval
+        ? `All ${String(bills.length)} bills approved in XPNS, last on ${dayOnly(istTime(lastApproval))}`
+        : `${String(bills.length - approvals.length)} of ${String(bills.length)} bills awaiting approval`);
+    y -= 40;
+    // A pointer to the annexure, only if it fits: never a page for one line.
+    if (withReceipt && y - 22 >= BOTTOM) {
+        y -= 22;
+        R.draw(page, "The supporting documents follow in the annexure, one per page. The original files are also attached to this PDF.", LEFT, y, { size: 7.5, color: GREY });
+    }
+
+    // ---------- annexure: one supporting document per page ----------
+    const HEAD = 116;
+    const docHead = (target, b, index, pageNo, pageCount) => {
+        letterhead(target, "Annexure A: Supporting documents");
+        let top = TOP - 34;
+        const amount = rupees(b.line.amountPaise);
+        S.draw(target, S.clip(`Item ${String(index + 1)}. ${b.line.paidTo || "No payee"}`, 13, WIDTH - S.width(amount, 13) - 20), LEFT, top, { size: 13, color: INK });
+        S.draw(target, amount, RIGHT, top, { size: 13, color: INK, align: "right" });
+        top -= 16;
+        const facts = [longDate(b.line.billDate), CATEGORY_HEADERS[b.line.category] ?? b.line.category, `form ${MONTH_NAME[b.month - 1] ?? ""} row ${String(b.row)}`];
+        if (pageCount > 1)
+            facts.push(`page ${String(pageNo)} of ${String(pageCount)}`);
+        R.draw(target, facts.join("   |   "), LEFT, top, { size: 8.5, color: GREY });
+        top -= 13;
         const f = b.proof?.fingerprint;
-        text(target, `${longDate(b.line.billDate)}  -  ${CATEGORY_HEADERS[b.line.category] ?? b.line.category}${f ? `  -  file ${f.code}, uploaded ${f.uploadedAt} by ${f.uploadedBy}` : ""}`, MARGIN, top - 48, { size: 8.5, color: MUTED });
         const approved = [...b.events].reverse().find((e) => e.to === "approved");
         const paid = [...b.events].reverse().find((e) => e.to === "paid");
-        text(target, [approved ? `Approved ${istTime(approved.at)} by ${approved.by}` : "Not approved yet", paid ? `paid ${istTime(paid.at)}${paid.note ? ` (ref ${paid.note})` : ""}` : ""].filter(Boolean).join("  -  "), MARGIN, top - 61, { size: 8.5, color: MUTED });
-        let notice = b.proof?.checks?.get(b.line.id) ?? null;
-        if (f && !f.verified)
-            notice = { state: "mismatch", text: "This file changed after it was uploaded. Do not accept it as proof." };
-        if (notice) {
-            const look = LOOK[notice.state] ?? LOOK.unchecked;
-            target.drawRectangle({ x: MARGIN, y: top - 92, width: A4[0] - 2 * MARGIN, height: 22, color: look.fill });
-            text(target, wrapText(notice.text, bold, 9, A4[0] - 2 * MARGIN - 16)[0] ?? "", MARGIN + 8, top - 85, { size: 9, font: notice.state === "mismatch" ? bold : regular, color: look.ink });
-        }
+        const trail = [
+            f ? `File ID ${f.code}, uploaded ${f.uploadedAt} by ${f.uploadedBy}` : "",
+            approved ? `approved ${approved.at ? istTime(approved.at) : ""} by ${approved.by}` : "not yet approved",
+            paid ? `paid ${istTime(paid.at)}${paid.note ? ` (ref. ${paid.note})` : ""}` : "",
+        ].filter(Boolean).join("; ");
+        R.draw(target, R.clip(trail, 8, WIDTH), LEFT, top, { size: 8, color: GREY });
+        const v = verification(b);
+        const check = b.proof?.checks?.get(b.line.id);
+        const lines = [];
+        if (v.note || check?.text)
+            lines.push({ label: "Verification", text: v.note ?? check?.text ?? "", alert: v.issue });
         const risk = b.proof?.risk;
-        if (risk) {
-            const look = RISK[risk.level] ?? RISK.low;
-            target.drawRectangle({ x: MARGIN, y: top - 118, width: A4[0] - 2 * MARGIN, height: 22, color: look.fill });
-            text(target, wrapText(riskText(risk), bold, 9, A4[0] - 2 * MARGIN - 16)[0] ?? "", MARGIN + 8, top - 111, { size: 9, font: risk.level === "high" ? bold : regular, color: look.ink });
+        if (risk)
+            lines.push({ label: "Authenticity", text: riskText(risk), alert: risk.level !== "low" });
+        for (const l of lines) {
+            top -= 14;
+            S.draw(target, `${l.label}:`, LEFT, top, { size: 8, color: l.alert ? ALERT : INK });
+            R.draw(target, R.clip(l.text, 8, WIDTH - 70), LEFT + 66, top, { size: 8, color: l.alert ? ALERT : TEXT });
         }
-        target.drawLine({ start: { x: MARGIN, y: top - HEAD + 14 }, end: { x: A4[0] - MARGIN, y: top - HEAD + 14 }, thickness: 0.75, color: LINE });
+        rule(target, TOP - HEAD + 6, { color: HAIR });
     };
-    const area = { x: MARGIN, y: MARGIN, width: A4[0] - 2 * MARGIN, height: A4[1] - 2 * MARGIN - HEAD };
+    const area = { x: LEFT, y: BOTTOM, width: WIDTH, height: TOP - HEAD - 6 - BOTTOM };
     const fit = (w, h) => {
         const scale = Math.min(area.width / w, area.height / h, 1.5);
         return { width: w * scale, height: h * scale, x: area.x + (area.width - w * scale) / 2, y: area.y + area.height - h * scale };
@@ -200,10 +429,10 @@ export async function buildProofPdf(year, header, bills) {
                 const embedded = await pdf.embedPages(source.getPages());
                 embedded.forEach((ep, p) => {
                     const target = pdf.addPage(A4);
-                    billHead(target, b, index, p + 1, embedded.length);
+                    docHead(target, b, index, p + 1, embedded.length);
                     const box = fit(ep.width, ep.height);
                     target.drawPage(ep, box);
-                    target.drawRectangle({ ...box, borderColor: LINE, borderWidth: 0.75 });
+                    target.drawRectangle({ ...box, borderColor: HAIR, borderWidth: 0.6 });
                 });
                 continue;
             }
@@ -214,13 +443,13 @@ export async function buildProofPdf(year, header, bills) {
             : proof.pages ?? [];
         if (!pictures.length) {
             const target = pdf.addPage(A4);
-            billHead(target, b, index, 1, 1);
-            text(target, proof.note ?? "This bill could not be drawn. The original file is attached to this PDF.", MARGIN, area.y + area.height - 20, { size: 10, color: MUTED });
+            docHead(target, b, index, 1, 1);
+            R.draw(target, proof.note ?? "This document could not be drawn. The original file is attached to this PDF.", LEFT, area.y + area.height - 20, { size: 9.5, color: GREY });
             continue;
         }
         for (const [p, picture] of pictures.entries()) {
             const target = pdf.addPage(A4);
-            billHead(target, b, index, p + 1, pictures.length);
+            docHead(target, b, index, p + 1, pictures.length);
             let image;
             try {
                 image = picture.ext === "png" ? await pdf.embedPng(picture.data) : await pdf.embedJpg(picture.data);
@@ -231,16 +460,18 @@ export async function buildProofPdf(year, header, bills) {
             }
             const box = fit(image.width, image.height);
             target.drawImage(image, box);
-            target.drawRectangle({ ...box, borderColor: LINE, borderWidth: 0.75 });
+            target.drawRectangle({ ...box, borderColor: HAIR, borderWidth: 0.6 });
             if (proof.original && p === pictures.length - 1)
-                text(target, `The original ${proof.original.kind === "PDF" ? "PDF" : proof.original.kind.toLowerCase()} is attached to this PDF as ${name}.`, MARGIN, MARGIN - 18, { size: 8, color: MUTED });
+                R.draw(target, `The original ${proof.original.kind === "PDF" ? "PDF" : proof.original.kind.toLowerCase()} is attached to this PDF as ${name}.`, LEFT, BOTTOM - 12, { size: 7.5, color: GREY });
         }
     }
-    // Page numbers on every page.
+
+    // Footer on every page.
     const pages = pdf.getPages();
     pages.forEach((p, i) => {
-        const label = `${safe(header.fullName)}  -  ${String(year)}  -  page ${String(i + 1)} of ${String(pages.length)}`;
-        p.drawText(label, { x: A4[0] - MARGIN - regular.widthOfTextAtSize(label, 7.5), y: 18, size: 7.5, font: regular, color: MUTED });
+        rule(p, 38, { color: HAIR, thickness: 0.5 });
+        R.draw(p, `Expense Reimbursement Claim  |  ${header.fullName}  |  ${String(year)}`, LEFT, 26, { size: 7.5, color: GREY });
+        R.draw(p, `Page ${String(i + 1)} of ${String(pages.length)}`, RIGHT, 26, { size: 7.5, color: GREY, align: "right" });
     });
     return Buffer.from(await pdf.save());
 }

@@ -103,7 +103,7 @@ exportsRouter.get("/pdf", async (req, res) => {
     const content = await buildProofPdf(year, { fullName: owner.full_name, designation: owner.designation, reportingManager: owner.reporting_manager }, bills);
     res.set({
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="Reimbursement-bills-${filenamePart(owner.full_name)}-${year}.pdf"`,
+        "Content-Disposition": `attachment; filename="Expense-Claim-${filenamePart(owner.full_name)}-${year}.pdf"`,
         "Cache-Control": "private, no-store",
     });
     res.send(content);

@@ -66,7 +66,13 @@ export async function download(path, fallbackName) {
     const link = document.createElement("a");
     link.href = url;
     link.download = name;
+    link.rel = "noopener";
+    link.style.display = "none";
+    // In the page while clicked (Firefox needs that), and the file kept until the browser has
+    // started saving it: revoking at once makes Safari and Firefox drop the download.
+    document.body.append(link);
     link.click();
-    URL.revokeObjectURL(url);
+    link.remove();
+    window.setTimeout(() => { URL.revokeObjectURL(url); }, 60_000);
     return warnings;
 }

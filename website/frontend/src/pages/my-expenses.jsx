@@ -188,7 +188,7 @@ export default function MyExpensesPage() {
             const warnings = kind === "excel"
                 ? await download(`/exports/excel${query({ year })}`, `Reimbursement-${year}.xlsx`)
                 : kind === "pdf"
-                    ? await download(`/exports/pdf${query({ year })}`, `Reimbursement-bills-${year}.pdf`)
+                    ? await download(`/exports/pdf${query({ year })}`, `Expense-Claim-${year}.pdf`)
                     : await download(`/exports/json${query({ month })}`, `XPNS-expenses-${month}.json`);
             if (warnings.length)
                 setWarning(warnings.join(" "));
@@ -196,7 +196,7 @@ export default function MyExpensesPage() {
                 toast(kind === "excel"
                     ? "Excel downloaded, with every bill attached beside its month."
                     : kind === "pdf"
-                        ? "PDF downloaded, with a page for every bill."
+                        ? "Claim PDF downloaded: the statement, then every bill."
                         : "JSON downloaded.");
         }
         catch (err) {
@@ -324,8 +324,8 @@ export default function MyExpensesPage() {
                     </button>
                     <button role="menuitem" type="button" onClick={() => void runDownload("pdf")} className="flex w-full items-start justify-between gap-3 rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken">
                       <span>
-                        PDF with every bill
-                        <span className="block text-xs text-muted">To share or print: a page per bill</span>
+                        Claim PDF
+                        <span className="block text-xs text-muted">Statement with totals, then every bill</span>
                       </span>
                       <span className="font-mono text-xs leading-5 text-subtle">.pdf</span>
                     </button>
