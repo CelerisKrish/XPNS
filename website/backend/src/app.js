@@ -5,14 +5,31 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
 import { config } from "./config.js";
-import { requireUser } from "./middleware/auth.js";
+import { me, requireUser } from "./middleware/auth.js";
 import { errorHandler } from "./middleware/errors.js";
 import { sameOrigin } from "./middleware/same-origin.js";
 import { authRouter } from "./routes/auth.js";
 import { expensesRouter } from "./routes/expenses.js";
 import { exportsRouter } from "./routes/exports.js";
+import { notificationsRouter } from "./routes/notifications.js";
 import { tripsRouter } from "./routes/trips.js";
 import { usersRouter } from "./routes/users.js";
+import { subscribe } from "./services/live.js";
+/** Removes bill_authenticity from an expense, a list of them, or { expenses: [...] }. */
+function withoutRisk(body) {
+    const strip = (value) => {
+        if (Array.isArray(value))
+            return value.map(strip);
+        if (value && typeof value === "object" && "bill_authenticity" in value) {
+            const { bill_authenticity: _hidden, ...rest } = value;
+            return rest;
+        }
+        return value;
+    };
+    if (body && typeof body === "object" && !Array.isArray(body) && Array.isArray(body.expenses))
+        return { ...body, expenses: strip(body.expenses) };
+    return strip(body);
+}
 export function createApp() {
     const app = express();
     app.disable("x-powered-by");
@@ -39,8 +56,19 @@ export function createApp() {
     api.get("/health", (_req, res) => {
         res.json({ ok: true });
     });
+    // The fake-bill risk score is for the founder only: an employee never sees how their bill scored.
+    api.use((_req, res, next) => {
+        const json = res.json.bind(res);
+        res.json = (body) => json(res.locals.user?.role === "admin" ? body : withoutRisk(body));
+        next();
+    });
     api.use("/auth", authRouter);
+    // Live sync: one open stream per signed-in screen (see services/live.js).
+    api.get("/events", requireUser, (req, res) => {
+        subscribe(req, res, me(res));
+    });
     api.use("/users", requireUser, usersRouter);
+    api.use("/notifications", requireUser, notificationsRouter);
     api.use("/exports", requireUser, exportsRouter);
     api.use(requireUser, tripsRouter);
     api.use(requireUser, expensesRouter);

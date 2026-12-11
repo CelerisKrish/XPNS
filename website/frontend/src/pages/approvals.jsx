@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AdminOnly } from "@/components/admin-only";
 import { BillCheckLine } from "@/components/expense/bill-check";
+import { RiskLine } from "@/components/expense/bill-risk";
 import { ExpenseTable } from "@/components/expense/expense-table";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, Empty, PageHeader, Stat, StatRow, Tabs } from "@/components/ui/card";
@@ -118,8 +119,9 @@ function Approvals() {
           </Empty>) : (<ExpenseTable expenses={shown} showOwner showCheck actions={(e) => {
                 if (e.status !== "submitted")
                     return null;
-                // Approval locks the bill, so only a claim that matches its own bill is approved from the list.
-                if (!e.possible_duplicate_of && e.bill_check?.state === "match") {
+                // Approval locks the bill, so only a claim that matches its own bill, with no sign of
+                // a fake, is approved from the list; anything else is opened and looked at first.
+                if (!e.possible_duplicate_of && e.bill_check?.state === "match" && (e.bill_authenticity?.level ?? "low") === "low") {
                     return (<Button type="button" variant="secondary" className="h-9" busy={approving === e.id} onClick={() => { setConfirming(e); }}>
                       <CheckIcon /> Approve
                     </Button>);
@@ -145,6 +147,7 @@ function Approvals() {
               <Money value={confirming.amount_inr}/> · {formatDate(confirming.bill_date)}. Approving locks this bill and its file. You can reopen it with a reason until it is paid.
             </>} confirm="Approve" busy={approving === confirming.id} onConfirm={() => approve(confirming)} onClose={() => { setConfirming(null); }}>
           <BillCheckLine check={confirming.bill_check}/>
+          <RiskLine risk={confirming.bill_authenticity}/>
         </Dialog>) : null}
     </div>);
 }

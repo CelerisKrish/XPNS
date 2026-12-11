@@ -2,7 +2,9 @@
 import { db } from "../db/database.js";
 import { MONTH_NAME, monthRange } from "../lib/dates.js";
 import { microsToString, minorToString } from "../lib/money.js";
+import { assessFile, riskScore } from "./authenticity.js";
 import { checksForReceipts } from "./bill-check.js";
+import * as storage from "./storage.js";
 import { countRows } from "./excel/rows.js";
 export const ROW_LIMIT = 16; // bill rows per month in the company's form
 export const IN_EXCEL = ["approved", "paid"];
@@ -16,6 +18,31 @@ function parseExtraction(text) {
         return {};
     }
 }
+/**
+ * receipt id -> what its file says about where it came from. Bills uploaded before this check
+ * existed are judged once, from the stored file, and the result kept.
+ */
+async function authenticityOf(receipts) {
+    const out = new Map();
+    for (const r of receipts) {
+        let value;
+        try {
+            value = r.authenticity ? JSON.parse(r.authenticity) : null;
+        }
+        catch {
+            value = null;
+        }
+        if (!value) {
+            const data = await storage.read(r.storage_key).catch(() => null);
+            value = data ? await assessFile(data, { data, mime: r.mime }).catch(() => null) : null;
+            // Keeping the result only saves work next time; a failure here never breaks the answer.
+            if (value)
+                await db().updateTable("receipts").set({ authenticity: JSON.stringify(value) }).where("id", "=", r.id).execute().catch(() => undefined);
+        }
+        out.set(r.id, value);
+    }
+    return out;
+}
 export async function toOut(rows) {
     if (rows.length === 0)
         return [];
@@ -25,13 +52,14 @@ export async function toOut(rows) {
     const [users, trips, receipts] = await Promise.all([
         db().selectFrom("users").select(["id", "full_name"]).where("id", "in", userIds).execute(),
         tripIds.length ? db().selectFrom("trips").select(["id", "name"]).where("id", "in", tripIds).execute() : [],
-        receiptIds.length ? db().selectFrom("receipts").select(["id", "mime", "sha256"]).where("id", "in", receiptIds).execute() : [],
+        receiptIds.length ? db().selectFrom("receipts").select(["id", "mime", "sha256", "storage_key", "authenticity"]).where("id", "in", receiptIds).execute() : [],
     ]);
     const userName = new Map(users.map((u) => [u.id, u.full_name]));
     const tripName = new Map(trips.map((t) => [t.id, t.name]));
     const receiptMime = new Map(receipts.map((r) => [r.id, r.mime]));
     // The first 12 characters of the file's SHA-256: the same code printed on its proof card.
     const checks = await checksForReceipts(receiptIds);
+    const assessed = await authenticityOf(receipts);
     const receiptCode = new Map(receipts.map((r) => [r.id, r.sha256.slice(0, 12).toUpperCase().replace(/(.{4})(?=.)/g, "$1 ")]));
     return rows.map((e) => ({
         id: e.id,
@@ -63,6 +91,8 @@ export async function toOut(rows) {
         receipt_fingerprint: e.receipt_id === null ? null : (receiptCode.get(e.receipt_id) ?? null),
         // Does the claim match its own bill? { state: match | mismatch | unchecked, text }
         bill_check: e.receipt_id === null ? null : (checks.get(e.receipt_id) ?? null),
+        // Fake-bill risk, founder only (removed from employees' answers in app.js).
+        bill_authenticity: e.receipt_id === null ? null : riskScore(assessed.get(e.receipt_id) ?? null, { gstin: e.gstin, billDate: e.bill_date }),
         split_group: e.split_group,
         possible_duplicate_of: e.possible_duplicate_of,
         review_note: e.review_note,

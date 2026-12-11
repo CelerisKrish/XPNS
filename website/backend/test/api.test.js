@@ -199,6 +199,36 @@ describe("workflow", () => {
         await founder.post(`/api/expenses/${String(expense.id)}/paid`).send({ paid_at: TODAY, payment_reference: "UTR9" });
         expect((await founder.post(`/api/expenses/${String(expense.id)}/reopen`).send({ reason: "Too late now" })).status).toBe(409);
     });
+    it("scores every bill for fake risk, and shows the score to the founder only", async () => {
+        const ai = await sharp({ create: { width: 1024, height: 1024, channels: 3, background: "#f4f1ea" } })
+            .jpeg()
+            .withExif({ IFD0: { Software: "Midjourney" } })
+            .toBuffer();
+        const receiptId = await upload(asha, ai);
+        const created = (await create(asha, { receipt_id: receiptId, submit: true })).expenses[0];
+        // Asha's own answers never carry it.
+        expect(created).not.toHaveProperty("bill_authenticity");
+        expect((await asha.get(`/api/expenses/${String(created.id)}`)).body).not.toHaveProperty("bill_authenticity");
+        expect((await asha.get("/api/expenses")).body[0]).not.toHaveProperty("bill_authenticity");
+        expect(JSON.stringify((await asha.get("/api/exports/json")).body)).not.toContain("bill_authenticity");
+        // The founder sees it on the bill and in the queue.
+        const seen = (await founder.get(`/api/expenses/${String(created.id)}`)).body.bill_authenticity;
+        expect(seen).toMatchObject({ level: "high" });
+        expect(seen.percent).toBeGreaterThanOrEqual(95);
+        expect(seen.reasons[0].text).toContain("Midjourney");
+        const queue = (await founder.get("/api/expenses?status=submitted")).body;
+        expect(queue.find((e) => e.id === created.id)?.bill_authenticity?.level).toBe("high");
+        // A bill uploaded before the check existed is scored from its stored file the first time it is seen.
+        await db().updateTable("receipts").set({ authenticity: null }).where("id", "=", receiptId).execute();
+        expect((await founder.get(`/api/expenses/${String(created.id)}`)).body.bill_authenticity.percent).toBeGreaterThanOrEqual(95);
+        expect((await db().selectFrom("receipts").select("authenticity").where("id", "=", receiptId).executeTakeFirst())?.authenticity).toContain("Midjourney");
+        // Approved bills (locked) are scored too, and their file stays locked.
+        await founder.post(`/api/expenses/${String(created.id)}/review`).send({ action: "approve" });
+        await db().updateTable("receipts").set({ authenticity: null }).where("id", "=", receiptId).execute();
+        expect((await founder.get("/api/expenses")).status).toBe(200);
+        expect((await founder.get(`/api/expenses/${String(created.id)}`)).body.bill_authenticity.level).toBe("high");
+        await expect(db().updateTable("receipts").set({ sha256: "0".repeat(64) }).where("id", "=", receiptId).execute()).rejects.toThrow(/locked/);
+    });
     it("shows on every bill whether the claim matches the bill", async () => {
         const email = Buffer.from(`From: demo@xpns.test\r\nSubject: Bill\r\nContent-Type: text/plain\r\n\r\nMeru Cabs Pune\r\nDate: ${TODAY.split("-").reverse().join("/")}\r\nAirport drop  850\r\nTotal  850\r\n`);
         const receiptId = await upload(asha, email);

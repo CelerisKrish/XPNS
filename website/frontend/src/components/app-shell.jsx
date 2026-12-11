@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "./auth";
 import { Logo, LogoLoader } from "./brand/logo";
 import { CommandMenu, isTyping } from "./command-menu";
+import { NotificationBell } from "./notifications";
 import { Avatar } from "./ui/avatar";
 import { Kbd } from "./ui/button";
 import { ArrowRightIcon, ChevronDownIcon, ChevronRightIcon, HelpIcon, HomeIcon, InboxIcon, KeyIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
+import { useLiveSync } from "@/lib/live-sync";
 import { useApi } from "@/lib/use-api";
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
 function NavLink({ item, onNavigate }) {
@@ -121,6 +123,12 @@ export function AppShell({ children }) {
     // Same request as the Approvals page, so the two share one cached answer.
     const waiting = useApi(isAdmin ? "/expenses" : null).data?.filter((e) => e.status === "submitted").length ?? 0;
     const close = () => { setMenuOpen(false); };
+    // Live sync: bills sent, approved or paid elsewhere show up here at once.
+    useLiveSync(user?.onboarded ? user.id : null, user?.role);
+    // The founder sees how many bills wait even from another tab.
+    useEffect(() => {
+        document.title = isAdmin && waiting ? `(${String(waiting)}) XPNS` : "XPNS";
+    }, [isAdmin, waiting]);
     useEffect(() => {
         if (!loading && !user)
             void navigate("/login", { replace: true });
@@ -181,6 +189,7 @@ export function AppShell({ children }) {
             <Logo onDark/>
           </Link>
           <div className="flex gap-1.5">
+            <NotificationBell onDark/>
             <button type="button" aria-label="Search" onClick={() => { setPaletteOpen(true); }} className="flex size-10 items-center justify-center rounded-md text-white/75 hover:bg-white/[0.06]">
               <SearchIcon />
             </button>
@@ -215,6 +224,7 @@ export function AppShell({ children }) {
             <button type="button" aria-label="Search" onClick={() => { setPaletteOpen(true); }} className="flex size-10 items-center justify-center rounded-lg text-muted hover:bg-sunken hover:text-foreground lg:hidden">
               <SearchIcon />
             </button>
+            <NotificationBell />
             <Link to="/welcome" aria-label="How XPNS works" title="How XPNS works" className="flex size-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-sunken hover:text-foreground">
               <HelpIcon width={20} height={20}/>
             </Link>

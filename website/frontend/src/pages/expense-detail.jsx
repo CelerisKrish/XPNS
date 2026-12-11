@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useState } from "react";
 import { useUser } from "@/components/auth";
 import { BillCheckLine } from "@/components/expense/bill-check";
+import { RiskPanel } from "@/components/expense/bill-risk";
 import { CategorySelect } from "@/components/expense/category-select";
 import { ReceiptPreview } from "@/components/expense/receipt-preview";
 import { TripInput } from "@/components/expense/trip-input";
@@ -81,6 +82,7 @@ export default function ExpensePage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div>
           {isAdmin ? <BillCheckLine check={expense.bill_check}/> : null}
+          {isAdmin ? <RiskPanel risk={expense.bill_authenticity}/> : null}
           {expense.receipt_id ? (<ReceiptPreview src={`/api/receipts/${expense.receipt_id}/file`} mime={expense.receipt_mime ?? "image/jpeg"}/>) : (<Card className="p-6 text-sm text-muted">No bill attached.</Card>)}
           {expense.receipt_fingerprint ? <Fingerprint code={expense.receipt_fingerprint} locked={expense.status === "approved" || expense.status === "paid"}/> : null}
         </div>
@@ -140,6 +142,9 @@ export default function ExpensePage() {
                 </Button>) : null}
             </div>) : null}
 
+          {isAdmin && expense.status === "submitted" && expense.bill_authenticity?.level === "high" ? (<Notice tone="error">
+              Fake-bill risk {expense.bill_authenticity.percent}%: this file shows strong signs of being AI-made, generated or edited. Ask for the original bill before approving.
+            </Notice>) : null}
           {isAdmin && expense.status === "submitted" ? <ReviewPanel expense={expense} act={act}/> : null}
           {isAdmin && expense.status === "approved" ? <PaidPanel expense={expense} act={act}/> : null}
           {isAdmin && expense.status === "approved" ? <ReopenPanel expense={expense} act={act}/> : null}

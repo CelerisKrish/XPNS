@@ -21,6 +21,11 @@ const schema = z.object({
     GEMINI_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(200),
     FX_API_URL: z.url().default("https://api.frankfurter.dev/v1"),
     FRONTEND_DIST: z.string().default("../frontend/dist"),
+    // Push alerts while XPNS is closed. Keys are made on first start and kept in the database
+    // unless set here; the subject is the contact push services see (a mailto: or https: URL).
+    VAPID_PUBLIC_KEY: z.string().default(""),
+    VAPID_PRIVATE_KEY: z.string().default(""),
+    VAPID_SUBJECT: z.string().default("https://celerisventures.ai"),
 });
 let cached = null;
 export function config() {

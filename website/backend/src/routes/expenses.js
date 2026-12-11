@@ -16,6 +16,8 @@ import { findSimilar, receiptAlreadyUsed } from "../services/duplicates.js";
 import { countRows } from "../services/excel/rows.js";
 import { ROW_LIMIT, monthRowWarning, toBillLines, toOut } from "../services/expense-view.js";
 import { RateUnavailable, rateToInr } from "../services/fx.js";
+import { publishChange } from "../services/changes.js";
+import { assessFile } from "../services/authenticity.js";
 import { CloudUnavailable, cloudConfigured, extract, remainingToday } from "../services/gemini.js";
 import { extractReceipt } from "../services/ocr/extract.js";
 import { photoWarning } from "../services/bill-quality.js";
@@ -67,6 +69,12 @@ async function flagDuplicate(expense, exclude) {
     await db().updateTable("expenses").set({ possible_duplicate_of: other }).where("id", "=", expense.id).execute();
     return other !== null;
 }
+/** Pushes a bill change to every open screen allowed to see it; never fails the request. */
+function tell(kind, ids, actor, known = null) {
+    void publishChange(kind, ids, actor, known).catch((error) => {
+        console.error("Live sync could not announce a change:", error instanceof Error ? error.message : error);
+    });
+}
 async function submit(expense, user) {
     if (expense.receipt_id !== null) {
         const receipt = await db().selectFrom("receipts").select(["id", "sha256"]).where("id", "=", expense.receipt_id).executeTakeFirst();
@@ -96,9 +104,11 @@ expensesRouter.post("/receipts", upload.single("file"), async (req, res) => {
         throw new HttpError(415, "Upload a photo (JPG, PNG, WebP, HEIC), a PDF, a Word or Excel file, or an email (.eml).");
     const mime = kept.mime;
     const { key, sha256 } = await storage.save(kept.data, mime);
+    // Where the file came from (AI labels, editing apps, camera), judged on the bytes as uploaded.
+    const authenticity = await assessFile(file.buffer, kept).catch(() => null);
     const receipt = await db()
         .insertInto("receipts")
-        .values({ user_id: user.id, storage_key: key, mime, size_bytes: kept.data.length, sha256, created_at: nowISO() })
+        .values({ user_id: user.id, storage_key: key, mime, size_bytes: kept.data.length, sha256, created_at: nowISO(), authenticity: authenticity ? JSON.stringify(authenticity) : null })
         .returningAll()
         .executeTakeFirstOrThrow();
     const duplicate = await receiptAlreadyUsed(sha256, receipt.id);
@@ -252,6 +262,7 @@ expensesRouter.post("/expenses", async (req, res) => {
         warnings.push(rowWarning);
     const fresh = await db().selectFrom("expenses").selectAll().where("id", "in", ids).orderBy("id").execute();
     res.status(201).json({ expenses: await toOut(fresh), warnings });
+    tell(body.submit ? "submitted" : "created", ids, user);
 });
 expensesRouter.get("/expenses", async (req, res) => {
     const user = me(res);
@@ -376,6 +387,7 @@ expensesRouter.put("/expenses/:id", async (req, res) => {
     if (await flagDuplicate(updated, new Set([...siblings, expense.id])))
         warnings.push(DUPLICATE_NOTE);
     res.json({ expenses: [await one(expense.id)], warnings });
+    tell("updated", [expense.id], user);
 });
 expensesRouter.post("/expenses/:id/submit", async (req, res) => {
     const user = me(res);
@@ -385,6 +397,7 @@ expensesRouter.post("/expenses/:id/submit", async (req, res) => {
     await submit(expense, user);
     const warning = await monthRowWarning(user.id, expense.bill_date);
     res.json({ expenses: [await one(expense.id)], warnings: warning ? [warning] : [] });
+    tell("submitted", [expense.id], user);
 });
 expensesRouter.delete("/expenses/:id", async (req, res) => {
     const user = me(res);
@@ -408,6 +421,7 @@ expensesRouter.delete("/expenses/:id", async (req, res) => {
         }
     }
     res.status(204).end();
+    tell("deleted", [expense.id], user, [{ ...expense, full_name: user.full_name }]);
 });
 expensesRouter.post("/expenses/:id/review", requireAdmin, async (req, res) => {
     const admin = me(res);
@@ -418,6 +432,7 @@ expensesRouter.post("/expenses/:id/review", requireAdmin, async (req, res) => {
     const to = action === "approve" ? "approved" : action === "reject" ? "rejected" : "sent_back";
     await setStatus(expense, admin, to, note, { review_note: note, reviewed_at: nowISO() });
     res.json(await one(expense.id));
+    tell(to, [expense.id], admin);
 });
 /**
  * Reopens an approved bill that is not paid yet, so a mistake can be fixed. The reason is recorded
@@ -440,6 +455,7 @@ expensesRouter.post("/expenses/:id/reopen", requireAdmin, async (req, res) => {
         await trx.updateTable("expenses").set({ status: "submitted", reviewed_at: null, review_note: "", updated_at: now }).where("id", "=", expense.id).execute();
     });
     res.json(await one(expense.id));
+    tell("reopened", [expense.id], admin);
 });
 expensesRouter.post("/expenses/:id/paid", requireAdmin, async (req, res) => {
     const admin = me(res);
@@ -449,6 +465,7 @@ expensesRouter.post("/expenses/:id/paid", requireAdmin, async (req, res) => {
     const body = paidSchema.parse(req.body);
     await setStatus(expense, admin, "paid", body.payment_reference, { paid_at: body.paid_at, payment_reference: body.payment_reference });
     res.json(await one(expense.id));
+    tell("paid", [expense.id], admin);
 });
 expensesRouter.get("/expenses/:id/history", async (req, res) => {
     const expense = await getExpense(idParam.parse(req.params.id), me(res));

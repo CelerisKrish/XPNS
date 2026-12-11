@@ -44,7 +44,7 @@ async function loadClaim(user, query) {
         advances.set(month, (advances.get(month) ?? 0) + a.amount_paise);
     }
     // Every bill goes into the downloads as proof, as it was uploaded, with who approved it.
-    const proofs = await loadProofs(rows);
+    const proofs = await loadProofs(rows, { withRisk: isAdmin(user) });
     const history = await loadHistory(rows.map((r) => r.id));
     return { year, owner, rows, advances, proofs, history };
 }

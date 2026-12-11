@@ -22,6 +22,6 @@ export function BillCheckLine({ check }) {
     const look = LOOK[check.state] ?? LOOK.unchecked;
     return (<p className={`mb-3 rounded-lg border px-3.5 py-2.5 text-sm ${look.box}`}>
       <span className="font-semibold">{look.word}. </span>
-      {check.text.replace(/^(Matches the bill|Check this|Not checked automatically|Not checked):\s*/, "")}
+      {check.text.replace(/^(Matches the bill|Check this|Not checked automatically|Not checked):\s*/, "").replace(/^./, (c) => c.toUpperCase())}
     </p>);
 }

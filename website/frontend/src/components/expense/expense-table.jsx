@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { BillCheckWord } from "@/components/expense/bill-check";
+import { RiskWord } from "@/components/expense/bill-risk";
 import { StatusLabel } from "@/components/status-label";
 import { BriefcaseIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
@@ -60,6 +61,7 @@ export function ExpenseTable({ expenses, showOwner = false, showCheck = false, a
               <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                 <StatusLabel status={e.status}/>
                 {showCheck && e.bill_check ? <BillCheckWord check={e.bill_check}/> : null}
+                {showCheck && e.bill_authenticity ? (<span className="text-[12.5px] text-muted">Fake risk <RiskWord risk={e.bill_authenticity}/></span>) : null}
               </span>
               {actions ? actions(e) : null}
             </div>
@@ -76,6 +78,7 @@ export function ExpenseTable({ expenses, showOwner = false, showCheck = false, a
               <th className="px-4 py-3">Trip</th>
               <th className="px-4 py-3 text-right">Amount</th>
               {showCheck ? <th className="px-4 py-3" title="Does the claim match the bill?">Bill check</th> : null}
+              {showCheck ? <th className="px-4 py-3 text-right" title="How likely the bill file is AI-made, generated or edited">Fake risk</th> : null}
               <th className="px-4 py-3">Status</th>
               {actions ? <th className="px-4 py-3"/> : null}
             </tr>
@@ -106,6 +109,9 @@ export function ExpenseTable({ expenses, showOwner = false, showCheck = false, a
                 </td>
                 {showCheck ? (<td className="whitespace-nowrap px-4 py-4">
                     <BillCheckWord check={e.bill_check}/>
+                  </td>) : null}
+                {showCheck ? (<td className="whitespace-nowrap px-4 py-4 text-right">
+                    <RiskWord risk={e.bill_authenticity}/>
                   </td>) : null}
                 <td className="whitespace-nowrap px-4 py-4">
                   <StatusLabel status={e.status}/>

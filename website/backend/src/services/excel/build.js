@@ -148,6 +148,7 @@ function proofCards(rows, firstRow, proofs) {
                     : proof?.note ?? (proof?.more ? `${String(proof.more)} more page${proof.more === 1 ? "" : "s"}: open the original PDF below.` : null),
                 check: line.receiptId ? proof?.checks?.get(line.id) ?? null : null,
                 fingerprint: line.receiptId ? proof?.fingerprint ?? null : null,
+                risk: line.receiptId ? proof?.risk ?? null : null,
             });
         }
     });

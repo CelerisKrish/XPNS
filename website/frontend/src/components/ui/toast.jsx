@@ -14,12 +14,13 @@ const markColor = {
 export function ToastProvider({ children }) {
     const [toasts, setToasts] = useState([]);
     const next = useRef(1);
-    const show = useCallback((text, tone = "success") => {
+    /** action: { label, onClick } shows a button, and the toast stays a little longer. */
+    const show = useCallback((text, tone = "success", action = null) => {
         const id = next.current++;
-        setToasts((all) => [...all.slice(-2), { id, tone, text }]);
+        setToasts((all) => [...all.slice(-2), { id, tone, text, action }]);
         window.setTimeout(() => {
             setToasts((all) => all.filter((t) => t.id !== id));
-        }, tone === "error" ? 6000 : 3800);
+        }, tone === "error" || action ? 7000 : 3800);
     }, []);
     const value = useMemo(() => show, [show]);
     return (<ToastContext.Provider value={value}>
@@ -30,6 +31,12 @@ export function ToastProvider({ children }) {
               {mark[t.tone]}
             </svg>
             <span className="leading-snug">{t.text}</span>
+            {t.action ? (<button type="button" className="-my-0.5 shrink-0 rounded-md px-2 py-0.5 text-[13px] font-semibold text-[#8fd8ff] hover:bg-white/10" onClick={() => {
+                    setToasts((all) => all.filter((x) => x.id !== t.id));
+                    t.action.onClick();
+                }}>
+                {t.action.label}
+              </button>) : null}
           </div>))}
       </div>
     </ToastContext.Provider>);

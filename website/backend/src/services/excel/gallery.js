@@ -20,6 +20,17 @@ const DRAWING_TYPE = "application/vnd.openxmlformats-officedocument.drawing+xml"
 const NS_OLE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject";
 const NS_VML = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing";
 const ATTACHMENT_HEIGHT = 58;
+const RISK_LOOK = {
+    high: { fill: "FDECEC", line: "F2B8B5", color: "9B1C1C" },
+    medium: { fill: "FFF6E8", line: "F4D3A1", color: "8A4B08" },
+    low: { fill: "F4F6FA", line: "D5DCE6", color: "5B6B82" },
+};
+/** The founder's copy: how likely the bill file is AI-made, generated or edited, and why. */
+export function riskText(risk) {
+    return risk.level === "low"
+        ? `Fake-bill risk ${String(risk.percent)}%: no real signs of a fake.`
+        : `Fake-bill risk ${String(risk.percent)}%: ${risk.reasons[0]?.text ?? ""}`;
+}
 const CHECK_LOOK = {
     match: { fill: "EAF6EE", line: "B9DFC6", color: "1E6B3A" },
     mismatch: { fill: "FDECEC", line: "F2B8B5", color: "9B1C1C" },
@@ -148,6 +159,13 @@ export async function addGallery(book, sheet, { startCol, startRow, heading, sub
             const lines = Math.ceil(card.check.text.length / 58);
             const h = 24 + lines * 15;
             box(x, y, CARD, h, [paragraph(run(card.check.text, { size: 950, bold: card.check.state === "mismatch", color: look.color }))], { fill: look.fill, line: look.line, anchor: "ctr" });
+            y += h;
+        }
+        if (card.risk) {
+            const look = RISK_LOOK[card.risk.level] ?? RISK_LOOK.low;
+            const text = riskText(card.risk);
+            const h = 24 + Math.ceil(text.length / 58) * 15;
+            box(x, y, CARD, h, [paragraph(run(text, { size: 950, bold: card.risk.level === "high", color: look.color }))], { fill: look.fill, line: look.line, anchor: "ctr" });
             y += h;
         }
         for (const page of card.pages) {

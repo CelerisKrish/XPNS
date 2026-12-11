@@ -9,6 +9,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import sharp from "sharp";
 import { CATEGORY_HEADERS } from "../categories.js";
 import { MONTH_ABBR, MONTH_NAME } from "../lib/dates.js";
+import { riskText } from "./excel/gallery.js";
 import { istTime } from "./proof-pack.js";
 
 const A4 = [595.28, 841.89];
@@ -17,6 +18,11 @@ const NAVY = rgb(0.078, 0.188, 0.369);
 const INK = rgb(0.11, 0.153, 0.22);
 const MUTED = rgb(0.357, 0.42, 0.51);
 const LINE = rgb(0.835, 0.863, 0.902);
+const RISK = {
+    high: { fill: rgb(0.992, 0.925, 0.925), ink: rgb(0.608, 0.11, 0.11) },
+    medium: { fill: rgb(1, 0.965, 0.91), ink: rgb(0.54, 0.294, 0.031) },
+    low: { fill: rgb(0.957, 0.965, 0.98), ink: rgb(0.357, 0.42, 0.51) },
+};
 const LOOK = {
     match: { fill: rgb(0.918, 0.965, 0.933), ink: rgb(0.118, 0.42, 0.227) },
     mismatch: { fill: rgb(0.992, 0.925, 0.925), ink: rgb(0.608, 0.11, 0.11) },
@@ -83,7 +89,7 @@ export async function buildProofPdf(year, header, bills) {
     text(page, `Reporting manager: ${header.reportingManager || "-"}   |   Made by XPNS on ${istTime(new Date().toISOString())} IST`, MARGIN, (y -= 16), { size: 9, color: MUTED });
     const total = bills.reduce((s, b) => s + b.line.amountPaise, 0);
     const attached = bills.filter((b) => b.line.receiptId).length;
-    const flagged = bills.filter((b) => b.proof?.checks?.get(b.line.id)?.state === "mismatch" || (b.proof?.fingerprint && !b.proof.fingerprint.verified)).length;
+    const flagged = bills.filter((b) => b.proof?.checks?.get(b.line.id)?.state === "mismatch" || (b.proof?.fingerprint && !b.proof.fingerprint.verified) || (b.proof?.risk && b.proof.risk.level !== "low")).length;
     y -= 26;
     const stats = [["Bills", String(bills.length)], ["With a bill attached", String(attached)], ["Needs a look", String(flagged)], ["Total claimed", inr(total)]];
     stats.forEach(([label, value], i) => {
@@ -116,7 +122,8 @@ export async function buildProofPdf(year, header, bills) {
             tableHeader();
         }
         const check = b.line.receiptId ? b.proof?.checks?.get(b.line.id) : null;
-        const state = !b.line.receiptId ? "No bill" : !b.proof?.fingerprint ? "Missing" : !b.proof.fingerprint.verified ? "File changed" : check?.state === "match" ? "Matches" : check?.state === "mismatch" ? "Differs" : "Not checked";
+        const risky = b.proof?.risk && b.proof.risk.level !== "low" ? `, fake risk ${String(b.proof.risk.percent)}%` : "";
+        const state = (!b.line.receiptId ? "No bill" : !b.proof?.fingerprint ? "Missing" : !b.proof.fingerprint.verified ? "File changed" : check?.state === "match" ? "Matches" : check?.state === "mismatch" ? "Differs" : "Not checked") + risky;
         const cells = [String(i + 1), `${MONTH_ABBR[b.month - 1] ?? ""} / ${String(b.row)}`, longDate(b.line.billDate), b.line.paidTo, inr(b.line.amountPaise), state, b.proof?.fingerprint?.code ?? "-"];
         cols.forEach((c, j) => {
             let value = safe(cells[j]);
@@ -137,7 +144,7 @@ export async function buildProofPdf(year, header, bills) {
     }
 
     // ---------- one section per bill ----------
-    const HEAD = 118;
+    const HEAD = 142;
     const billHead = (target, b, index, pageNo, pageCount) => {
         const top = A4[1] - MARGIN;
         target.drawRectangle({ x: 0, y: A4[1] - 6, width: A4[0], height: 6, color: NAVY });
@@ -157,6 +164,12 @@ export async function buildProofPdf(year, header, bills) {
             const look = LOOK[notice.state] ?? LOOK.unchecked;
             target.drawRectangle({ x: MARGIN, y: top - 92, width: A4[0] - 2 * MARGIN, height: 22, color: look.fill });
             text(target, wrapText(notice.text, bold, 9, A4[0] - 2 * MARGIN - 16)[0] ?? "", MARGIN + 8, top - 85, { size: 9, font: notice.state === "mismatch" ? bold : regular, color: look.ink });
+        }
+        const risk = b.proof?.risk;
+        if (risk) {
+            const look = RISK[risk.level] ?? RISK.low;
+            target.drawRectangle({ x: MARGIN, y: top - 118, width: A4[0] - 2 * MARGIN, height: 22, color: look.fill });
+            text(target, wrapText(riskText(risk), bold, 9, A4[0] - 2 * MARGIN - 16)[0] ?? "", MARGIN + 8, top - 111, { size: 9, font: risk.level === "high" ? bold : regular, color: look.ink });
         }
         target.drawLine({ start: { x: MARGIN, y: top - HEAD + 14 }, end: { x: A4[0] - MARGIN, y: top - HEAD + 14 }, thickness: 0.75, color: LINE });
     };

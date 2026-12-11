@@ -1,10 +1,13 @@
 import { createContext, useCallback, useContext } from "react";
 import { api } from "@/lib/api";
+import { disablePush } from "@/lib/push";
 import { useApi } from "@/lib/use-api";
 const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
     const { data, isLoading } = useApi("/auth/me", { shouldRetryOnError: false });
     const signOut = useCallback(async () => {
+        // This device stops alerting the person who signs out (a shared phone or laptop).
+        await disablePush().catch(() => undefined);
         await api.post("/auth/logout").catch(() => undefined);
         window.location.replace("/login");
     }, []);

@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { db } from "../db/database.js";
 import { billPictures } from "./bill-proof.js";
+import { riskScore } from "./authenticity.js";
 import { compareWithBill, readBillText, storedReading } from "./bill-check.js";
 import * as storage from "./storage.js";
 
@@ -18,7 +19,10 @@ export const fingerprintCode = (sha256) => sha256.slice(0, 12).toUpperCase().rep
  * receipt id -> { data, mime, pages, more, note, original, fingerprint, checks }
  * where `checks` maps each expense id on that bill to { state, text }.
  */
-export async function loadProofs(rows) {
+/**
+ * withRisk: the founder's downloads also carry each bill's fake-bill risk; an employee's never do.
+ */
+export async function loadProofs(rows, { withRisk = false } = {}) {
     const proofs = new Map();
     const receiptIds = [...new Set(rows.map((r) => r.receipt_id).filter((id) => id !== null))];
     if (!receiptIds.length)
@@ -26,13 +30,13 @@ export async function loadProofs(rows) {
     const receipts = await db()
         .selectFrom("receipts")
         .innerJoin("users", "users.id", "receipts.user_id")
-        .select(["receipts.id", "receipts.storage_key", "receipts.mime", "receipts.sha256", "receipts.created_at", "users.full_name"])
+        .select(["receipts.id", "receipts.storage_key", "receipts.mime", "receipts.sha256", "receipts.created_at", "receipts.authenticity", "users.full_name"])
         .where("receipts.id", "in", receiptIds)
         .execute();
     // Every live line claimed on each bill (a bill split into rows is checked as a whole).
     const claimed = await db()
         .selectFrom("expenses")
-        .select(["id", "receipt_id", "bill_date", "currency", "amount_original_minor", "extraction", "status"])
+        .select(["id", "receipt_id", "bill_date", "currency", "amount_original_minor", "extraction", "status", "gstin"])
         .where("receipt_id", "in", receiptIds)
         .where("status", "not in", ["rejected"])
         .execute();
@@ -56,6 +60,15 @@ export async function loadProofs(rows) {
             lines: lines.length,
         };
         const check = compareWithBill(reading, claim);
+        let risk = null;
+        if (withRisk && receipt.authenticity) {
+            try {
+                risk = riskScore(JSON.parse(receipt.authenticity), { gstin: lines[0]?.gstin ?? "", billDate: claim.billDate });
+            }
+            catch {
+                risk = null;
+            }
+        }
         proofs.set(receipt.id, {
             ...pictures,
             data,
@@ -67,6 +80,7 @@ export async function loadProofs(rows) {
                 uploadedAt: istTime(receipt.created_at),
             },
             checks: new Map(lines.map((l) => [l.id, check])),
+            risk,
         });
     }
     return proofs;

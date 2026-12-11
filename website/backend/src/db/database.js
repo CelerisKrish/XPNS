@@ -8,6 +8,9 @@ import * as onboarding from "./migrations/002-onboarding.js";
 import * as tripText from "./migrations/003-trip-text.js";
 import * as lockApproved from "./migrations/004-lock-approved.js";
 import * as reopenApproved from "./migrations/005-reopen-approved.js";
+import * as billAuthenticity from "./migrations/006-bill-authenticity.js";
+import * as narrowReceiptLock from "./migrations/007-narrow-receipt-lock.js";
+import * as notifications from "./migrations/008-notifications.js";
 import { nodeSqliteDialect } from "./sqlite-dialect.js";
 // Migrations are listed in code (not read from disk) so they work the same from src/ and dist/.
 const migrations = {
@@ -16,6 +19,9 @@ const migrations = {
     "003-trip-text": tripText,
     "004-lock-approved": lockApproved,
     "005-reopen-approved": reopenApproved,
+    "006-bill-authenticity": billAuthenticity,
+    "007-narrow-receipt-lock": narrowReceiptLock,
+    "008-notifications": notifications,
 };
 const provider = { getMigrations: () => Promise.resolve(migrations) };
 let instance = null;

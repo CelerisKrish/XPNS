@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { Link } from "react-router";
 import { ChevronLeftIcon } from "@/components/ui/icons";
 export function Card({ children, className = "" }) {
@@ -63,6 +64,46 @@ export function IconTile({ icon: Icon, tone = "slate", size = 40 }) {
     </span>);
 }
 /** One figure in a row of figures: an icon tile, what it counts, the number and a short footnote. Pass `onClick` to make it select a view. */
+/**
+ * A figure that always stays inside its card: full size when it fits, scaled down just enough
+ * when it does not (a lakh-rupee total on a narrow card), re-checked as the card resizes or the
+ * number counts up.
+ */
+function FitValue({ children }) {
+    const box = useRef(null);
+    const text = useRef(null);
+    useLayoutEffect(() => {
+        const outer = box.current;
+        const inner = text.current;
+        if (!outer || !inner)
+            return;
+        const fit = () => {
+            inner.style.fontSize = "";
+            const room = outer.clientWidth;
+            const need = inner.scrollWidth;
+            if (need > room && room > 0) {
+                const base = parseFloat(getComputedStyle(inner).fontSize);
+                inner.style.fontSize = `${String(Math.max(11, Math.floor(base * (room / need) * 10) / 10))}px`;
+            }
+        };
+        fit();
+        // The card resizing, or the number itself growing (the display font arriving after the
+        // first paint makes it wider), both re-check the fit.
+        const watch = new ResizeObserver(fit);
+        watch.observe(outer);
+        watch.observe(inner);
+        void document.fonts?.ready.then(fit);
+        const changes = new MutationObserver(fit);
+        changes.observe(inner, { subtree: true, childList: true, characterData: true });
+        return () => {
+            watch.disconnect();
+            changes.disconnect();
+        };
+    }, []);
+    return (<span ref={box} className="block w-full min-w-0 overflow-hidden">
+      <span ref={text} className="inline-block whitespace-nowrap font-display text-[24px] font-bold leading-none tracking-[-0.03em] text-foreground sm:text-[28px]">{children}</span>
+    </span>);
+}
 export function Stat({ icon, tone = "slate", label, sub, value, detail, foot, active, onClick, }) {
     const body = (<>
       <span className="relative flex flex-col items-start gap-2.5 sm:flex-row sm:gap-3">
@@ -73,7 +114,7 @@ export function Stat({ icon, tone = "slate", label, sub, value, detail, foot, ac
         </span>
       </span>
       <span className="relative mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="font-display text-[24px] font-bold leading-none tracking-[-0.03em] text-foreground sm:text-[28px]">{value}</span>
+        <FitValue>{value}</FitValue>
         {detail ? <span className="text-[13px] text-muted tabular">{detail}</span> : null}
       </span>
       <span className="relative mt-4 flex items-end justify-between gap-3">
