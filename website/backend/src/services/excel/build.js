@@ -6,7 +6,7 @@ import { istTime } from "../proof-pack.js";
 import { addGallery, finishGalleries, galleryColumn } from "./gallery.js";
 import { addHistorySheet } from "./history-sheet.js";
 import { CapacityError, rowsForMonth } from "./rows.js";
-import { cellRef, dateSerial, Workbook } from "./xlsx.js";
+import { cellRef, dateSerial, splitRef, Workbook } from "./xlsx.js";
 export class TemplateError extends Error {
 }
 const MONTH_PREFIX = new Map(MONTH_ABBR.map((m, i) => [m.toLowerCase(), i + 1]));
@@ -93,8 +93,27 @@ function fillHeader(sheet, header, period, submitted) {
     if (periodLabel)
         sheet.write(valueRefAfter(sheet, periodLabel), period);
     const submittedLabel = labelCell(sheet, "date submitted");
-    if (submittedLabel)
-        writeDate(sheet, valueRefAfter(sheet, submittedLabel), submitted);
+    if (submittedLabel) {
+        const ref = valueRefAfter(sheet, submittedLabel);
+        writeDate(sheet, ref, submitted);
+        // The template wraps this cell, which hid the year on a second line ("11-Dec-").
+        sheet.mergeRight(ref, 2);
+    }
+}
+
+/**
+ * The template's totals ("INR 18,906.00" in bold 12 pt) are wider than its Total column, so Excel
+ * showed ##### instead of the subtotal and total. The column is widened to fit, and the cash
+ * advance cell, formatted in US dollars in the template, takes the subtotal's rupee format.
+ */
+function fitTotals(sheet, layout) {
+    sheet.widenColumn(layout.totalCol, 21);
+    if (!layout.advanceRef)
+        return;
+    const { row } = splitRef(layout.advanceRef);
+    const subtotal = sheet.read(cellRef(layout.totalCol, row - 1));
+    if (subtotal.formula !== null)
+        sheet.restyle(layout.advanceRef, subtotal.style);
 }
 function monthSheets(book) {
     const sheets = new Map();
@@ -254,6 +273,7 @@ export async function buildWorkbook(templatePath, year, header, lines, advancesB
             latestSubmission = submitted;
         const abbr = MONTH_ABBR[month - 1] ?? "";
         fillHeader(sheet, header, `1-${abbr}-${year} to ${daysInMonth(year, month)}-${abbr}-${year}`, submitted ?? null);
+        fitTotals(sheet, layout);
         sheet.clearCachedFormulaValues();
         if (history) {
             rows.forEach((row, offset) => {

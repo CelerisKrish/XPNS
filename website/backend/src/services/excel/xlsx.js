@@ -190,6 +190,57 @@ export class Sheet {
         }
         this.xml = this.xml.replace("</sheetData>", `${rowXml}</sheetData>`);
     }
+    /** Makes a column at least `width` characters wide, splitting a shared <col> range if needed. */
+    widenColumn(col, width) {
+        const ranges = [...this.xml.matchAll(/<col\b[^>]*\/>/g)];
+        for (const m of ranges) {
+            const min = Number(attr(` ${m[0]}`, "min"));
+            const max = Number(attr(` ${m[0]}`, "max"));
+            if (col < min || col > max)
+                continue;
+            const current = Number(attr(` ${m[0]}`, "width") ?? 0);
+            if (current >= width)
+                return;
+            const piece = (a, b, w) => m[0].replace(/\smin="\d+"/, ` min="${String(a)}"`).replace(/\smax="\d+"/, ` max="${String(b)}"`).replace(/\swidth="[^"]*"/, ` width="${String(w)}"`).replace(/(\scustomWidth="[^"]*")?\s*\/>$/, ' customWidth="1"/>');
+            const parts = [];
+            if (min < col)
+                parts.push(piece(min, col - 1, current));
+            parts.push(piece(col, col, width));
+            if (col < max)
+                parts.push(piece(col + 1, max, current));
+            this.xml = this.xml.replace(m[0], parts.join(""));
+            return;
+        }
+        const own = `<col min="${String(col)}" max="${String(col)}" width="${String(width)}" customWidth="1"/>`;
+        this.xml = /<cols>/.test(this.xml) ? this.xml.replace("</cols>", `${own}</cols>`) : this.xml.replace("<sheetData", `<cols>${own}</cols><sheetData`);
+    }
+    /** Gives a cell another style (by index), keeping its content. */
+    restyle(ref, style) {
+        const existing = this.cellXml(ref);
+        if (!existing)
+            return;
+        const attrs = / s="\d+"/.test(existing.attrs) ? existing.attrs.replace(/ s="\d+"/, ` s="${String(style)}"`) : `${existing.attrs} s="${String(style)}"`;
+        const { row } = splitRef(ref);
+        this.xml = this.xml.replace(ROW_RE(row), (rowXml) => rowXml.replace(existing.match, existing.match.replace(existing.attrs, attrs)));
+    }
+    /** Merges a cell with the `count` empty, unmerged cells to its right, so its text fits on one line. */
+    mergeRight(ref, count) {
+        const { col, row } = splitRef(ref);
+        const taken = this.mergedRanges().some((r) => row >= r.minRow && row <= r.maxRow && r.maxCol >= col && r.minCol <= col + count);
+        if (taken)
+            return false;
+        for (let c = col + 1; c <= col + count; c++) {
+            const info = this.read(cellRef(c, row));
+            if (info.value !== null || info.formula !== null)
+                return false;
+        }
+        const range = `<mergeCell ref="${ref}:${cellRef(col + count, row)}"/>`;
+        if (/<mergeCells\b/.test(this.xml))
+            this.xml = this.xml.replace(/<mergeCells\b[^>]*count="(\d+)"[^>]*>/, (open, n) => open.replace(`count="${n}"`, `count="${String(Number(n) + 1)}"`)).replace("</mergeCells>", `${range}</mergeCells>`);
+        else
+            this.xml = this.xml.replace("</sheetData>", `</sheetData><mergeCells count="1">${range}</mergeCells>`);
+        return true;
+    }
     /** Drops cached formula results so no viewer shows stale totals; Excel recalculates on open. */
     clearCachedFormulaValues() {
         this.xml = this.xml.replace(/(<c\b[^>]*>)(<f\b[^>]*?(?:\/>|>[\s\S]*?<\/f>))<v>[\s\S]*?<\/v>/g, "$1$2");
