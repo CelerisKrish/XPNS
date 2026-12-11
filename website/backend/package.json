@@ -11,7 +11,8 @@
     "start": "node --env-file-if-exists=.env src/server.js",
     "lint": "eslint .",
     "test": "vitest run",
-    "create-admin": "node --env-file-if-exists=.env src/cli/create-admin.js"
+    "create-admin": "node --env-file-if-exists=.env src/cli/create-admin.js",
+    "seed:team": "node --env-file-if-exists=.env src/cli/seed-team.js"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.3.1",

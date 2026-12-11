@@ -52,7 +52,11 @@ npm install
 npm run dev                                           # http://localhost:5173, /api is proxied to :4000
 ```
 
-Accounts are issued by a founder on the People page; there is no sign-up. Each person has a monthly budget
+Test accounts (the same on every laptop): run `npm run seed:team` in `website/backend`. Founders (Heramb, Nilesh, Dipti,
+Chaitnya) sign in as `name@founder.test` / `founder-test`; employees (Khuzaima, Siddhi, Sara, Arnav, Precious, Hitesh)
+as `name@employee.test` / `employee-test`. These passwords are public, so the script refuses to run in production.
+
+Other accounts are issued by a founder on the People page; there is no sign-up. Each person has a monthly budget
 (₹4,000 for employees, ₹5,000 for founders by default) that a founder can change there.
 
 On a new install, create the first founder account (it asks for the password without echoing it):
