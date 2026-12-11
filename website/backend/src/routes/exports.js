@@ -64,9 +64,9 @@ async function loadClaim(user, query) {
     return { year, month, period, owner, rows, advances, proofs, history };
 }
 exportsRouter.get("/excel", async (req, res) => {
-    const { year, period, owner, rows, advances, proofs, history } = await loadClaim(me(res), req.query);
+    const { year, month, period, owner, rows, advances, proofs, history } = await loadClaim(me(res), req.query);
     try {
-        const result = await buildWorkbook(config().resolve(config().TEMPLATE_PATH), year, { fullName: owner.full_name, designation: owner.designation, reportingManager: owner.reporting_manager }, await toBillLines(rows), advances, proofs, history);
+        const result = await buildWorkbook(config().resolve(config().TEMPLATE_PATH), year, { fullName: owner.full_name, designation: owner.designation, reportingManager: owner.reporting_manager }, await toBillLines(rows), advances, proofs, history, { onlyMonth: month });
         res.set({
             "Content-Type": XLSX,
             "Content-Disposition": `attachment; filename="Reimbursement-${filenamePart(owner.full_name)}-${period}.xlsx"`,
@@ -162,6 +162,8 @@ exportsRouter.get("/json", async (req, res) => {
         "Content-Disposition": `attachment; filename="XPNS-expenses-${periodLabel(f)}.json"`,
         "Cache-Control": "private, no-store",
     });
+    // People open this file to read it, so it is laid out one field per line, not as one long line.
+    res.locals.readable = true;
     res.json({
         generated_at: nowISO(),
         generated_by: user.email,

@@ -82,6 +82,15 @@ describe("workbook", () => {
         expect(book.sheet("Jan 2026")).toBeUndefined();
         expect(book.sheet("Consolidated")?.read("E9").formula).toBe("+'Jan 2027'!F25");
     });
+    it("names the month, not the year, on the Consolidated sheet of a one-month claim", async () => {
+        const periodOf = async (options) => {
+            const result = await buildWorkbook(TEMPLATE, 2026, HEADER, [line(5, "Hotel Saffron", "hotel", 4720, "2 nights")], new Map(), null, null, options);
+            const sheet = (await Workbook.load(result.content)).sheet("Consolidated");
+            return [...(sheet?.cells(1, 6) ?? [])].map((c) => c.value).find((v) => typeof v === "string" && / to \d/.test(v));
+        };
+        expect(await periodOf({ onlyMonth: 1 })).toBe("1-Jan-2026 to 31-Jan-2026");
+        expect(await periodOf()).toBe("1-Jan-2026 to 31-Dec-2026");
+    });
 });
 describe("proof of each bill", () => {
     it("puts every bill beside its month's form, as uploaded", async () => {

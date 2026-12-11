@@ -59,7 +59,14 @@ export function createApp() {
     // The fake-bill risk score is for the founder only: an employee never sees how their bill scored.
     api.use((_req, res, next) => {
         const json = res.json.bind(res);
-        res.json = (body) => json(res.locals.user?.role === "admin" ? body : withoutRisk(body));
+        res.json = (body) => {
+            const safe = res.locals.user?.role === "admin" ? body : withoutRisk(body);
+            // A download people open themselves (res.locals.readable) is indented, one field per line.
+            if (!res.locals.readable)
+                return json(safe);
+            res.type("application/json; charset=utf-8");
+            return res.send(`${JSON.stringify(safe, null, 2)}\n`);
+        };
         next();
     });
     api.use("/auth", authRouter);

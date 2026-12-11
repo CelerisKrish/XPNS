@@ -39,7 +39,27 @@ async function getExpense(id, user) {
     if (!expense)
         throw notFound("Expense not found.");
     ensureCanView(user, expense.user_id);
+    // Someone else's draft is not sent yet: it stays private even from the founder, as in every list.
+    if (expense.status === "draft" && expense.user_id !== user.id)
+        throw notFound("Expense not found.");
     return expense;
+}
+/**
+ * A bill file another person may see: the founder sees it once it belongs to a sent bill, never
+ * while it is only on a draft or not used at all yet.
+ */
+async function ensureCanViewReceipt(user, receipt) {
+    ensureCanView(user, receipt.user_id);
+    if (receipt.user_id === user.id)
+        return;
+    const sent = await db()
+        .selectFrom("expenses")
+        .select("id")
+        .where("receipt_id", "=", receipt.id)
+        .where("status", "!=", "draft")
+        .executeTakeFirst();
+    if (!sent)
+        throw notFound();
 }
 async function one(id) {
     const row = await db().selectFrom("expenses").selectAll().where("id", "=", id).executeTakeFirstOrThrow();
@@ -181,7 +201,7 @@ expensesRouter.get("/receipts/:id/file", async (req, res) => {
     const receipt = await db().selectFrom("receipts").selectAll().where("id", "=", idParam.parse(req.params.id)).executeTakeFirst();
     if (!receipt)
         throw notFound();
-    ensureCanView(me(res), receipt.user_id);
+    await ensureCanViewReceipt(me(res), receipt);
     res.set({ "Content-Type": receipt.mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
     // Word, Excel and email files download instead of opening in the browser.
     if (TEXT_DOCUMENTS.includes(receipt.mime))
@@ -193,7 +213,7 @@ expensesRouter.get("/receipts/:id/preview", async (req, res) => {
     const receipt = await db().selectFrom("receipts").selectAll().where("id", "=", idParam.parse(req.params.id)).executeTakeFirst();
     if (!receipt)
         throw notFound();
-    ensureCanView(me(res), receipt.user_id);
+    await ensureCanViewReceipt(me(res), receipt);
     const first = (await billPictures(await storage.read(receipt.storage_key), receipt.mime)).pages[0];
     if (!first)
         throw notFound("This bill has no picture to show.");

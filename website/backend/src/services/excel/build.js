@@ -204,7 +204,8 @@ function historyEntry(month, year, row, line, proof, events) {
  * `history` (optional): expense id -> status events. When given, an "Approvals" sheet lists
  * who submitted, approved and paid each bill.
  */
-export async function buildWorkbook(templatePath, year, header, lines, advancesByMonth, proofs = null, history = null) {
+/** onlyMonth (1-12): a one-month claim, so the Consolidated sheet names that month, not the year. */
+export async function buildWorkbook(templatePath, year, header, lines, advancesByMonth, proofs = null, history = null, { onlyMonth = null } = {}) {
     let data;
     try {
         data = await fs.readFile(templatePath);
@@ -295,7 +296,9 @@ export async function buildWorkbook(templatePath, year, header, lines, advancesB
     for (const sheet of book.sheets) {
         if ([...sheets.values()].includes(sheet) || !sheet.name.trim().toLowerCase().startsWith("consolidated"))
             continue;
-        fillHeader(sheet, header, `1-Jan-${year} to 31-Dec-${year}`, latestSubmission);
+        const abbr = onlyMonth ? (MONTH_ABBR[onlyMonth - 1] ?? "") : null;
+        const period = abbr ? `1-${abbr}-${year} to ${daysInMonth(year, onlyMonth)}-${abbr}-${year}` : `1-Jan-${year} to 31-Dec-${year}`;
+        fillHeader(sheet, header, period, latestSubmission);
         sheet.clearCachedFormulaValues();
     }
     if (history) {

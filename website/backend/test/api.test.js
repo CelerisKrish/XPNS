@@ -87,9 +87,34 @@ describe("privacy", () => {
         expect(file.status).toBe(200);
         expect(file.headers["cache-control"]).toContain("no-store");
     });
+    it("downloads JSON laid out one field per line, so people can read it", async () => {
+        await create(asha, { submit: true, paid_to: "Readable Cafe" });
+        const res = await founder.get("/api/exports/json").buffer(true).parse(binary);
+        const text = res.body.toString("utf8");
+        expect(res.headers["content-type"]).toMatch(/application\/json/);
+        expect(res.headers["content-disposition"]).toContain("attachment");
+        expect(text.split("\n").length).toBeGreaterThan(20);
+        expect(text).toContain('\n  "expenses": [\n');
+        expect(JSON.parse(text).expenses[0].paid_to).toBe("Readable Cafe");
+    });
     it("hides drafts from the founder's queue", async () => {
         await create(asha);
         expect((await founder.get("/api/expenses")).body).toEqual([]);
+    });
+    it("keeps someone else's draft and its bill private even by direct link, until it is sent", async () => {
+        const receiptId = await upload(asha);
+        const draft = (await create(asha, { receipt_id: receiptId })).expenses[0];
+        const id = String(draft.id);
+        expect((await founder.get(`/api/expenses/${id}`)).status).toBe(404);
+        expect((await founder.get(`/api/receipts/${String(receiptId)}/file`)).status).toBe(404);
+        expect((await founder.get(`/api/receipts/${String(receiptId)}/preview`)).status).toBe(404);
+        // Asha still sees her own draft and its bill.
+        expect((await asha.get(`/api/expenses/${id}`)).status).toBe(200);
+        expect((await asha.get(`/api/receipts/${String(receiptId)}/file`)).status).toBe(200);
+        // Once sent, the founder sees both.
+        expect((await asha.post(`/api/expenses/${id}/submit`)).status).toBe(200);
+        expect((await founder.get(`/api/expenses/${id}`)).status).toBe(200);
+        expect((await founder.get(`/api/receipts/${String(receiptId)}/file`)).status).toBe(200);
     });
 });
 describe("workflow", () => {
