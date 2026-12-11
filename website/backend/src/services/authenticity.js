@@ -12,6 +12,7 @@
 import { PDFDocument } from "pdf-lib";
 import JSZip from "jszip";
 import sharp from "sharp";
+import { findGeminiMark, hasGeminiMark } from "./ai-mark.js";
 import { gstinIsValid } from "./checks.js";
 
 /** AI image and text tools, as they name themselves in file metadata. */
@@ -200,6 +201,9 @@ async function officeSigns(raw) {
  * Judges one uploaded file. raw: the bytes exactly as uploaded (labels survive here even when the
  * kept copy was converted); kept: { data, mime } as stored.
  */
+/** Bumped when the checks change, so bills judged by older checks are judged again. */
+export const ASSESSMENT_VERSION = 2;
+
 export async function assessFile(raw, kept) {
     // The uploaded bytes are judged when they are the bill itself (an iPhone photo before it was
     // converted keeps its camera details); for an email or a Word file holding a photo, the bill
@@ -207,15 +211,20 @@ export async function assessFile(raw, kept) {
     const heic = /^ftyp(heic|heix|hevc|mif1|msf1)/.test(raw.subarray(4, 12).toString("latin1"));
     const source = kept.data.equals(raw) || heic ? raw : kept.data;
     let found;
-    if (kept.mime.startsWith("image/"))
+    if (kept.mime.startsWith("image/")) {
         found = await photoSigns(source, heic ? source : kept.data);
+        // Gemini's visible sparkle is part of the picture, so it survives screenshots and
+        // re-saving that strip every file label.
+        if (hasGeminiMark(await findGeminiMark(kept.data).catch(() => null)))
+            found.signs.unshift(sign(0.9, "The picture carries Gemini's visible AI mark: the four-point sparkle Google draws in the bottom-right corner of pictures it makes.", "ai-mark"));
+    }
     else if (kept.mime === "application/pdf")
         found = await pdfSigns(kept.data);
     else if (kept.mime.includes("officedocument"))
         found = await officeSigns(kept.data);
     else
         found = { signs: [], camera: false, created: null };
-    return { version: 1, ...found };
+    return { version: ASSESSMENT_VERSION, ...found };
 }
 
 /**
@@ -237,7 +246,8 @@ export function riskScore(assessment, claim = {}) {
     for (const s of signs)
         clean *= 1 - s.weight;
     let risk = 1 - clean;
-    const labelled = signs.some((s) => s.weight >= 0.95);
+    // An AI label or the visible AI mark outweighs camera details (a photo of an AI picture).
+    const labelled = signs.some((s) => s.weight >= 0.95 || s.kind === "ai-mark");
     if (assessment.camera && !labelled)
         risk *= 0.5;
     const percent = Math.max(1, Math.min(99, Math.round(risk * 100)));

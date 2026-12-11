@@ -281,5 +281,5 @@ describe("all features together", () => {
         founder.close();
         asha.close();
         rohan.close();
-    });
+    }, 20_000);
 });

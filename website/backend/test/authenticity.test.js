@@ -113,3 +113,64 @@ describe("fake-bill risk from a PDF's own details", () => {
         expect(risk.reasons[0].text).toContain("typed in Microsoft");
     });
 });
+
+/**
+ * A photo-like picture: a receipt (light paper) on a textured dark table, with the bottom-right
+ * corner showing table. Optionally with Gemini's sparkle drawn the way Gemini draws it (a four-point
+ * astroid, about a third white, 5.6% of the width, twice its size in from the right and bottom),
+ * or with a soft round patch of light in the same place.
+ */
+async function tablePhoto({ mark = false, glow = false, width = 864, height = 1152, seed = 7 } = {}) {
+    const px = Buffer.alloc(width * height * 3);
+    let state = seed;
+    const noise = () => ((state = (state * 1103515245 + 12345) % 2147483648) / 2147483648) - 0.5;
+    const s = Math.round(width * 0.0556);
+    const cx = width - 2 * s - s / 2;
+    const cy = height - 2 * s - s / 2;
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const paper = x > width * 0.12 && x < width * 0.68 && y > height * 0.08 && y < height * 0.8;
+            // Wood: dark brown with grain along x and grainy noise.
+            let v = paper ? 235 + noise() * 10 : 55 + 14 * Math.sin(y / 7 + Math.sin(x / 40)) + noise() * 18;
+            if (glow) {
+                const d = Math.hypot(x - cx, y - cy) / s;
+                v += 60 * Math.exp(-d * d * 2);
+            }
+            if (mark) {
+                const u = Math.abs((x + 0.5 - cx) / (s / 2));
+                const w = Math.abs((y + 0.5 - cy) / (s / 2));
+                if (u ** (2 / 3) + w ** (2 / 3) <= 1)
+                    v = 0.33 * 255 + 0.67 * v;
+            }
+            const i = (y * width + x) * 3;
+            px[i] = Math.max(0, Math.min(255, v + 18));
+            px[i + 1] = Math.max(0, Math.min(255, v));
+            px[i + 2] = Math.max(0, Math.min(255, v - 12));
+        }
+    }
+    return sharp(px, { raw: { width, height, channels: 3 } }).jpeg({ quality: 88 }).toBuffer();
+}
+
+describe("Gemini's visible AI mark", () => {
+    it("finds the sparkle on a picture with no labels at all, and calls the bill high risk", async () => {
+        const risk = await judge(await tablePhoto({ mark: true }), "image/jpeg");
+        expect(risk.level).toBe("high");
+        expect(risk.percent).toBeGreaterThanOrEqual(85);
+        expect(risk.reasons[0].text).toContain("Gemini's visible AI mark");
+    });
+    it("still finds it after the picture is shrunk and re-saved (a screenshot or WhatsApp copy)", async () => {
+        const copy = await sharp(await tablePhoto({ mark: true })).resize({ width: 540 }).jpeg({ quality: 70 }).toBuffer();
+        expect((await judge(copy, "image/jpeg")).reasons[0].text).toContain("Gemini's visible AI mark");
+    });
+    it("does not mistake the same photo without the mark, or a soft patch of light, for it", async () => {
+        for (const data of [await tablePhoto(), await tablePhoto({ glow: true }), await tablePhoto({ seed: 99 })]) {
+            const risk = await judge(data, "image/jpeg");
+            expect(risk.reasons.map((r) => r.text).join(" ")).not.toContain("Gemini");
+            expect(risk.level).toBe("low");
+        }
+    });
+    it("keeps the mark decisive even when the picture has real camera details", async () => {
+        const photo = await sharp(await tablePhoto({ mark: true })).withExif({ IFD0: { Make: "Apple", Model: "iPhone 15" }, IFD2: { ExposureTime: "1/60", ISOSpeedRatings: "100", DateTimeOriginal: "2026:12:08 09:12:00" } }).jpeg().toBuffer();
+        expect((await judge(photo, "image/jpeg")).level).toBe("high");
+    });
+});
