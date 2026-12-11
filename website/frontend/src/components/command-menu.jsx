@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useAuth } from "./auth";
 import { Kbd } from "./ui/button";
-import { ArrowRightIcon, InboxIcon, KeyIcon, LogoutIcon, PlusIcon, ReceiptIcon, SearchIcon, UsersIcon, } from "./ui/icons";
+import { ArrowRightIcon, ChartIcon, InboxIcon, KeyIcon, LogoutIcon, PlusIcon, ReceiptIcon, SearchIcon, UsersIcon, } from "./ui/icons";
 import { formatDate, formatINR } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 /** True while the person is typing somewhere, so single-key shortcuts stay out of the way. */
@@ -27,7 +27,8 @@ function Palette({ onClose }) {
         };
         const list = [
             { id: "new", label: "Add a bill", hint: "N", group: "Actions", icon: PlusIcon, run: go("/expenses/new") },
-            { id: "home", label: "My expenses", group: "Go to", icon: ReceiptIcon, run: go("/") },
+            { id: "home", label: "My expenses", group: "Go to", icon: ChartIcon, run: go("/") },
+            { id: "bills", label: "Bills", group: "Go to", icon: ReceiptIcon, run: go("/bills") },
         ];
         if (user?.role === "admin") {
             list.push({ id: "approvals", label: "Approvals", group: "Go to", icon: InboxIcon, run: go("/admin") }, { id: "insights", label: "Insights & GST report", group: "Go to", icon: ReceiptIcon, run: go("/admin/insights") }, { id: "people", label: "People", group: "Go to", icon: UsersIcon, run: go("/admin/people") });

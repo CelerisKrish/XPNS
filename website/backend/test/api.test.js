@@ -357,3 +357,44 @@ describe("duplicates and uploads", () => {
         expect(mine.filter((e) => e.status === "submitted").length).toBe(13);
     });
 });
+
+describe("the Bills page", () => {
+    it("never shows another person's drafts to the founder, even filtered to that person", async () => {
+        const draft = await create(asha, { paid_to: "Asha Draft Cafe" });
+        await create(asha, { paid_to: "Asha Sent Cafe", submit: true });
+        const ashaId = draft.expenses[0].user_id;
+        const filtered = (await founder.get(`/api/expenses?user_id=${String(ashaId)}`)).body;
+        expect(filtered.map((e) => e.paid_to)).toEqual(["Asha Sent Cafe"]);
+        const csv = (await founder.get(`/api/exports/csv?user_id=${String(ashaId)}`)).text;
+        expect(csv).toContain("Asha Sent Cafe");
+        expect(csv).not.toContain("Asha Draft Cafe");
+        // Asha still sees her own draft.
+        expect((await asha.get("/api/exports/csv")).text).toContain("Asha Draft Cafe");
+    });
+
+    it("downloads the bills shown as a CSV table, with the risk only in the founder's copy", async () => {
+        await create(asha, { paid_to: "Vaishali, \"Pune\"", submit: true });
+        const month = TODAY.slice(0, 7);
+        const founderCsv = await founder.get(`/api/exports/csv?month=${month}`);
+        expect(founderCsv.status).toBe(200);
+        expect(founderCsv.headers["content-type"]).toContain("text/csv");
+        expect(founderCsv.headers["content-disposition"]).toMatch(/XPNS-bills-[A-Z][a-z]{2}-\d{4}\.csv/);
+        const [header, row] = founderCsv.text.replace(/^\uFEFF/, "").split("\r\n");
+        expect(header).toContain("Fake-bill risk %");
+        expect(row).toContain("\"Vaishali, \"\"Pune\"\"\"");
+        expect(row).toContain("Asha Verma");
+        const ashaCsv = (await asha.get(`/api/exports/csv?month=${month}`)).text;
+        expect(ashaCsv).not.toContain("Fake-bill risk");
+        // Another month holds nothing.
+        expect((await founder.get("/api/exports/csv?month=2001-01")).text.replace(/^\uFEFF/, "").trim().split("\r\n")).toHaveLength(1);
+    });
+
+    it("downloads one month of the company form", async () => {
+        const month = TODAY.slice(0, 7);
+        const excel = await asha.get(`/api/exports/excel?month=${month}`).buffer(true).parse(binary);
+        expect(excel.status).toBe(200);
+        expect(excel.headers["content-disposition"]).toMatch(/Reimbursement-Asha-Verma-[A-Z][a-z]{2}-\d{4}\.xlsx/);
+        expect((await asha.get("/api/exports/excel?month=2026-13")).status).toBe(422);
+        expect((await asha.get(`/api/exports/excel?year=1999&month=${month}`)).status).toBe(422);
+    });
+});

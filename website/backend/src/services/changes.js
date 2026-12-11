@@ -30,17 +30,28 @@ async function notesFor(kind, rows, actor) {
         const founders = await db().selectFrom("users").select("id").where("role", "=", "admin").where("is_active", "=", 1).where("id", "!=", actor.id).execute();
         if (!founders.length)
             return [];
-        const [view] = await toOut([first]);
+        // The bill's checks make the note more useful, but a check that fails must never cost the
+        // founder the note itself: without them it still says who sent what.
+        const [view] = await toOut([first]).catch((error) => {
+            console.error("Bill checks for the founder's note failed:", error instanceof Error ? error.message : error);
+            return [null];
+        });
         const parts = [bill];
         if (view?.bill_check)
             parts.push({ match: "matches the bill", mismatch: "differs from the bill", unchecked: "not checked against the bill" }[view.bill_check.state] ?? "");
         const risk = view?.bill_authenticity;
-        if (risk && risk.level !== "low")
+        // The file itself says AI made (or changed) it: the note says so first, in its title.
+        const ai = risk?.ai ?? null;
+        if (ai)
+            parts.push(`${ai.verdict === "generated" ? "AI-generated" : "edited with AI"}${ai.tool ? ` (${ai.tool})` : ""}: ${ai.evidence}`);
+        else if (risk && risk.level !== "low")
             parts.push(`fake-bill risk ${String(risk.percent)}%`);
         if (view?.possible_duplicate_of)
             parts.push("possible duplicate");
-        const tone = risk?.level === "high" || view?.bill_check?.state === "mismatch" || view?.possible_duplicate_of ? "warning" : "info";
-        const title = `New bill from ${first.full_name}`;
+        const tone = ai ? "error" : risk?.level === "high" || view?.bill_check?.state === "mismatch" || view?.possible_duplicate_of ? "warning" : "info";
+        const title = ai
+            ? `${ai.verdict === "generated" ? "AI-generated bill" : "AI-edited bill"} from ${first.full_name}`
+            : `New bill from ${first.full_name}`;
         return founders.map((f) => ({ user_id: f.id, title, body: parts.filter(Boolean).join(" · "), tone }));
     }
     const decision = DECISION[kind];

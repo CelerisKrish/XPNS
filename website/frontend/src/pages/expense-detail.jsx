@@ -139,7 +139,7 @@ export default function ExpensePage() {
                     if (!window.confirm("Delete this draft? This cannot be undone."))
                         return;
                     await act(() => api.del(`/expenses/${expense.id}`));
-                    void navigate("/");
+                    void navigate("/bills");
                 }}>
                   Delete draft
                 </Button>) : null}

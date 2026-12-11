@@ -46,7 +46,7 @@ export function NotificationBell({ onDark = false }) {
         setOpen(false);
         if (!n.read_at)
             void markRead([n.id]);
-        void navigate(n.expense_id ? `/expenses/${String(n.expense_id)}` : "/");
+        void navigate(n.expense_id ? `/expenses/${String(n.expense_id)}` : "/bills");
     }
     const button = onDark
         ? "relative flex size-10 items-center justify-center rounded-md text-white/75 hover:bg-white/[0.06]"

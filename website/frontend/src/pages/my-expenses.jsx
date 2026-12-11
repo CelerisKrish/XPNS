@@ -1,17 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { useSWRConfig } from "swr";
 import { useUser } from "@/components/auth";
-import { ExpenseTable } from "@/components/expense/expense-table";
 import { MonthPicker } from "@/components/month-picker";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Card, CardHeader, Empty, PageHeader, Stat, StatRow } from "@/components/ui/card";
-import { CheckCircleIcon, ClockIcon, DownloadIcon, DraftIcon, ReceiptIcon, SheetIcon, WalletIcon } from "@/components/ui/icons";
+import { Card, CardHeader, PageHeader, Stat, StatRow } from "@/components/ui/card";
+import { CheckCircleIcon, ClockIcon, DraftIcon, ReceiptIcon, SheetIcon, WalletIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
-import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { ApiError, api, download, query } from "@/lib/api";
+import { query } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { listOfflineBills, syncOfflineBills } from "@/lib/offline-queue";
 import { CATEGORY_LABEL, currentMonth, formatINR, monthLabel, todayISO } from "@/lib/format";
@@ -159,81 +158,16 @@ export default function MyExpensesPage() {
         setMonth(next);
         setSearchParams({ month: next }, { replace: true });
     };
-    const [error, setError] = useState(null);
-    const [warning, setWarning] = useState(null);
-    const [downloadOpen, setDownloadOpen] = useState(false);
-    const [downloading, setDownloading] = useState(null);
-    const downloadBox = useRef(null);
-    useEffect(() => {
-        if (!downloadOpen)
-            return;
-        const close = (e) => {
-            if (e instanceof KeyboardEvent ? e.key === "Escape" : !downloadBox.current?.contains(e.target))
-                setDownloadOpen(false);
-        };
-        document.addEventListener("mousedown", close);
-        document.addEventListener("keydown", close);
-        return () => {
-            document.removeEventListener("mousedown", close);
-            document.removeEventListener("keydown", close);
-        };
-    }, [downloadOpen]);
-    async function runDownload(kind) {
-        setDownloadOpen(false);
-        setDownloading(kind);
-        setError(null);
-        setWarning(null);
-        const year = month.slice(0, 4);
-        try {
-            const warnings = kind === "excel"
-                ? await download(`/exports/excel${query({ year })}`, `Reimbursement-${year}.xlsx`)
-                : kind === "pdf"
-                    ? await download(`/exports/pdf${query({ year })}`, `Expense-Claim-${year}.pdf`)
-                    : await download(`/exports/json${query({ month })}`, `XPNS-expenses-${month}.json`);
-            if (warnings.length)
-                setWarning(warnings.join(" "));
-            else
-                toast(kind === "excel"
-                    ? "Excel downloaded, with every bill attached beside its month."
-                    : kind === "pdf"
-                        ? "Claim PDF downloaded: the statement, then every bill."
-                        : "JSON downloaded.");
-        }
-        catch (err) {
-            setError(err instanceof ApiError ? err.message : "Download failed.");
-        }
-        finally {
-            setDownloading(null);
-        }
-    }
     const list = useApi(`/expenses${query({ user_id: user.id })}`);
     const months = useApi(`/expenses/summary${query({ year: month.slice(0, 4) })}`);
     const allExpenses = list.data ?? null;
     const expenses = allExpenses ? allExpenses.filter((e) => e.bill_date.startsWith(month)) : null;
     const summary = months.data?.find((m) => m.month === month) ?? null;
     const loading = allExpenses === null || months.data === undefined;
-    async function submit(expense) {
-        setError(null);
-        setWarning(null);
-        try {
-            const result = await api.post(`/expenses/${String(expense.id)}/submit`, { version: expense.updated_at });
-            if (result.warnings.length)
-                setWarning(result.warnings.join(" "));
-            else
-                toast(`${expense.paid_to} sent for approval.`);
-            await Promise.all([list.mutate(), months.mutate()]);
-        }
-        catch (err) {
-            setError(err instanceof ApiError ? err.message : "Could not submit.");
-            if (err instanceof ApiError && err.status === 409)
-                await list.mutate();
-        }
-    }
     const waiting = allExpenses?.filter((e) => e.status === "draft" || e.status === "sent_back") ?? [];
     // Unsent bills in other months stay one click away, so the month picker never hides a draft.
     const monthWaiting = waiting.filter((e) => e.bill_date.startsWith(month));
     const monthSentBack = monthWaiting.filter((e) => e.status === "sent_back").length;
-    const otherMonths = [...new Set(waiting.map((e) => e.bill_date.slice(0, 7)).filter((m) => m !== month))].sort().reverse();
     return (<div>
       <PageHeader title={<>
             Welcome back, {user.full_name.split(" ")[0] ?? ""}
@@ -285,17 +219,12 @@ export default function MyExpensesPage() {
             </Button>
           </div>) : null}
         {list.error ? <Notice tone="error">Could not load your expenses.</Notice> : null}
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {warning ? <Notice tone="warning">{warning}</Notice> : null}
-        {otherMonths.length ? (<Notice tone="info">
-            You have bills not sent yet in{" "}
-            {otherMonths.map((m, i) => (<span key={m}>
-                {i > 0 ? (i === otherMonths.length - 1 ? " and " : ", ") : null}
-                <button type="button" onClick={() => { changeMonth(m); }} className="font-semibold text-brand-blue underline-offset-4 hover:underline">
-                  {monthLabel(m)}
-                </button>
-              </span>))}
-            .
+        {waiting.length ? (<Notice tone="info">
+            {waiting.length === 1 ? "1 bill is" : `${String(waiting.length)} bills are`} not sent for approval yet
+            {monthSentBack ? `, ${String(monthSentBack)} sent back to you this month` : ""}.{" "}
+            <Link to="/bills?month=all" className="font-semibold text-brand-blue underline-offset-4 hover:underline">
+              Open Bills
+            </Link>
           </Notice>) : null}
         {summary && summary.excel_rows > summary.row_limit ? (<Notice tone="warning">
             This month needs {summary.excel_rows} rows but the reimbursement form has {summary.row_limit}. XPNS will combine
@@ -303,50 +232,13 @@ export default function MyExpensesPage() {
           </Notice>) : null}
       </div>
 
-      <Card>
-        <CardHeader title="Bills" description={monthWaiting.length
-            ? `${monthLabel(month)}: ${String(monthWaiting.length)} not sent yet${monthSentBack ? `, ${String(monthSentBack)} sent back to you` : ""}`
-            : expenses?.length
-                ? `${monthLabel(month)}: everything is sent.`
-                : monthLabel(month)} action={<div className="flex flex-wrap items-center gap-2">
-              <div ref={downloadBox} className="relative">
-                <Button type="button" variant="secondary" size="sm" disabled={downloading !== null} aria-haspopup="menu" aria-expanded={downloadOpen} onClick={() => { setDownloadOpen((v) => !v); }}>
-                  <DownloadIcon width={14} height={14}/>
-                  {downloading ? "Preparing…" : "Download"}
-                </Button>
-                {downloadOpen ? (<div role="menu" className="pop-in absolute right-0 top-full z-30 mt-1.5 w-64 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
-                    <button role="menuitem" type="button" onClick={() => void runDownload("excel")} className="flex w-full items-start justify-between gap-3 rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken">
-                      <span>
-                        Excel file
-                        <span className="block text-xs text-muted">The company form, every bill attached</span>
-                      </span>
-                      <span className="font-mono text-xs leading-5 text-subtle">.xlsx</span>
-                    </button>
-                    <button role="menuitem" type="button" onClick={() => void runDownload("pdf")} className="flex w-full items-start justify-between gap-3 rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken">
-                      <span>
-                        Claim PDF
-                        <span className="block text-xs text-muted">Statement with totals, then every bill</span>
-                      </span>
-                      <span className="font-mono text-xs leading-5 text-subtle">.pdf</span>
-                    </button>
-                    <button role="menuitem" type="button" onClick={() => void runDownload("json")} className="flex w-full items-start justify-between gap-3 rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken">
-                      <span>
-                        JSON file
-                        <span className="block text-xs text-muted">Raw data for accounting software</span>
-                      </span>
-                      <span className="font-mono text-xs leading-5 text-subtle">.json</span>
-                    </button>
-                  </div>) : null}
-              </div>
-              <ButtonLink to="/expenses/new" variant="secondary" size="sm" className="hidden md:inline-flex">
-                Add a bill
-              </ButtonLink>
-            </div>}/>
-        {expenses === null ? (<ListSkeleton />) : expenses.length === 0 ? (<Empty title={allExpenses?.length ? `No bills in ${monthLabel(month)}` : "No bills yet"} action={<ButtonLink to="/expenses/new">Add a bill</ButtonLink>}>
-            {allExpenses?.length ? "Pick another month above, or add a bill dated in this one." : "Photograph a bill or upload a PDF. XPNS reads it and fills in the details."}
-          </Empty>) : (<ExpenseTable expenses={expenses} actions={(e) => e.status === "draft" || e.status === "sent_back" ? (<Button type="button" variant="secondary" size="sm" onClick={() => void submit(e)}>
-                  Submit
-                </Button>) : null}/>)}
-      </Card>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-5 py-4 text-sm">
+        <span className="text-muted">
+          {expenses?.length ? `${String(expenses.length)} ${expenses.length === 1 ? "bill" : "bills"} in ${monthLabel(month)}.` : `No bills in ${monthLabel(month)}.`} Every bill, with filters and downloads, is in Bills.
+        </span>
+        <ButtonLink to={`/bills?month=${month}`} variant="secondary" size="sm">
+          Open Bills
+        </ButtonLink>
+      </div>
     </div>);
 }

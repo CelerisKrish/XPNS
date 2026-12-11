@@ -6,10 +6,39 @@ const LOOK = {
 };
 const DOT = { strong: "bg-danger", some: "bg-[#e08a1e]", weak: "bg-line-strong", good: "bg-[#2f9e6e]", info: "bg-[#8aa0c0]" };
 
-/** For lists: "82%" in the colour of its level. */
+/**
+ * The verdict when the file itself says AI made or changed it: stated plainly, apart from the %.
+ * "generated": made by AI; "edited": a real picture changed with AI.
+ */
+export function AiVerdict({ risk, compact = false }) {
+    const ai = risk?.ai;
+    if (!ai)
+        return null;
+    const title = ai.verdict === "generated" ? "AI-generated bill" : "Bill edited with AI";
+    if (compact)
+        return <span className="rounded bg-danger px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">{ai.verdict === "generated" ? "AI" : "AI-edited"}</span>;
+    return (<div role="alert" className="mb-3 rounded-xl border border-danger/40 bg-[#fff5f4] px-4 py-3">
+      <p className="text-sm font-bold text-danger">
+        {title}{ai.tool ? ` · ${ai.tool}` : ""}
+      </p>
+      <p className="mt-1 text-[13px] text-foreground">{ai.evidence}</p>
+      <p className="mt-1.5 text-[12px] text-muted">
+        {ai.verdict === "generated"
+            ? "The file itself records that it was made by AI, so this is not a photo of a real bill. Reject it or ask for the original."
+            : "The file records that a real picture was changed with AI after it was taken. Check the amounts against the original bill."}
+      </p>
+    </div>);
+}
+
+/** For lists: "82%" in the colour of its level, with an AI tag when the file says AI made it. */
 export function RiskWord({ risk }) {
     if (!risk)
         return <span className="text-subtle">—</span>;
+    if (risk.ai)
+        return (<span className="inline-flex items-center gap-1.5" title={risk.ai.evidence}>
+        <AiVerdict risk={risk} compact/>
+        <span className="text-[12.5px] font-semibold text-danger tabular">{risk.percent}%</span>
+      </span>);
     const look = LOOK[risk.level] ?? LOOK.low;
     return (<span title={`${look.title}. ${risk.reasons[0]?.text ?? ""}`} className={`whitespace-nowrap text-[12.5px] font-semibold tabular ${look.text}`}>
       {risk.percent}%
@@ -21,6 +50,11 @@ export function RiskLine({ risk }) {
     if (!risk)
         return null;
     const look = LOOK[risk.level] ?? LOOK.low;
+    if (risk.ai)
+        return (<p className="mt-2 rounded-lg border border-danger/40 bg-[#fff5f4] px-3.5 py-2.5 text-sm">
+        <span className="font-semibold text-danger">{risk.ai.verdict === "generated" ? "AI-generated bill. " : "Edited with AI. "}</span>
+        <span className="text-muted">{risk.ai.evidence}</span>
+      </p>);
     return (<p className={`mt-2 rounded-lg border px-3.5 py-2.5 text-sm ${look.box}`}>
       <span className={`font-semibold ${look.text}`}>Fake-bill risk {risk.percent}%. </span>
       <span className="text-muted">{risk.reasons[0]?.text}</span>
@@ -32,7 +66,9 @@ export function RiskPanel({ risk }) {
     if (!risk)
         return null;
     const look = LOOK[risk.level] ?? LOOK.low;
-    return (<section aria-label="Fake-bill risk" className={`mb-3 rounded-xl border px-4 py-3.5 ${look.box}`}>
+    return (<>
+      <AiVerdict risk={risk}/>
+      <section aria-label="Fake-bill risk" className={`mb-3 rounded-xl border px-4 py-3.5 ${look.box}`}>
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-sm font-semibold text-foreground">Fake-bill risk</p>
         <p className={`font-display text-[22px] font-bold leading-none tabular ${look.text}`}>{risk.percent}%</p>
@@ -48,7 +84,8 @@ export function RiskPanel({ risk }) {
           </li>))}
       </ul>
       <p className="mt-2.5 text-[12px] text-subtle">
-        Read from the file&apos;s hidden details (AI labels, the app that made or edited it, camera data) and the bill&apos;s GSTIN and dates. A warning, not proof: a screenshot of an AI bill can look clean.
+        Read from the file&apos;s hidden details (AI labels and content credentials, the app that made or edited it, camera data), Gemini&apos;s visible mark, and the bill&apos;s GSTIN and dates. A screenshot of an AI bill loses its hidden labels and can look clean.
       </p>
-    </section>);
+    </section>
+    </>);
 }

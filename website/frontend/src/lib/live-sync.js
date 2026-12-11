@@ -86,7 +86,7 @@ export function useLiveSync(userId, role) {
                 extra.push(n);
                 return;
             }
-            pop(`${n.title}: ${n.body}`, n, n.expense_id ? `/expenses/${String(n.expense_id)}` : "/");
+            pop(`${n.title}: ${n.body}`, n, n.expense_id ? `/expenses/${String(n.expense_id)}` : "/bills");
             pending.set(key, []);
             window.setTimeout(() => {
                 const more = pending.get(key) ?? [];
@@ -95,13 +95,13 @@ export function useLiveSync(userId, role) {
                 if (!first || stopped)
                     return;
                 if (more.length === 1) {
-                    pop(`${first.title}: ${first.body}`, first, first.expense_id ? `/expenses/${String(first.expense_id)}` : "/");
+                    pop(`${first.title}: ${first.body}`, first, first.expense_id ? `/expenses/${String(first.expense_id)}` : "/bills");
                     return;
                 }
                 const text = /^New bill from/.test(first.title)
                     ? `${first.title.replace(/^New bill from/, `${String(more.length)} more bills from`)}.`
                     : `${first.title}: ${String(more.length)} more bills.`;
-                pop(text, first, me.role === "admin" ? "/admin" : "/");
+                pop(text, first, me.role === "admin" ? "/admin" : "/bills");
             }, GROUP_MS);
         };
         const connected = () => source?.readyState === EventSource.OPEN && Date.now() - lastHeard < SILENCE_LIMIT_MS;

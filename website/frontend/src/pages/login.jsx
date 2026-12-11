@@ -6,6 +6,8 @@ import { ArrowRightIcon, LockIcon, MailIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { PasswordInput } from "@/components/ui/password";
 import { ApiError, api } from "@/lib/api";
+import { announceAccount } from "@/lib/account-channel";
+import { needsDeviceSetup } from "@/lib/device-access";
 /* ------------------------------------------------------------------ */
 /* The brand panel's story: one bill, six stages, told in one card.    */
 /* ------------------------------------------------------------------ */
@@ -178,7 +180,13 @@ export default function LoginPage() {
         setError(null);
         try {
             const { user } = await api.post("/auth/login", { email, password });
-            window.location.assign(!user.onboarded ? "/welcome" : user.role === "admin" ? "/admin" : "/");
+            // Other open XPNS tabs now belong to this person; they switch over instead of mixing two people.
+            announceAccount(user.id);
+            const home = user.role === "admin" ? "/admin" : "/";
+            // New to XPNS: the welcome (it includes camera and photos). New to this phone or
+            // browser: the camera and photos step first, then home.
+            const next = !user.onboarded ? "/welcome" : (await needsDeviceSetup()) ? `/device?next=${encodeURIComponent(home)}` : home;
+            window.location.assign(next);
         }
         catch (err) {
             setError(err instanceof ApiError ? err.message : "Could not reach XPNS. Check your connection.");

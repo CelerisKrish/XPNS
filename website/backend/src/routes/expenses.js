@@ -337,8 +337,9 @@ expensesRouter.get("/expenses", async (req, res) => {
         q = q.where("bill_date", ">=", f.date_from);
     if (f.date_to)
         q = q.where("bill_date", "<=", f.date_to);
-    if (isAdmin(user) && f.user_id === undefined) {
-        // The founder's queue hides other people's drafts: they are not submitted yet.
+    if (isAdmin(user)) {
+        // Other people's drafts stay private, whether the founder looks at everyone or at one person:
+        // they are not submitted yet.
         q = q.where((eb) => eb.or([eb("status", "!=", "draft"), eb("user_id", "=", user.id)]));
     }
     const rows = await q.orderBy("bill_date", "desc").orderBy("id", "desc").execute();

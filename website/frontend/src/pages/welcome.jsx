@@ -5,6 +5,7 @@ import { useAuth } from "@/components/auth";
 import { Logo, LogoLoader } from "@/components/brand/logo";
 import { Button, Kbd } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { DeviceAccess } from "@/components/device-access";
 import { CheckIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { PasswordInput, PasswordStrength } from "@/components/ui/password";
@@ -14,6 +15,7 @@ const STEPS = [
     { title: "Welcome", note: "What XPNS does" },
     { title: "Your details", note: "As they appear on the form" },
     { title: "Your password", note: "Make it your own" },
+    { title: "Camera and photos", note: "Snap or pick your bills" },
     { title: "You're set", note: "Tips for clean reading" },
 ];
 /* ---------- Step 1: the three movements of a bill ---------- */
@@ -234,6 +236,17 @@ const TIPS = [
       </svg>),
     },
 ];
+function AccessStep() {
+    return (<div>
+      <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] sm:text-[40px]">Camera and photos.</h1>
+      <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-muted">
+        Allow these two now, so adding a bill later is one tap: photograph it, or pick it from Google Photos or Files.
+      </p>
+      <div className="mt-8 max-w-2xl">
+        <DeviceAccess />
+      </div>
+    </div>);
+}
 function ReadyStep({ user }) {
     return (<div>
       <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] sm:text-[40px]">You're set.</h1>
@@ -345,7 +358,8 @@ export default function WelcomePage() {
                 setSkipped(false);
                 forward();
             }}/> : null}
-            {step === 3 ? <ReadyStep user={user}/> : null}
+            {step === 3 ? <AccessStep /> : null}
+            {step === 4 ? <ReadyStep user={user}/> : null}
           </div>
         </main>
 

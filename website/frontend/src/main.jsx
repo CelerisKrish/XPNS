@@ -6,6 +6,8 @@ import { AuthProvider } from "@/components/auth";
 import { ToastProvider } from "@/components/ui/toast";
 import AccountPage from "@/pages/account";
 import ApprovalsPage from "@/pages/approvals";
+import DevicePage from "@/pages/device";
+import BillsPage from "@/pages/bills";
 import ExpensePage from "@/pages/expense-detail";
 import InsightsPage from "@/pages/insights";
 import LoginPage from "@/pages/login";
@@ -35,8 +37,10 @@ createRoot(root).render(<StrictMode>
         <Route path="/login" element={<LoginPage />}/>
         <Route element={<WithAuth />}>
         <Route path="welcome" element={<WelcomePage />}/>
+        <Route path="device" element={<DevicePage />}/>
         <Route element={<SignedIn />}>
           <Route index element={<MyExpensesPage />}/>
+          <Route path="bills" element={<BillsPage />}/>
           <Route path="expenses/new" element={<NewExpensePage />}/>
           <Route path="expenses/:id" element={<ExpensePage />}/>
           <Route path="account" element={<AccountPage />}/>

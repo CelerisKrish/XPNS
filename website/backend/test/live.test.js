@@ -226,13 +226,13 @@ describe("all features together", () => {
         const bill = (await sent.json()).expenses[0];
         await settle();
 
-        // 2. The founder's screen reloads it and the founder is notified, with the risk in the note.
+        // 2. The founder's screen reloads it and the founder is told plainly that AI made it.
         expect(founder.events.at(-1)).toMatchObject({ kind: "submitted", ids: [bill.id] });
         expect(founder.notes).toHaveLength(1);
-        expect(founder.notes[0]).toMatchObject({ kind: "submitted", expense_id: bill.id, title: "New bill from Asha Verma", tone: "warning" });
-        expect(founder.notes[0].body).toMatch(/Grand Palace Hotel · ₹.*fake-bill risk 9\d%/);
+        expect(founder.notes[0]).toMatchObject({ kind: "submitted", expense_id: bill.id, title: "AI-generated bill from Asha Verma", tone: "error" });
+        expect(founder.notes[0].body).toMatch(/Grand Palace Hotel · ₹.*AI-generated \(Midjourney\): The file names an AI tool as its maker: Midjourney/);
         // ...and on the founder's phone, even with XPNS closed.
-        expect(pushed).toEqual([expect.objectContaining({ endpoint: "https://push.example/founder-phone", title: "New bill from Asha Verma", url: `/expenses/${String(bill.id)}` })]);
+        expect(pushed).toEqual([expect.objectContaining({ endpoint: "https://push.example/founder-phone", title: "AI-generated bill from Asha Verma", url: `/expenses/${String(bill.id)}` })]);
         // Asha is not notified about her own bill; Rohan hears nothing at all.
         expect(asha.notes).toEqual([]);
         expect(rohan.events).toEqual([]);

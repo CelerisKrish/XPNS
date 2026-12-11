@@ -12,6 +12,7 @@
 import { PDFDocument } from "pdf-lib";
 import JSZip from "jszip";
 import sharp from "sharp";
+import { inflateSync } from "node:zlib";
 import { findGeminiMark, hasGeminiMark } from "./ai-mark.js";
 import { gstinIsValid } from "./checks.js";
 
@@ -74,12 +75,26 @@ export function readExif(block) {
     return out;
 }
 
-/** Text that AI and editing tools leave in the raw bytes: C2PA manifests, XMP packets. */
-function rawMarkers(raw) {
-    const text = raw.toString("latin1");
+/**
+ * Text that AI and editing tools leave in a file: C2PA manifests, XMP packets, PNG text, EXIF.
+ * text: the raw bytes as Latin-1 plus the metadata blocks the image library unpacked (a PNG's XMP
+ * is often compressed, so its AI label is invisible in the raw bytes).
+ */
+function rawMarkers(text) {
     return {
         c2pa: /c2pa|jumbf/i.test(text),
-        aiSource: /trainedAlgorithmicMedia|compositeWithTrainedAlgorithmicMedia|algorithmicMedia/i.test(text),
+        // IPTC digital source type, in C2PA and XMP: made wholly by AI ...
+        aiMade: /(?<![A-Za-z])trainedAlgorithmicMedia/.test(text),
+        // ... or a real picture changed with AI (Google's Magic Editor, Photoshop generative fill).
+        aiEdited: /compositeWithTrainedAlgorithmicMedia|compositeSynthetic/i.test(text),
+        // Google records its invisible SynthID watermark in the picture's content credential.
+        synthId: /synth[\s_-]?id/i.test(text),
+        // Labels written for people: "Made with Google AI", "AI generated", Meta's "Imagined with AI".
+        aiCredit: /\b(?:made|created|generated|imagined) (?:with|by|using) (?:google |meta )?ai\b|\bai[\s-]generated\b/i.exec(text)?.[0] ?? null,
+        aiEditCredit: /\bedited (?:with|by|using) (?:google )?ai\b/i.exec(text)?.[0] ?? null,
+        // Midjourney writes its job id into the picture.
+        midjourney: /Job ID:\s*[0-9a-f]{8}-[0-9a-f]{4}/i.test(text),
+        googleAi: /google (?:c2pa|ai)|gemini|imagen|nano[\s-]?banana/i.test(text),
         aiNamed: AI_TOOL.exec(text.match(/(?:CreatorTool|softwareAgent|claim_generator|Software|generator|"name")[^\n]{0,160}/gi)?.join(" ") ?? "")?.[0] ?? null,
         // A Stable Diffusion / ComfyUI image carries its prompt and sampler settings.
         diffusionSettings: /(?:Steps: \d+, Sampler:|"class_type"\s*:\s*"KSampler|negative_prompt|\bCFG scale:)/.test(text),
@@ -87,9 +102,45 @@ function rawMarkers(raw) {
     };
 }
 
+/**
+ * The text blocks of a PNG, unpacked: exporters often compress their XMP (iTXt) or notes (zTXt),
+ * which hides an AI label from a plain byte search and from the image library.
+ */
+export function pngTexts(raw) {
+    const out = [];
+    if (raw.length < 8 || raw.readUInt32BE(0) !== 0x89504e47)
+        return out;
+    let at = 8;
+    while (at + 12 <= raw.length && out.length < 64) {
+        const length = raw.readUInt32BE(at);
+        const type = raw.subarray(at + 4, at + 8).toString("latin1");
+        const body = raw.subarray(at + 8, Math.min(at + 8 + length, raw.length));
+        at += 12 + length;
+        if (type === "IEND")
+            break;
+        try {
+            const keyEnd = body.indexOf(0);
+            if (keyEnd < 0)
+                continue;
+            if (type === "zTXt")
+                out.push(inflateSync(body.subarray(keyEnd + 2), { maxOutputLength: 2_000_000 }).toString("latin1"));
+            else if (type === "iTXt" && body[keyEnd + 1] === 1) {
+                // keyword \0 flag method language \0 translated keyword \0 text
+                const lang = body.indexOf(0, keyEnd + 3);
+                const translated = lang < 0 ? -1 : body.indexOf(0, lang + 1);
+                if (translated >= 0)
+                    out.push(inflateSync(body.subarray(translated + 1), { maxOutputLength: 2_000_000 }).toString("utf8"));
+            }
+        }
+        catch {
+            // A damaged block hides nothing more than it did before.
+        }
+    }
+    return out;
+}
+
 async function photoSigns(raw, data) {
     const signs = [];
-    const markers = rawMarkers(raw);
     let meta = {};
     try {
         meta = await sharp(data).metadata();
@@ -102,17 +153,28 @@ async function photoSigns(raw, data) {
     }
     const exif = readExif(meta.exif);
     const pngText = (meta.comments ?? []).map((c) => `${c.keyword}: ${c.text}`).join("\n");
+    const xmp = meta.xmp ? Buffer.from(meta.xmp).toString("utf8") : "";
+    const markers = rawMarkers([raw.toString("latin1"), xmp, pngText, ...pngTexts(raw)].join("\n"));
     const software = [exif.software, pngText].filter(Boolean).join(" ");
-    if (markers.aiSource)
-        signs.push(sign(0.97, "The file is labelled as made by AI (\"trained algorithmic media\" content credential)."));
-    if (markers.diffusionSettings || /Steps: \d+, Sampler:|"prompt"|KSampler/.test(pngText))
-        signs.push(sign(0.97, "The file holds the prompt and settings of an AI image generator."));
     const aiTool = AI_TOOL.exec(software)?.[0] ?? markers.aiNamed;
+    // Who made it, for the founder's note: the tool the file names, else Google when the labels are Google's.
+    const maker = aiTool ?? (markers.googleAi ? "Google AI (Gemini)" : markers.midjourney ? "Midjourney" : null);
+    const by = maker ? ` by ${maker}` : "";
+    if (markers.aiMade)
+        signs.push(sign(0.97, `The file's content credential says it was made${by} with AI ("trained algorithmic media").`, "ai-made"));
+    if (markers.synthId)
+        signs.push(sign(0.97, "The file's content credential records Google's SynthID AI watermark.", "ai-made"));
+    if (markers.aiCredit)
+        signs.push(sign(0.95, `The file is labelled "${markers.aiCredit}".`, "ai-made"));
+    if (markers.diffusionSettings || markers.midjourney || /Steps: \d+, Sampler:|"prompt"|KSampler/.test(pngText))
+        signs.push(sign(0.97, `The file holds the record of an AI image generator${by} (its prompt, settings or job id).`, "ai-made"));
     if (aiTool)
-        signs.push(sign(0.95, `The file names an AI tool as its maker: ${aiTool}.`));
+        signs.push(sign(0.95, `The file names an AI tool as its maker: ${aiTool}.`, "ai-made"));
+    if (markers.aiEdited || markers.aiEditCredit)
+        signs.push(sign(0.9, `The picture was changed with AI${by} after it was taken (${markers.aiEditCredit ? `labelled "${markers.aiEditCredit}"` : "content credential: composite with AI"}).`, "ai-edited"));
     if (RECEIPT_GENERATOR.test(software))
         signs.push(sign(0.9, `The file was made with a receipt generator (${RECEIPT_GENERATOR.exec(software)?.[0] ?? ""}).`));
-    if (markers.c2pa && !markers.aiSource && !aiTool)
+    if (markers.c2pa && !markers.aiMade && !markers.aiEdited && !markers.synthId && !aiTool)
         signs.push(sign(0, "The file carries a content credential (C2PA) with no AI label.", "info"));
     const editor = PHOTO_EDITOR.exec(software)?.[0] ?? markers.editor;
     if (editor)
@@ -129,14 +191,14 @@ async function photoSigns(raw, data) {
         const when = exif.taken ? ` on ${exif.taken.slice(0, 10).replace(/:/g, "-")}` : "";
         signs.push(sign(0, `Taken with a camera: ${camera}${when}.`, "camera"));
     }
-    return { signs, camera: Boolean(camera && (exif.taken || exif.exposure || exif.iso || exif.focal)), created: exif.taken ? exif.taken.slice(0, 10).replace(/:/g, "-") : null };
+    return { signs, maker, camera: Boolean(camera && (exif.taken || exif.exposure || exif.iso || exif.focal)), created: exif.taken ? exif.taken.slice(0, 10).replace(/:/g, "-") : null };
 }
 
 const isoDay = (date) => (date instanceof Date && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 10) : null);
 
 async function pdfSigns(raw) {
     const signs = [];
-    const markers = rawMarkers(raw);
+    const markers = rawMarkers(raw.toString("latin1"));
     let producer = "";
     let creator = "";
     let created = null;
@@ -152,11 +214,11 @@ async function pdfSigns(raw) {
         // Damaged PDFs are refused at upload.
     }
     const makers = `${producer} ${creator}`.trim();
-    if (markers.aiSource)
-        signs.push(sign(0.97, "The PDF is labelled as made by AI (content credential)."));
+    if (markers.aiMade || markers.synthId)
+        signs.push(sign(0.97, "The PDF is labelled as made by AI (content credential).", "ai-made"));
     const aiTool = AI_TOOL.exec(makers)?.[0];
     if (aiTool)
-        signs.push(sign(0.95, `The PDF names an AI tool as its maker: ${aiTool}.`));
+        signs.push(sign(0.95, `The PDF names an AI tool as its maker: ${aiTool}.`, "ai-made"));
     if (RECEIPT_GENERATOR.test(makers) || RECEIPT_GENERATOR.test(raw.toString("latin1").slice(0, 400_000)))
         signs.push(sign(0.9, "The PDF was made with an online receipt or invoice generator."));
     const docMaker = DOCUMENT_MAKER.exec(makers)?.[0];
@@ -174,7 +236,7 @@ async function pdfSigns(raw) {
         signs.push(sign(0.25, `The PDF was saved ${String(saves)} times; it may have been changed after it was made.`));
     if (makers)
         signs.push(sign(0, `Made by: ${makers.slice(0, 120)}.`, "info"));
-    return { signs, camera: false, created: isoDay(created) };
+    return { signs, maker: aiTool ?? null, camera: false, created: isoDay(created) };
 }
 
 async function officeSigns(raw) {
@@ -202,7 +264,7 @@ async function officeSigns(raw) {
  * kept copy was converted); kept: { data, mime } as stored.
  */
 /** Bumped when the checks change, so bills judged by older checks are judged again. */
-export const ASSESSMENT_VERSION = 2;
+export const ASSESSMENT_VERSION = 3;
 
 export async function assessFile(raw, kept) {
     // The uploaded bytes are judged when they are the bill itself (an iPhone photo before it was
@@ -217,6 +279,7 @@ export async function assessFile(raw, kept) {
         // re-saving that strip every file label.
         if (hasGeminiMark(await findGeminiMark(kept.data).catch(() => null)))
             found.signs.unshift(sign(0.9, "The picture carries Gemini's visible AI mark: the four-point sparkle Google draws in the bottom-right corner of pictures it makes.", "ai-mark"));
+        found.maker = found.signs.some((s) => s.kind === "ai-mark") && !found.maker ? "Google AI (Gemini)" : found.maker;
     }
     else if (kept.mime === "application/pdf")
         found = await pdfSigns(kept.data);
@@ -247,7 +310,7 @@ export function riskScore(assessment, claim = {}) {
         clean *= 1 - s.weight;
     let risk = 1 - clean;
     // An AI label or the visible AI mark outweighs camera details (a photo of an AI picture).
-    const labelled = signs.some((s) => s.weight >= 0.95 || s.kind === "ai-mark");
+    const labelled = signs.some((s) => s.weight >= 0.95 || AI_KINDS.has(s.kind));
     if (assessment.camera && !labelled)
         risk *= 0.5;
     const percent = Math.max(1, Math.min(99, Math.round(risk * 100)));
@@ -255,5 +318,14 @@ export function riskScore(assessment, claim = {}) {
     const reasons = signs
         .sort((a, b) => b.weight - a.weight)
         .map((s) => ({ text: s.text, kind: s.weight >= 0.7 ? "strong" : s.weight >= 0.3 ? "some" : s.kind === "camera" ? "good" : s.weight > 0 ? "weak" : "info" }));
-    return { percent, level, reasons };
+    // A verdict the founder can act on, not just a %: the file itself says AI made (or changed) it.
+    const made = signs.find((s) => s.kind === "ai-made" || s.kind === "ai-mark");
+    const edited = signs.find((s) => s.kind === "ai-edited");
+    const ai = made
+        ? { verdict: "generated", tool: assessment.maker ?? null, evidence: made.text }
+        : edited
+            ? { verdict: "edited", tool: assessment.maker ?? null, evidence: edited.text }
+            : null;
+    return { percent, level, reasons, ai, ai_generated: ai?.verdict === "generated" };
 }
+const AI_KINDS = new Set(["ai-made", "ai-edited", "ai-mark"]);

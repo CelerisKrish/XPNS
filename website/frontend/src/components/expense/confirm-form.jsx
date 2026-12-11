@@ -179,8 +179,8 @@ export function ConfirmForm({ prefill, onCancel, onNext = null, waiting = 0, }) 
           <Button type="button" variant="secondary" onClick={() => void navigate(`/expenses/${saved.expenses[0]?.id ?? ""}`)}>
             View this expense
           </Button>
-          <Button type="button" variant="ghost" onClick={() => void navigate(`/?month=${billDate.slice(0, 7)}`)}>
-            View in My expenses
+          <Button type="button" variant="ghost" onClick={() => void navigate(`/bills?month=${billDate.slice(0, 7)}`)}>
+            View in Bills
           </Button>
         </div>
       </Card>);

@@ -9,6 +9,7 @@ import { minorToString } from "../lib/money.js";
 import { me, requireAdmin } from "../middleware/auth.js";
 import { expenseFilterSchema, yearQuery } from "../schemas.js";
 import { isAdmin, targetUserId } from "../services/access.js";
+import { CATEGORY_HEADERS } from "../categories.js";
 import { gstinIsValid } from "../services/checks.js";
 import { CapacityError, TemplateError, buildWorkbook, formRows } from "../services/excel/build.js";
 import { IN_EXCEL, toBillLines, toOut } from "../services/expense-view.js";
@@ -18,9 +19,22 @@ import { loadHistory, loadProofs } from "../services/proof-pack.js";
 export const exportsRouter = Router();
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const filenamePart = (text) => text.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "employee";
-/** One person's approved and paid bills for a year, with everything shown as proof. */
+/** A year's claim, or one month of it (month: YYYY-MM, its year implied). */
+const claimQuery = z
+    .object({
+    year: z.coerce.number().int().min(2000).max(2100).optional(),
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
+    user_id: yearQuery.shape.user_id,
+})
+    .refine((q) => q.year !== undefined || q.month !== undefined, "Choose a year or a month.")
+    .refine((q) => !q.year || !q.month || Number(q.month.slice(0, 4)) === q.year, "The month must be in that year.");
+/** One person's approved and paid bills for a year (or one month), with everything shown as proof. */
 async function loadClaim(user, query) {
-    const { year, user_id } = yearQuery.parse(query);
+    const parsed = claimQuery.parse(query);
+    const month = parsed.month ? Number(parsed.month.slice(5, 7)) : null;
+    const year = parsed.year ?? Number(parsed.month.slice(0, 4));
+    const user_id = parsed.user_id;
+    const { from, to } = month ? monthRange(year, month) : { from: `${year}-01-01`, to: `${year}-12-31` };
     const owner = await db().selectFrom("users").selectAll().where("id", "=", targetUserId(user, user_id)).executeTakeFirst();
     if (!owner)
         throw notFound("Person not found.");
@@ -29,16 +43,16 @@ async function loadClaim(user, query) {
         .selectAll()
         .where("user_id", "=", owner.id)
         .where("status", "in", [...IN_EXCEL])
-        .where("bill_date", ">=", `${year}-01-01`)
-        .where("bill_date", "<=", `${year}-12-31`)
+        .where("bill_date", ">=", from)
+        .where("bill_date", "<=", to)
         .execute();
     const advances = new Map();
     for (const a of await db()
         .selectFrom("cash_advances")
         .select(["given_on", "amount_paise"])
         .where("user_id", "=", owner.id)
-        .where("given_on", ">=", `${year}-01-01`)
-        .where("given_on", "<=", `${year}-12-31`)
+        .where("given_on", ">=", from)
+        .where("given_on", "<=", to)
         .execute()) {
         const month = Number(a.given_on.slice(5, 7));
         advances.set(month, (advances.get(month) ?? 0) + a.amount_paise);
@@ -46,15 +60,17 @@ async function loadClaim(user, query) {
     // Every bill goes into the downloads as proof, as it was uploaded, with who approved it.
     const proofs = await loadProofs(rows, { withRisk: isAdmin(user) });
     const history = await loadHistory(rows.map((r) => r.id));
-    return { year, owner, rows, advances, proofs, history };
+    // Names the download: "2026" or "Mar-2026".
+    const period = month ? `${MONTH_ABBR[month - 1] ?? ""}-${String(year)}` : String(year);
+    return { year, month, period, owner, rows, advances, proofs, history };
 }
 exportsRouter.get("/excel", async (req, res) => {
-    const { year, owner, rows, advances, proofs, history } = await loadClaim(me(res), req.query);
+    const { year, period, owner, rows, advances, proofs, history } = await loadClaim(me(res), req.query);
     try {
         const result = await buildWorkbook(config().resolve(config().TEMPLATE_PATH), year, { fullName: owner.full_name, designation: owner.designation, reportingManager: owner.reporting_manager }, await toBillLines(rows), advances, proofs, history);
         res.set({
             "Content-Type": XLSX,
-            "Content-Disposition": `attachment; filename="Reimbursement-${filenamePart(owner.full_name)}-${year}.xlsx"`,
+            "Content-Disposition": `attachment; filename="Reimbursement-${filenamePart(owner.full_name)}-${period}.xlsx"`,
             "Cache-Control": "private, no-store",
             "X-XPNS-Warnings": result.warnings.join(" | ").slice(0, 1000),
         });
@@ -70,7 +86,7 @@ exportsRouter.get("/excel", async (req, res) => {
 });
 /** The same bills as the Excel, in one PDF that opens anywhere. */
 exportsRouter.get("/pdf", async (req, res) => {
-    const { year, owner, rows, proofs, history } = await loadClaim(me(res), req.query);
+    const { year, month: onlyMonth, period, owner, rows, proofs, history } = await loadClaim(me(res), req.query);
     const lines = await toBillLines(rows);
     let form;
     try {
@@ -83,6 +99,8 @@ exportsRouter.get("/pdf", async (req, res) => {
     }
     const bills = [];
     for (let month = 1; month <= 12; month++) {
+        if (onlyMonth && month !== onlyMonth)
+            continue;
         const monthLines = lines.filter((l) => Number(l.billDate.slice(5, 7)) === month && Number(l.billDate.slice(0, 4)) === year);
         if (!monthLines.length)
             continue;
@@ -103,18 +121,18 @@ exportsRouter.get("/pdf", async (req, res) => {
     const content = await buildProofPdf(year, { fullName: owner.full_name, designation: owner.designation, reportingManager: owner.reporting_manager }, bills);
     res.set({
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="Expense-Claim-${filenamePart(owner.full_name)}-${year}.pdf"`,
+        "Content-Disposition": `attachment; filename="Expense-Claim-${filenamePart(owner.full_name)}-${period}.pdf"`,
         "Cache-Control": "private, no-store",
     });
     res.send(content);
 });
-exportsRouter.get("/json", async (req, res) => {
-    const user = me(res);
-    const f = expenseFilterSchema.parse(req.query);
+/** The bills a download covers: the person's own, or (founder) anyone's, narrowed by the filters. */
+async function filteredBills(user, f) {
     let q = db().selectFrom("expenses").selectAll();
     if (!isAdmin(user) || f.user_id !== undefined)
         q = q.where("user_id", "=", targetUserId(user, f.user_id));
-    else
+    // Other people's drafts stay private in every view: they are not submitted yet.
+    if (isAdmin(user))
         q = q.where((eb) => eb.or([eb("status", "!=", "draft"), eb("user_id", "=", user.id)]));
     if (f.year)
         q = q.where("bill_date", ">=", `${f.year}-01-01`).where("bill_date", "<=", `${f.year}-12-31`);
@@ -130,14 +148,19 @@ exportsRouter.get("/json", async (req, res) => {
         q = q.where("status", "=", f.status);
     if (f.trip_id)
         q = q.where("trip_id", "=", f.trip_id);
-    const rows = await q.orderBy("bill_date").orderBy("id").execute();
-    const label = f.month
+    return q.orderBy("bill_date").orderBy("id").execute();
+}
+const periodLabel = (f) => f.month
         ? `${MONTH_ABBR[Number(f.month.slice(5, 7)) - 1] ?? ""}-${f.month.slice(0, 4)}`
         : f.year
             ? String(f.year)
             : "all";
+exportsRouter.get("/json", async (req, res) => {
+    const user = me(res);
+    const f = expenseFilterSchema.parse(req.query);
+    const rows = await filteredBills(user, f);
     res.set({
-        "Content-Disposition": `attachment; filename="XPNS-expenses-${label}.json"`,
+        "Content-Disposition": `attachment; filename="XPNS-expenses-${periodLabel(f)}.json"`,
         "Cache-Control": "private, no-store",
     });
     res.json({
@@ -148,6 +171,56 @@ exportsRouter.get("/json", async (req, res) => {
         total_inr: minorToString(rows.reduce((s, r) => s + r.amount_inr_paise, 0)),
         expenses: await toOut(rows),
     });
+});
+const STATUS_LABEL = { draft: "Draft", submitted: "Waiting for approval", sent_back: "Sent back", approved: "Approved", rejected: "Rejected", paid: "Paid" };
+/**
+ * The same bills as the JSON, as a table that opens in Excel or Google Sheets: one row per bill.
+ * The founder's copy adds the fake-bill risk; an employee's never carries it.
+ */
+exportsRouter.get("/csv", async (req, res) => {
+    const user = me(res);
+    const f = expenseFilterSchema.parse(req.query);
+    const bills = await toOut(await filteredBills(user, f));
+    const founder = isAdmin(user);
+    const columns = [
+        ["Bill date", (b) => b.bill_date],
+        ["Person", (b) => b.owner_name],
+        ["Paid to", (b) => b.paid_to],
+        ["Category", (b) => CATEGORY_HEADERS[b.category] ?? b.category],
+        ["Description", (b) => b.description],
+        ["Project / client", (b) => b.project_client],
+        ["Trip", (b) => b.trip_name ?? ""],
+        ["Amount (INR)", (b) => b.amount_inr],
+        ["Currency", (b) => b.currency],
+        ["Amount (bill currency)", (b) => b.amount_original],
+        ["Payment mode", (b) => b.payment_mode],
+        ["Invoice no.", (b) => b.invoice_number],
+        ["GSTIN", (b) => b.gstin],
+        ["CGST", (b) => b.cgst ?? ""],
+        ["SGST", (b) => b.sgst ?? ""],
+        ["IGST", (b) => b.igst ?? ""],
+        ["Status", (b) => STATUS_LABEL[b.status] ?? b.status],
+        ["Founder's note", (b) => b.review_note],
+        ["Paid on", (b) => b.paid_at ?? ""],
+        ["Payment reference", (b) => b.payment_reference],
+        ["Bill attached", (b) => (b.receipt_id ? "Yes" : "No")],
+        ["Bill file code", (b) => b.receipt_fingerprint ?? ""],
+        ...(founder
+            ? [
+                ["Fake-bill risk %", (b) => b.bill_authenticity?.percent ?? ""],
+                ["AI-generated", (b) => (b.bill_authenticity?.ai_generated ? "Yes" : "")],
+                ["Possible duplicate", (b) => (b.possible_duplicate_of ? "Yes" : "")],
+            ]
+            : []),
+    ];
+    const lines = [columns.map(([name]) => csvCell(name)).join(","), ...bills.map((b) => columns.map(([, value]) => csvCell(value(b))).join(","))];
+    res.set({
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="XPNS-bills-${periodLabel(f)}.csv"`,
+        "Cache-Control": "private, no-store",
+    });
+    // The byte-order mark makes Excel read the rupee sign and Indian names correctly.
+    res.send(`\uFEFF${lines.join("\r\n")}\r\n`);
 });
 const insightsQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional() });
 function csvCell(value) {

@@ -10,6 +10,8 @@ import { Notice } from "@/components/ui/notice";
 import { useToast } from "@/components/ui/toast";
 import { ApiError, api } from "@/lib/api";
 import { todayISO } from "@/lib/format";
+import { CameraCapture } from "@/components/camera-capture";
+import { liveCameraPossible } from "@/lib/device-access";
 import { listOfflineBills, queueOfflineBill, syncOfflineBills } from "@/lib/offline-queue";
 /** What the file picker offers. The server decides from the file's own bytes; this only guides the picker. */
 const ACCEPT = [
@@ -143,6 +145,14 @@ export default function NewExpensePage() {
     const [quality, setQuality] = useState(null);
     /** What the last error was about, so its buttons offer the right fix. */
     const [errorIsPhoto, setErrorIsPhoto] = useState(false);
+    /** The live camera inside XPNS where the browser allows it, else the phone's camera app. */
+    const [cameraOpen, setCameraOpen] = useState(false);
+    function openCamera() {
+        if (liveCameraPossible())
+            setCameraOpen(true);
+        else
+            cameraInput.current?.click();
+    }
     function handleFiles(list) {
         const files = Array.from(list ?? []);
         if (!files.length)
@@ -325,7 +335,7 @@ export default function NewExpensePage() {
               Photos (JPG, PNG, WebP, iPhone HEIC), PDFs, Word or Excel files, or a forwarded email (.eml). Up to 10 MB each. Choose several at once and check them one by one.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
-              <Button type="button" onClick={() => cameraInput.current?.click()}>
+              <Button type="button" onClick={openCamera}>
                 <CameraIcon /> Take a photo
               </Button>
               <Button type="button" variant="secondary" onClick={() => fileInput.current?.click()}>
@@ -335,7 +345,7 @@ export default function NewExpensePage() {
             {error ? (<div className="mt-6 w-full max-w-md text-left">
                 <Notice tone="error">{error}</Notice>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {errorIsPhoto ? (<Button type="button" size="sm" onClick={() => cameraInput.current?.click()}>
+                  {errorIsPhoto ? (<Button type="button" size="sm" onClick={openCamera}>
                       <CameraIcon width={14} height={14}/> Take it again
                     </Button>) : null}
                   <Button type="button" size="sm" variant={errorIsPhoto ? "secondary" : "primary"} onClick={() => fileInput.current?.click()}>
@@ -373,6 +383,13 @@ export default function NewExpensePage() {
 
         </div>) : null}
 
+      {cameraOpen ? (<CameraCapture onCapture={(file) => {
+                setCameraOpen(false);
+                handleFiles([file]);
+            }} onClose={() => { setCameraOpen(false); }} onFallback={() => {
+                setCameraOpen(false);
+                cameraInput.current?.click();
+            }}/>) : null}
       <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }}/>
       <input ref={fileInput} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }}/>
 
@@ -385,7 +402,7 @@ export default function NewExpensePage() {
             <p className="mt-1.5 text-sm text-muted">{quality.warning}</p>
             <p className="mt-1.5 text-sm text-muted">The founder approves from this photo, and it goes into the Excel as it is.</p>
             <div className="mt-5 flex flex-wrap justify-center gap-2 sm:justify-start">
-              <Button type="button" onClick={() => { setQuality(null); setStep("pick"); cameraInput.current?.click(); }}>
+              <Button type="button" onClick={() => { setQuality(null); setStep("pick"); openCamera(); }}>
                 <CameraIcon /> Retake photo
               </Button>
               <Button type="button" variant="secondary" onClick={() => void readReceipt(quality.receipt)}>
@@ -441,7 +458,7 @@ export default function NewExpensePage() {
       {step === "confirm" && prefill ? (<ConfirmForm key={prefill.receipt?.id ?? "manual"} prefill={prefill} onCancel={waiting.length ? nextBill : reset} onNext={waiting.length ? nextBill : null} waiting={waiting.length}/>) : null}
 
       {step === "pick" ? (<p className="mt-6 text-sm text-muted">
-          Already saved a draft? Find it in <Link to="/" className="text-accent underline">My expenses</Link>.
+          Already saved a draft? Find it in <Link to="/bills?status=draft&month=all" className="text-accent underline">Bills</Link>.
         </p>) : null}
     </div>);
 }

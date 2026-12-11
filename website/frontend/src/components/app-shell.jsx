@@ -6,7 +6,7 @@ import { CommandMenu, isTyping } from "./command-menu";
 import { NotificationBell } from "./notifications";
 import { Avatar } from "./ui/avatar";
 import { Kbd } from "./ui/button";
-import { ArrowRightIcon, ChevronDownIcon, ChevronRightIcon, HelpIcon, HomeIcon, InboxIcon, KeyIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
+import { ArrowRightIcon, ChartIcon, ChevronDownIcon, ChevronLeftIcon, HelpIcon, InboxIcon, KeyIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
 import { useLiveSync } from "@/lib/live-sync";
 import { useApi } from "@/lib/use-api";
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -95,23 +95,39 @@ function AccountMenu() {
         </div>) : null}
     </div>);
 }
-/** Where the page sits, from home down: shown at the left of the top bar. */
-function crumbs(pathname, isAdmin) {
-    if (pathname === "/")
-        return [{ label: "My expenses" }];
+/**
+ * The page's name for the top bar, and where its back arrow leads. Pages in the sidebar have no
+ * back arrow: the sidebar already shows where they are.
+ */
+function pageTitle(pathname, isAdmin) {
+    const toBills = isAdmin ? { to: "/admin", label: "Approvals" } : { to: "/bills", label: "Bills" };
     if (pathname === "/expenses/new")
-        return [{ label: "My expenses", to: "/" }, { label: "Add a bill" }];
+        return { title: "Add a bill", back: { to: "/bills", label: "Bills" } };
     if (/^\/expenses\/\d+/.test(pathname))
-        return [isAdmin ? { label: "Bills", to: "/admin" } : { label: "My expenses", to: "/" }, { label: "Bill" }];
-    if (pathname === "/account")
-        return [{ label: "Account" }];
-    if (pathname === "/admin")
-        return [{ label: "Approvals" }];
-    if (pathname === "/admin/insights")
-        return [{ label: "Insights" }];
-    if (pathname === "/admin/people")
-        return [{ label: "People" }];
-    return [{ label: "Not found" }];
+        return { title: "Bill", back: toBills };
+    const top = { "/": "My expenses", "/bills": "Bills", "/account": "Account", "/admin": "Approvals", "/admin/insights": "Insights", "/admin/people": "People" };
+    return { title: top[pathname] ?? "Not found" };
+}
+/** Back arrow and page name, at the left of the top bar. */
+function TopTitle({ pathname, isAdmin }) {
+    const navigate = useNavigate();
+    const { title, back } = pageTitle(pathname, isAdmin);
+    // Back to the page the person came from when it was inside XPNS, else up to the parent page.
+    const goBack = () => {
+        if ((window.history.state?.idx ?? 0) > 0)
+            void navigate(-1);
+        else if (back)
+            void navigate(back.to);
+    };
+    return (<div className="flex min-w-0 items-center gap-3">
+      {back ? (<button type="button" onClick={goBack} aria-label={`Back to ${back.label}`} title={`Back to ${back.label}`} className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:bg-sunken hover:text-foreground">
+          <ChevronLeftIcon width={18} height={18}/>
+        </button>) : null}
+      <div className="min-w-0">
+        <p className="truncate font-display text-[17px] font-bold leading-tight">{title}</p>
+        {back ? <p className="truncate text-[12.5px] leading-tight text-muted">{back.label}</p> : null}
+      </div>
+    </div>);
 }
 export function AppShell({ children }) {
     const { user, loading } = useAuth();
@@ -154,12 +170,13 @@ export function AppShell({ children }) {
     const hideAddButton = pathname.startsWith("/expenses/new");
     const onBill = /^\/expenses\/\d+/.test(pathname);
     const main = [
-        { href: "/", label: "My expenses", icon: ReceiptIcon, active: pathname === "/" || (onBill && !isAdmin) },
+        { href: "/", label: "My expenses", icon: ChartIcon, active: pathname === "/" },
+        { href: "/bills", label: "Bills", icon: ReceiptIcon, active: pathname === "/bills" || (onBill && !isAdmin) },
         { href: "/expenses/new", label: "Add a bill", icon: PlusIcon, active: pathname === "/expenses/new" },
     ];
     const founder = [
         { href: "/admin", label: "Approvals", icon: InboxIcon, count: waiting, active: pathname === "/admin" || (onBill && isAdmin) },
-        { href: "/admin/insights", label: "Insights", icon: ReceiptIcon, active: pathname.startsWith("/admin/insights") },
+        { href: "/admin/insights", label: "Insights", icon: ChartIcon, active: pathname.startsWith("/admin/insights") },
         { href: "/admin/people", label: "People", icon: UsersIcon, active: pathname.startsWith("/admin/people") },
     ];
     const settings = [{ href: "/account", label: "Account", icon: UserIcon, active: pathname === "/account" }];
@@ -168,7 +185,6 @@ export function AppShell({ children }) {
       {isAdmin ? <NavGroup title="Founder" items={founder} onNavigate={close}/> : null}
       <NavGroup title="Settings" items={settings} onNavigate={close}/>
     </nav>);
-    const trail = crumbs(pathname, isAdmin);
     return (<div className="min-h-screen md:grid md:grid-cols-[272px_minmax(0,1fr)]">
       <aside className="nav-surface hidden md:sticky md:top-0 md:flex md:h-screen md:flex-col">
         <Link to="/" className="flex h-[76px] shrink-0 items-center border-b border-white/[0.08] px-6" aria-label="XPNS home">
@@ -200,17 +216,7 @@ export function AppShell({ children }) {
         </header>
 
         <header className="sticky top-0 z-20 hidden h-[76px] items-center justify-between gap-6 border-b border-line bg-surface px-8 md:flex lg:px-10">
-          <nav aria-label="You are here" className="flex min-w-0 items-center gap-2.5 text-[14.5px]">
-            <Link to="/" aria-label="Home" className="text-subtle transition-colors hover:text-foreground">
-              <HomeIcon width={18} height={18}/>
-            </Link>
-            {trail.map((c, i) => (<span key={c.label} className="flex min-w-0 items-center gap-2.5">
-                <ChevronRightIcon width={15} height={15} className="shrink-0 text-line-strong"/>
-                {c.to ? (<Link to={c.to} className="truncate text-muted transition-colors hover:text-foreground">
-                    {c.label}
-                  </Link>) : (<span className={`truncate ${i === trail.length - 1 ? "font-semibold text-foreground" : "text-muted"}`}>{c.label}</span>)}
-              </span>))}
-          </nav>
+          <TopTitle pathname={pathname} isAdmin={isAdmin}/>
 
           <div className="flex shrink-0 items-center gap-2">
             <button type="button" onClick={() => { setPaletteOpen(true); }} className="hidden h-10 w-60 items-center gap-2.5 rounded-lg border border-line-strong/80 bg-surface px-3 text-sm text-subtle shadow-card transition-colors hover:border-line-strong hover:text-muted lg:flex">
