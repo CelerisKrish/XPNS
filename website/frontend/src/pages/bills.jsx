@@ -159,7 +159,6 @@ function DownloadMenu({ filters, month, person, personName, isAdmin, onError, on
     const claim = { ...(month ? { month } : { year }), user_id: person || undefined };
     const needsPerson = isAdmin && !person;
     const options = [
-        { kind: "csv", label: "Bill list", hint: "Every bill shown, one row each. Opens in Excel or Sheets.", ext: ".csv", path: `/exports/csv${query(filters)}`, name: "XPNS-bills.csv" },
         { kind: "excel", label: "Company Excel form", hint: needsPerson ? "Pick a person first" : `${personName ?? "Their"} approved and paid bills, ${month ? "this month" : year}`, ext: ".xlsx", path: `/exports/excel${query(claim)}`, name: "Reimbursement.xlsx", disabled: needsPerson },
         { kind: "pdf", label: "Claim PDF", hint: needsPerson ? "Pick a person first" : "Statement with totals, then every bill", ext: ".pdf", path: `/exports/pdf${query(claim)}`, name: "Expense-Claim.pdf", disabled: needsPerson },
         { kind: "json", label: "JSON", hint: "Every detail, for accounting software", ext: ".json", path: `/exports/json${query(filters)}`, name: "XPNS-expenses.json" },

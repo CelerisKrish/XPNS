@@ -365,28 +365,10 @@ describe("the Bills page", () => {
         const ashaId = draft.expenses[0].user_id;
         const filtered = (await founder.get(`/api/expenses?user_id=${String(ashaId)}`)).body;
         expect(filtered.map((e) => e.paid_to)).toEqual(["Asha Sent Cafe"]);
-        const csv = (await founder.get(`/api/exports/csv?user_id=${String(ashaId)}`)).text;
-        expect(csv).toContain("Asha Sent Cafe");
-        expect(csv).not.toContain("Asha Draft Cafe");
+        const json = (await founder.get(`/api/exports/json?user_id=${String(ashaId)}`)).body;
+        expect(json.expenses.map((e) => e.paid_to)).toEqual(["Asha Sent Cafe"]);
         // Asha still sees her own draft.
-        expect((await asha.get("/api/exports/csv")).text).toContain("Asha Draft Cafe");
-    });
-
-    it("downloads the bills shown as a CSV table, with the risk only in the founder's copy", async () => {
-        await create(asha, { paid_to: "Vaishali, \"Pune\"", submit: true });
-        const month = TODAY.slice(0, 7);
-        const founderCsv = await founder.get(`/api/exports/csv?month=${month}`);
-        expect(founderCsv.status).toBe(200);
-        expect(founderCsv.headers["content-type"]).toContain("text/csv");
-        expect(founderCsv.headers["content-disposition"]).toMatch(/XPNS-bills-[A-Z][a-z]{2}-\d{4}\.csv/);
-        const [header, row] = founderCsv.text.replace(/^\uFEFF/, "").split("\r\n");
-        expect(header).toContain("Fake-bill risk %");
-        expect(row).toContain("\"Vaishali, \"\"Pune\"\"\"");
-        expect(row).toContain("Asha Verma");
-        const ashaCsv = (await asha.get(`/api/exports/csv?month=${month}`)).text;
-        expect(ashaCsv).not.toContain("Fake-bill risk");
-        // Another month holds nothing.
-        expect((await founder.get("/api/exports/csv?month=2001-01")).text.replace(/^\uFEFF/, "").trim().split("\r\n")).toHaveLength(1);
+        expect((await asha.get("/api/exports/json")).body.expenses.map((e) => e.paid_to)).toContain("Asha Draft Cafe");
     });
 
     it("downloads one month of the company form", async () => {

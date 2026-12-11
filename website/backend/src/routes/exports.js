@@ -9,7 +9,6 @@ import { minorToString } from "../lib/money.js";
 import { me, requireAdmin } from "../middleware/auth.js";
 import { expenseFilterSchema, yearQuery } from "../schemas.js";
 import { isAdmin, targetUserId } from "../services/access.js";
-import { CATEGORY_HEADERS } from "../categories.js";
 import { gstinIsValid } from "../services/checks.js";
 import { CapacityError, TemplateError, buildWorkbook, formRows } from "../services/excel/build.js";
 import { IN_EXCEL, toBillLines, toOut } from "../services/expense-view.js";
@@ -171,56 +170,6 @@ exportsRouter.get("/json", async (req, res) => {
         total_inr: minorToString(rows.reduce((s, r) => s + r.amount_inr_paise, 0)),
         expenses: await toOut(rows),
     });
-});
-const STATUS_LABEL = { draft: "Draft", submitted: "Waiting for approval", sent_back: "Sent back", approved: "Approved", rejected: "Rejected", paid: "Paid" };
-/**
- * The same bills as the JSON, as a table that opens in Excel or Google Sheets: one row per bill.
- * The founder's copy adds the fake-bill risk; an employee's never carries it.
- */
-exportsRouter.get("/csv", async (req, res) => {
-    const user = me(res);
-    const f = expenseFilterSchema.parse(req.query);
-    const bills = await toOut(await filteredBills(user, f));
-    const founder = isAdmin(user);
-    const columns = [
-        ["Bill date", (b) => b.bill_date],
-        ["Person", (b) => b.owner_name],
-        ["Paid to", (b) => b.paid_to],
-        ["Category", (b) => CATEGORY_HEADERS[b.category] ?? b.category],
-        ["Description", (b) => b.description],
-        ["Project / client", (b) => b.project_client],
-        ["Trip", (b) => b.trip_name ?? ""],
-        ["Amount (INR)", (b) => b.amount_inr],
-        ["Currency", (b) => b.currency],
-        ["Amount (bill currency)", (b) => b.amount_original],
-        ["Payment mode", (b) => b.payment_mode],
-        ["Invoice no.", (b) => b.invoice_number],
-        ["GSTIN", (b) => b.gstin],
-        ["CGST", (b) => b.cgst ?? ""],
-        ["SGST", (b) => b.sgst ?? ""],
-        ["IGST", (b) => b.igst ?? ""],
-        ["Status", (b) => STATUS_LABEL[b.status] ?? b.status],
-        ["Founder's note", (b) => b.review_note],
-        ["Paid on", (b) => b.paid_at ?? ""],
-        ["Payment reference", (b) => b.payment_reference],
-        ["Bill attached", (b) => (b.receipt_id ? "Yes" : "No")],
-        ["Bill file code", (b) => b.receipt_fingerprint ?? ""],
-        ...(founder
-            ? [
-                ["Fake-bill risk %", (b) => b.bill_authenticity?.percent ?? ""],
-                ["AI-generated", (b) => (b.bill_authenticity?.ai_generated ? "Yes" : "")],
-                ["Possible duplicate", (b) => (b.possible_duplicate_of ? "Yes" : "")],
-            ]
-            : []),
-    ];
-    const lines = [columns.map(([name]) => csvCell(name)).join(","), ...bills.map((b) => columns.map(([, value]) => csvCell(value(b))).join(","))];
-    res.set({
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="XPNS-bills-${periodLabel(f)}.csv"`,
-        "Cache-Control": "private, no-store",
-    });
-    // The byte-order mark makes Excel read the rupee sign and Indian names correctly.
-    res.send(`\uFEFF${lines.join("\r\n")}\r\n`);
 });
 const insightsQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional() });
 function csvCell(value) {
