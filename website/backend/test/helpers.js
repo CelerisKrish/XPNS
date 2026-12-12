@@ -1,9 +1,6 @@
 import request from "supertest";
 import { createApp } from "../src/app.js";
-import { db, migrate } from "../src/db/database.js";
-import * as lockApproved from "../src/db/migrations/004-lock-approved.js";
-import * as reopenApproved from "../src/db/migrations/005-reopen-approved.js";
-import * as narrowReceiptLock from "../src/db/migrations/007-narrow-receipt-lock.js";
+import { COLLECTIONS, col, insertMany, migrate } from "../src/db/database.js";
 import { hashPassword } from "../src/lib/security.js";
 import { nowISO, todayISO } from "../src/lib/dates.js";
 import { resetLoginThrottle } from "../src/routes/auth.js";
@@ -20,25 +17,17 @@ export function getApp() {
 /** Empty every table and add the founder, Asha and Rohan. */
 export async function resetDb() {
     await migrate();
-    // Approved bills are locked by the database; only a test reset may lift that, briefly.
-    await lockApproved.down(db());
-    for (const table of ["notifications", "push_subscriptions", "status_events", "cash_advances", "expenses", "receipts", "trips", "ai_usage", "users"]) {
-        await db().deleteFrom(table).execute();
-    }
-    await lockApproved.up(db());
-    await reopenApproved.up(db());
-    await narrowReceiptLock.up(db());
+    // Everything goes, bill files and id counters included, so each test starts at id 1.
+    for (const name of [...COLLECTIONS, "receipts.files", "receipts.chunks"])
+        await col(name).deleteMany({});
     resetLoginThrottle();
     hash ??= await hashPassword(PASSWORD);
-    const base = { password_hash: hash, is_active: 1, token_version: 0, created_at: nowISO(), designation: "", reporting_manager: "" };
-    await db()
-        .insertInto("users")
-        .values([
+    const base = { password_hash: hash, is_active: 1, token_version: 0, created_at: nowISO(), designation: "", reporting_manager: "", onboarded_at: null, monthly_budget_paise: 400_000 };
+    await insertMany("users", [
         { ...base, email: "founder@xpns.test", full_name: "Founder", role: "admin" },
         { ...base, email: "asha@xpns.test", full_name: "Asha Verma", designation: "Engineer", reporting_manager: "Founder", role: "employee" },
         { ...base, email: "rohan@xpns.test", full_name: "Rohan Mehta", role: "employee" },
-    ])
-        .execute();
+    ]);
 }
 export async function agentFor(email) {
     const agent = request.agent(getApp());

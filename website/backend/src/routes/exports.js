@@ -2,7 +2,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { config } from "../config.js";
-import { db } from "../db/database.js";
+import { allOf, findAll, findOne, namesOf } from "../db/database.js";
 import { MONTH_ABBR, monthRange, nowISO } from "../lib/dates.js";
 import { HttpError, notFound } from "../lib/errors.js";
 import { minorToString } from "../lib/money.js";
@@ -34,25 +34,12 @@ async function loadClaim(user, query) {
     const year = parsed.year ?? Number(parsed.month.slice(0, 4));
     const user_id = parsed.user_id;
     const { from, to } = month ? monthRange(year, month) : { from: `${year}-01-01`, to: `${year}-12-31` };
-    const owner = await db().selectFrom("users").selectAll().where("id", "=", targetUserId(user, user_id)).executeTakeFirst();
+    const owner = await findOne("users", { id: targetUserId(user, user_id) });
     if (!owner)
         throw notFound("Person not found.");
-    const rows = await db()
-        .selectFrom("expenses")
-        .selectAll()
-        .where("user_id", "=", owner.id)
-        .where("status", "in", [...IN_EXCEL])
-        .where("bill_date", ">=", from)
-        .where("bill_date", "<=", to)
-        .execute();
+    const rows = await findAll("expenses", { user_id: owner.id, status: { $in: [...IN_EXCEL] }, bill_date: { $gte: from, $lte: to } }, { sort: { id: 1 } });
     const advances = new Map();
-    for (const a of await db()
-        .selectFrom("cash_advances")
-        .select(["given_on", "amount_paise"])
-        .where("user_id", "=", owner.id)
-        .where("given_on", ">=", from)
-        .where("given_on", "<=", to)
-        .execute()) {
+    for (const a of await findAll("cash_advances", { user_id: owner.id, given_on: { $gte: from, $lte: to } }, { fields: ["given_on", "amount_paise"] })) {
         const month = Number(a.given_on.slice(5, 7));
         advances.set(month, (advances.get(month) ?? 0) + a.amount_paise);
     }
@@ -127,27 +114,27 @@ exportsRouter.get("/pdf", async (req, res) => {
 });
 /** The bills a download covers: the person's own, or (founder) anyone's, narrowed by the filters. */
 async function filteredBills(user, f) {
-    let q = db().selectFrom("expenses").selectAll();
+    const where = [];
     if (!isAdmin(user) || f.user_id !== undefined)
-        q = q.where("user_id", "=", targetUserId(user, f.user_id));
+        where.push({ user_id: targetUserId(user, f.user_id) });
     // Other people's drafts stay private in every view: they are not submitted yet.
     if (isAdmin(user))
-        q = q.where((eb) => eb.or([eb("status", "!=", "draft"), eb("user_id", "=", user.id)]));
+        where.push({ $or: [{ status: { $ne: "draft" } }, { user_id: user.id }] });
     if (f.year)
-        q = q.where("bill_date", ">=", `${f.year}-01-01`).where("bill_date", "<=", `${f.year}-12-31`);
+        where.push({ bill_date: { $gte: `${f.year}-01-01`, $lte: `${f.year}-12-31` } });
     if (f.month) {
         const { from, to } = monthRange(Number(f.month.slice(0, 4)), Number(f.month.slice(5, 7)));
-        q = q.where("bill_date", ">=", from).where("bill_date", "<=", to);
+        where.push({ bill_date: { $gte: from, $lte: to } });
     }
     if (f.date_from)
-        q = q.where("bill_date", ">=", f.date_from);
+        where.push({ bill_date: { $gte: f.date_from } });
     if (f.date_to)
-        q = q.where("bill_date", "<=", f.date_to);
+        where.push({ bill_date: { $lte: f.date_to } });
     if (f.status)
-        q = q.where("status", "=", f.status);
+        where.push({ status: f.status });
     if (f.trip_id)
-        q = q.where("trip_id", "=", f.trip_id);
-    return q.orderBy("bill_date").orderBy("id").execute();
+        where.push({ trip_id: f.trip_id });
+    return findAll("expenses", allOf(where), { sort: { bill_date: 1, id: 1 } });
 }
 const periodLabel = (f) => f.month
         ? `${MONTH_ABBR[Number(f.month.slice(5, 7)) - 1] ?? ""}-${f.month.slice(0, 4)}`
@@ -180,15 +167,11 @@ function csvCell(value) {
     return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 async function loadInsightsData(year) {
-    let q = db().selectFrom("expenses").selectAll().where("status", "in", [...IN_EXCEL]);
-    if (year)
-        q = q.where("bill_date", ">=", `${year}-01-01`).where("bill_date", "<=", `${year}-12-31`);
-    const rows = await q.orderBy("bill_date", "desc").orderBy("id", "desc").execute();
-    const userIds = [...new Set(rows.map((r) => r.user_id))];
-    const users = userIds.length
-        ? await db().selectFrom("users").select(["id", "full_name"]).where("id", "in", userIds).execute()
-        : [];
-    const ownerName = new Map(users.map((u) => [u.id, u.full_name]));
+    const rows = await findAll("expenses", {
+        status: { $in: [...IN_EXCEL] },
+        ...(year ? { bill_date: { $gte: `${year}-01-01`, $lte: `${year}-12-31` } } : {}),
+    }, { sort: { bill_date: -1, id: -1 } });
+    const ownerName = await namesOf(rows.map((r) => r.user_id));
     const byPersonMap = new Map();
     const byProjectMap = new Map();
     const byMonthMap = new Map();

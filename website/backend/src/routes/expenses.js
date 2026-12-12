@@ -4,7 +4,8 @@ import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { config } from "../config.js";
-import { db } from "../db/database.js";
+import { allOf, deleteMany, findAll, findOne, insertMany, insertOne, namesOf, withTransaction } from "../db/database.js";
+import { deleteExpenses, deleteReceipts, updateExpenses } from "../db/locks.js";
 import { monthRange, nowISO } from "../lib/dates.js";
 import { HttpError, badRequest, conflict, notFound } from "../lib/errors.js";
 import { minorToString, toInrPaise } from "../lib/money.js";
@@ -35,7 +36,7 @@ const upload = multer({
     limits: { files: 1, fileSize: config().MAX_UPLOAD_MB * 1024 * 1024 },
 });
 async function getExpense(id, user) {
-    const expense = await db().selectFrom("expenses").selectAll().where("id", "=", id).executeTakeFirst();
+    const expense = await findOne("expenses", { id });
     if (!expense)
         throw notFound("Expense not found.");
     ensureCanView(user, expense.user_id);
@@ -52,17 +53,14 @@ async function ensureCanViewReceipt(user, receipt) {
     ensureCanView(user, receipt.user_id);
     if (receipt.user_id === user.id)
         return;
-    const sent = await db()
-        .selectFrom("expenses")
-        .select("id")
-        .where("receipt_id", "=", receipt.id)
-        .where("status", "!=", "draft")
-        .executeTakeFirst();
+    const sent = await findOne("expenses", { receipt_id: receipt.id, status: { $ne: "draft" } }, { fields: ["id"] });
     if (!sent)
         throw notFound();
 }
 async function one(id) {
-    const row = await db().selectFrom("expenses").selectAll().where("id", "=", id).executeTakeFirstOrThrow();
+    const row = await findOne("expenses", { id });
+    if (!row)
+        throw notFound("Expense not found.");
     return (await toOut([row]))[0];
 }
 const STATUS_WORD = { draft: "a draft", submitted: "waiting for review", approved: "approved", rejected: "rejected", sent_back: "sent back", paid: "paid" };
@@ -80,7 +78,7 @@ const versionOf = (req) => versionSchema.parse(req.body ?? {}).version;
 const nextVersion = (previous) => new Date(Math.max(Date.now(), Date.parse(previous) + 1)).toISOString();
 /** Why a bill could not be changed: someone else acted on it, it changed, or it is gone. */
 async function staleError(id, status) {
-    const now = await db().selectFrom("expenses").select("status").where("id", "=", id).executeTakeFirst();
+    const now = await findOne("expenses", { id }, { fields: ["status"] });
     if (!now)
         return conflict("This bill was deleted. Your screen now shows the latest.");
     if (now.status !== status)
@@ -102,21 +100,22 @@ async function ensureVersion(expense, version) {
 async function transition(expense, actor, to, { note = "", extra = {}, version, event = to } = {}) {
     await ensureVersion(expense, version);
     const now = nextVersion(expense.updated_at);
-    const stale = await db().transaction().execute(async (trx) => {
-        await trx
-            .insertInto("status_events")
-            .values({ expense_id: expense.id, actor_id: actor.id, from_status: expense.status, to_status: event, note, created_at: now })
-            .execute();
-        const result = await trx
-            .updateTable("expenses")
-            .set({ ...extra, status: to, updated_at: now })
-            .where("id", "=", expense.id)
-            .where("status", "=", expense.status)
-            .where("updated_at", "=", expense.updated_at)
-            .executeTakeFirst();
-        if (Number(result.numUpdatedRows) === 1)
+    const stale = await withTransaction(async (session) => {
+        const entry = await insertOne("status_events", { expense_id: expense.id, actor_id: actor.id, from_status: expense.status, to_status: event, note, created_at: now }, { session });
+        let matched;
+        try {
+            matched = await updateExpenses({ id: expense.id, status: expense.status, updated_at: expense.updated_at }, { ...extra, status: to, updated_at: now }, { session });
+        }
+        catch (error) {
+            // Inside a transaction the history entry is undone with it; without one, undo it here.
+            if (!session)
+                await deleteMany("status_events", { id: entry.id });
+            throw error;
+        }
+        if (matched === 1)
             return false;
-        // Undo the history entry too.
+        if (!session)
+            await deleteMany("status_events", { id: entry.id });
         throw new StaleWrite();
     }).catch((error) => {
         if (error instanceof StaleWrite)
@@ -131,14 +130,14 @@ class StaleWrite extends Error {
 async function checkTrip(tripId, user) {
     if (!tripId)
         return null;
-    const trip = await db().selectFrom("trips").selectAll().where("id", "=", tripId).executeTakeFirst();
+    const trip = await findOne("trips", { id: tripId });
     if (trip?.user_id !== user.id)
         throw badRequest("Choose one of your own trips.");
     return trip;
 }
 async function flagDuplicate(expense, exclude) {
     const other = await findSimilar(expense, exclude);
-    await db().updateTable("expenses").set({ possible_duplicate_of: other }).where("id", "=", expense.id).execute();
+    await updateExpenses({ id: expense.id }, { possible_duplicate_of: other });
     return other !== null;
 }
 /** Pushes a bill change to every open screen allowed to see it; never fails the request. */
@@ -149,7 +148,7 @@ function tell(kind, ids, actor, known = null) {
 }
 async function submit(expense, user, version) {
     if (expense.receipt_id !== null) {
-        const receipt = await db().selectFrom("receipts").select(["id", "sha256"]).where("id", "=", expense.receipt_id).executeTakeFirst();
+        const receipt = await findOne("receipts", { id: expense.receipt_id }, { fields: ["id", "sha256"] });
         if (receipt && (await receiptAlreadyUsed(receipt.sha256, receipt.id)))
             throw conflict("This exact bill file was already submitted.");
     }
@@ -178,11 +177,7 @@ expensesRouter.post("/receipts", upload.single("file"), async (req, res) => {
     const { key, sha256 } = await storage.save(kept.data, mime);
     // Where the file came from (AI labels, editing apps, camera), judged on the bytes as uploaded.
     const authenticity = await assessFile(file.buffer, kept).catch(() => null);
-    const receipt = await db()
-        .insertInto("receipts")
-        .values({ user_id: user.id, storage_key: key, mime, size_bytes: kept.data.length, sha256, created_at: nowISO(), authenticity: authenticity ? JSON.stringify(authenticity) : null })
-        .returningAll()
-        .executeTakeFirstOrThrow();
+    const receipt = await insertOne("receipts", { user_id: user.id, storage_key: key, mime, size_bytes: kept.data.length, sha256, created_at: nowISO(), authenticity: authenticity ? JSON.stringify(authenticity) : null });
     const duplicate = await receiptAlreadyUsed(sha256, receipt.id);
     res.status(201).json({
         id: receipt.id,
@@ -198,7 +193,7 @@ expensesRouter.post("/receipts", upload.single("file"), async (req, res) => {
     });
 });
 expensesRouter.get("/receipts/:id/file", async (req, res) => {
-    const receipt = await db().selectFrom("receipts").selectAll().where("id", "=", idParam.parse(req.params.id)).executeTakeFirst();
+    const receipt = await findOne("receipts", { id: idParam.parse(req.params.id) });
     if (!receipt)
         throw notFound();
     await ensureCanViewReceipt(me(res), receipt);
@@ -210,7 +205,7 @@ expensesRouter.get("/receipts/:id/file", async (req, res) => {
 });
 /** The bill as it will appear in the Excel and the PDF (first page), for the preview at upload. */
 expensesRouter.get("/receipts/:id/preview", async (req, res) => {
-    const receipt = await db().selectFrom("receipts").selectAll().where("id", "=", idParam.parse(req.params.id)).executeTakeFirst();
+    const receipt = await findOne("receipts", { id: idParam.parse(req.params.id) });
     if (!receipt)
         throw notFound();
     await ensureCanViewReceipt(me(res), receipt);
@@ -221,14 +216,14 @@ expensesRouter.get("/receipts/:id/preview", async (req, res) => {
     res.send(first.data);
 });
 expensesRouter.post("/receipts/:id/extract", async (req, res) => {
-    const receipt = await db().selectFrom("receipts").selectAll().where("id", "=", idParam.parse(req.params.id)).executeTakeFirst();
+    const receipt = await findOne("receipts", { id: idParam.parse(req.params.id) });
     if (receipt?.user_id !== me(res).id)
         throw notFound();
     const result = await extractReceipt(await storage.read(receipt.storage_key), receipt.mime);
     res.json(result);
 });
 expensesRouter.post("/receipts/:id/cloud-extract", async (req, res) => {
-    const receipt = await db().selectFrom("receipts").selectAll().where("id", "=", idParam.parse(req.params.id)).executeTakeFirst();
+    const receipt = await findOne("receipts", { id: idParam.parse(req.params.id) });
     if (receipt?.user_id !== me(res).id)
         throw notFound();
     try {
@@ -260,7 +255,7 @@ expensesRouter.post("/expenses", async (req, res) => {
     const trip = await checkTrip(body.trip_id, user);
     const receiptId = body.receipt_id ?? null;
     if (receiptId !== null) {
-        const receipt = await db().selectFrom("receipts").selectAll().where("id", "=", receiptId).executeTakeFirst();
+        const receipt = await findOne("receipts", { id: receiptId });
         if (receipt?.user_id !== user.id)
             throw badRequest("Receipt not found.");
         if (await receiptAlreadyUsed(receipt.sha256, receipt.id))
@@ -270,14 +265,8 @@ expensesRouter.post("/expenses", async (req, res) => {
     const rate = body.currency === "INR" ? 1_000_000 : body.fx_rate;
     const splitGroup = body.lines.length > 1 ? randomUUID() : null;
     const now = nowISO();
-    const ids = await db()
-        .transaction()
-        .execute(async (trx) => {
-        const created = [];
-        for (const line of body.lines) {
-            const { id } = await trx
-                .insertInto("expenses")
-                .values({
+    // One insert for every line of the bill, so they are all saved or none is.
+    const ids = (await insertMany("expenses", body.lines.map((line) => ({
                 user_id: user.id,
                 trip_id: body.trip_id ?? null,
                 trip_name: body.trip_name,
@@ -310,15 +299,9 @@ expensesRouter.post("/expenses", async (req, res) => {
                 paid_at: null,
                 created_at: now,
                 updated_at: now,
-            })
-                .returning("id")
-                .executeTakeFirstOrThrow();
-            created.push(id);
-        }
-        return created;
-    });
+            })))).map((r) => r.id);
     const own = new Set(ids);
-    const rows = await db().selectFrom("expenses").selectAll().where("id", "in", ids).execute();
+    const rows = await findAll("expenses", { id: { $in: ids } }, { sort: { id: 1 } });
     let duplicate = false;
     for (const row of rows)
         if (await flagDuplicate(row, own))
@@ -332,38 +315,38 @@ expensesRouter.post("/expenses", async (req, res) => {
     const rowWarning = await monthRowWarning(user.id, body.bill_date);
     if (rowWarning)
         warnings.push(rowWarning);
-    const fresh = await db().selectFrom("expenses").selectAll().where("id", "in", ids).orderBy("id").execute();
+    const fresh = await findAll("expenses", { id: { $in: ids } }, { sort: { id: 1 } });
     res.status(201).json({ expenses: await toOut(fresh), warnings });
     tell(body.submit ? "submitted" : "created", ids, user);
 });
 expensesRouter.get("/expenses", async (req, res) => {
     const user = me(res);
     const f = expenseFilterSchema.parse(req.query);
-    let q = db().selectFrom("expenses").selectAll();
+    const where = [];
     if (!isAdmin(user))
-        q = q.where("user_id", "=", user.id);
+        where.push({ user_id: user.id });
     if (f.user_id !== undefined)
-        q = q.where("user_id", "=", targetUserId(user, f.user_id));
+        where.push({ user_id: targetUserId(user, f.user_id) });
     if (f.trip_id !== undefined)
-        q = q.where("trip_id", "=", f.trip_id);
+        where.push({ trip_id: f.trip_id });
     if (f.status)
-        q = q.where("status", "=", f.status);
+        where.push({ status: f.status });
     if (f.month) {
         const { from, to } = monthRange(Number(f.month.slice(0, 4)), Number(f.month.slice(5, 7)));
-        q = q.where("bill_date", ">=", from).where("bill_date", "<=", to);
+        where.push({ bill_date: { $gte: from, $lte: to } });
     }
     if (f.year)
-        q = q.where("bill_date", ">=", `${f.year}-01-01`).where("bill_date", "<=", `${f.year}-12-31`);
+        where.push({ bill_date: { $gte: `${f.year}-01-01`, $lte: `${f.year}-12-31` } });
     if (f.date_from)
-        q = q.where("bill_date", ">=", f.date_from);
+        where.push({ bill_date: { $gte: f.date_from } });
     if (f.date_to)
-        q = q.where("bill_date", "<=", f.date_to);
+        where.push({ bill_date: { $lte: f.date_to } });
     if (isAdmin(user)) {
         // Other people's drafts stay private, whether the founder looks at everyone or at one person:
         // they are not submitted yet.
-        q = q.where((eb) => eb.or([eb("status", "!=", "draft"), eb("user_id", "=", user.id)]));
+        where.push({ $or: [{ status: { $ne: "draft" } }, { user_id: user.id }] });
     }
-    const rows = await q.orderBy("bill_date", "desc").orderBy("id", "desc").execute();
+    const rows = await findAll("expenses", allOf(where), { sort: { bill_date: -1, id: -1 } });
     res.json(await toOut(rows));
 });
 const vendorQuery = z.object({ name: z.string().trim().min(2).max(200) });
@@ -375,14 +358,7 @@ const vendorKey = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 expensesRouter.get("/expenses/vendor-memory", async (req, res) => {
     const { name } = vendorQuery.parse(req.query);
     const key = vendorKey(name);
-    const rows = await db()
-        .selectFrom("expenses")
-        .select(["paid_to", "category", "project_client"])
-        .where("user_id", "=", me(res).id)
-        .orderBy("bill_date", "desc")
-        .orderBy("id", "desc")
-        .limit(500)
-        .execute();
+    const rows = await findAll("expenses", { user_id: me(res).id }, { fields: ["paid_to", "category", "project_client"], sort: { bill_date: -1, id: -1 }, limit: 500 });
     const match = key.length >= 3 ? rows.find((r) => vendorKey(r.paid_to) === key) : undefined;
     res.json(match ?? null);
 });
@@ -396,13 +372,7 @@ expensesRouter.get("/expenses/summary", async (req, res) => {
     const user = me(res);
     const { year, user_id } = yearQuery.parse(req.query);
     const owner = targetUserId(user, user_id);
-    const rows = await db()
-        .selectFrom("expenses")
-        .selectAll()
-        .where("user_id", "=", owner)
-        .where("bill_date", ">=", `${year}-01-01`)
-        .where("bill_date", "<=", `${year}-12-31`)
-        .execute();
+    const rows = await findAll("expenses", { user_id: owner, bill_date: { $gte: `${year}-01-01`, $lte: `${year}-12-31` } });
     const summaries = [];
     for (let month = 1; month <= 12; month++) {
         const items = rows.filter((e) => Number(e.bill_date.slice(5, 7)) === month);
@@ -434,9 +404,8 @@ expensesRouter.put("/expenses/:id", async (req, res) => {
     await ensureVersion(expense, versionOf(req));
     await checkTrip(body.trip_id, user);
     const rate = body.currency === "INR" ? 1_000_000 : body.fx_rate;
-    await db()
-        .updateTable("expenses")
-        .set({
+    // Still editable and unchanged since it was read (another tab may have submitted it).
+    const matched = await updateExpenses({ id: expense.id, status: { $in: EDITABLE }, updated_at: expense.updated_at }, {
         trip_id: body.trip_id ?? null,
         trip_name: body.trip_name,
         bill_date: body.bill_date,
@@ -456,19 +425,12 @@ expensesRouter.put("/expenses/:id", async (req, res) => {
         igst_paise: body.igst,
         bill_available: expense.receipt_id === null ? 0 : expense.bill_available,
         updated_at: nextVersion(expense.updated_at),
-    })
-        .where("id", "=", expense.id)
-        // Still editable and unchanged since it was read (another tab may have submitted it).
-        .where("status", "in", EDITABLE)
-        .where("updated_at", "=", expense.updated_at)
-        .executeTakeFirst()
-        .then(async (result) => {
-        if (Number(result.numUpdatedRows) !== 1)
-            throw await staleError(expense.id, expense.status);
     });
+    if (matched !== 1)
+        throw await staleError(expense.id, expense.status);
     const warnings = taxWarnings(body.gstin, body.cgst, body.sgst, body.igst);
     const siblings = expense.split_group
-        ? (await db().selectFrom("expenses").select("id").where("split_group", "=", expense.split_group).execute()).map((r) => r.id)
+        ? (await findAll("expenses", { split_group: expense.split_group }, { fields: ["id"] })).map((r) => r.id)
         : [];
     const updated = await getExpense(expense.id, user);
     if (await flagDuplicate(updated, new Set([...siblings, expense.id])))
@@ -492,21 +454,19 @@ expensesRouter.delete("/expenses/:id", async (req, res) => {
     if (expense.user_id !== user.id || expense.status !== "draft")
         throw conflict("Only drafts can be deleted.");
     await ensureVersion(expense, versionOf(req));
-    await db().transaction().execute(async (trx) => {
-        // Bills that resembled this one are no longer duplicates of anything.
-        await trx.updateTable("expenses").set({ possible_duplicate_of: null }).where("possible_duplicate_of", "=", expense.id).execute();
-        await trx.deleteFrom("status_events").where("expense_id", "=", expense.id).execute();
-        const result = await trx.deleteFrom("expenses").where("id", "=", expense.id).where("status", "=", "draft").executeTakeFirst();
-        // Submitted from another tab meanwhile: keep it, and its history.
-        if (Number(result.numDeletedRows) !== 1)
-            throw conflict("This bill was submitted meanwhile, so it was not deleted. Your screen now shows the latest.");
-    });
+    // The bill goes first, and only while it is still a draft: submitted from another tab meanwhile,
+    // it stays, with its history.
+    if ((await deleteExpenses({ id: expense.id, status: "draft" })) !== 1)
+        throw conflict("This bill was submitted meanwhile, so it was not deleted. Your screen now shows the latest.");
+    // Bills that resembled this one are no longer duplicates of anything.
+    await updateExpenses({ possible_duplicate_of: expense.id }, { possible_duplicate_of: null });
+    await deleteMany("status_events", { expense_id: expense.id });
     if (expense.receipt_id !== null) {
-        const stillUsed = await db().selectFrom("expenses").select("id").where("receipt_id", "=", expense.receipt_id).executeTakeFirst();
+        const stillUsed = await findOne("expenses", { receipt_id: expense.receipt_id }, { fields: ["id"] });
         if (!stillUsed) {
-            const receipt = await db().selectFrom("receipts").selectAll().where("id", "=", expense.receipt_id).executeTakeFirst();
+            const receipt = await findOne("receipts", { id: expense.receipt_id });
             if (receipt) {
-                await db().deleteFrom("receipts").where("id", "=", receipt.id).execute();
+                await deleteReceipts({ id: receipt.id });
                 await storage.remove(receipt.storage_key);
             }
         }
@@ -553,12 +513,7 @@ expensesRouter.post("/expenses/:id/paid", requireAdmin, async (req, res) => {
 });
 expensesRouter.get("/expenses/:id/history", async (req, res) => {
     const expense = await getExpense(idParam.parse(req.params.id), me(res));
-    const events = await db()
-        .selectFrom("status_events")
-        .innerJoin("users", "users.id", "status_events.actor_id")
-        .select(["status_events.from_status", "status_events.to_status", "status_events.note", "status_events.created_at", "users.full_name"])
-        .where("expense_id", "=", expense.id)
-        .orderBy("status_events.id")
-        .execute();
-    res.json(events.map((e) => ({ from: e.from_status, to: e.to_status, note: e.note, by: e.full_name, at: e.created_at })));
+    const events = await findAll("status_events", { expense_id: expense.id }, { sort: { id: 1 } });
+    const names = await namesOf(events.map((e) => e.actor_id));
+    res.json(events.map((e) => ({ from: e.from_status, to: e.to_status, note: e.note, by: names.get(e.actor_id) ?? "", at: e.created_at })));
 });

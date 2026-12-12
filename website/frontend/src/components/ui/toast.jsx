@@ -7,7 +7,7 @@ const mark = {
 };
 const markColor = {
     success: "bg-[#1e6b45] text-white",
-    error: "bg-[#b42318] text-white",
+    error: "bg-[#d64545] text-white",
     info: "bg-white/15 text-white",
 };
 /** Short confirmations that slide up from the bottom and leave by themselves. */

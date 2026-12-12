@@ -4,7 +4,12 @@
  * every founder. Drafts stay private to their owner. Nothing is stored here; a screen that was
  * offline reloads its lists when it reconnects, so it never misses a change.
  */
-import { db } from "../db/database.js";
+import { findAll, findOne, namesOf } from "../db/database.js";
+/** Adds each bill's owner's name, as the old join did. */
+export async function withNames(rows) {
+    const names = await namesOf(rows.map((r) => r.user_id));
+    return rows.map((r) => ({ ...r, full_name: names.get(r.user_id) ?? "" }));
+}
 
 // A screen that hears nothing for a little over two heartbeats treats its connection as dead and
 // reconnects, so a connection that died silently is replaced within seconds.
@@ -38,7 +43,7 @@ export function subscribe(req, res, user) {
     const accessCheck = setInterval(() => {
         void (async () => {
             // A deactivated person, or one whose password was reset, loses the stream too.
-            const now = await db().selectFrom("users").select(["is_active", "token_version", "role"]).where("id", "=", user.id).executeTakeFirst();
+            const now = await findOne("users", { id: user.id }, { fields: ["is_active", "token_version", "role"] });
             if (!now || !now.is_active || now.token_version !== client.version) {
                 res.end();
                 return;
@@ -62,12 +67,7 @@ export function subscribe(req, res, user) {
 export async function announce(kind, expenseIds, actor, known = null) {
     if (!clients.size || !expenseIds.length)
         return;
-    const rows = known ?? await db()
-        .selectFrom("expenses")
-        .innerJoin("users", "users.id", "expenses.user_id")
-        .select(["expenses.id", "expenses.user_id", "expenses.status", "expenses.paid_to", "expenses.amount_inr_paise", "users.full_name"])
-        .where("expenses.id", "in", expenseIds)
-        .execute();
+    const rows = known ?? await withNames(await findAll("expenses", { id: { $in: expenseIds } }, { fields: ["id", "user_id", "status", "paid_to", "amount_inr_paise"] }));
     const first = rows[0];
     if (!first)
         return;

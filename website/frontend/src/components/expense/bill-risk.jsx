@@ -16,7 +16,7 @@ export function AiVerdict({ risk, compact = false }) {
         return null;
     const title = ai.verdict === "generated" ? "AI-generated bill" : "Bill edited with AI";
     if (compact)
-        return <span className="rounded bg-danger px-1.5 py-0.5 text-[12px] font-semibold text-white">{ai.verdict === "generated" ? "AI" : "AI-edited"}</span>;
+        return <span className="rounded bg-[#fdecec] px-1.5 py-0.5 text-[12px] font-semibold text-danger ring-1 ring-inset ring-[#f4c4c4]">{ai.verdict === "generated" ? "AI" : "AI-edited"}</span>;
     return (<div role="alert" className="mb-3 rounded-xl border border-danger/40 bg-[#f8ecea] px-4 py-3">
       <p className="text-sm font-semibold text-danger">
         {title}{ai.tool ? ` · ${ai.tool}` : ""}

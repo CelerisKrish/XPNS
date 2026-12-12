@@ -4,9 +4,8 @@
  * GEMINI_DAILY_LIMIT keeps usage inside the free tier; the key must belong to a Google Cloud
  * project with billing disabled so it can never be charged.
  */
-import { sql } from "kysely";
 import { config } from "../config.js";
-import { db } from "../db/database.js";
+import { col } from "../db/database.js";
 import { todayISO } from "../lib/dates.js";
 import { CloudUnavailable, QuotaExceeded, requestExtraction } from "./gemini-request.js";
 export { CloudUnavailable } from "./gemini-request.js";
@@ -15,21 +14,16 @@ export function cloudConfigured() {
     return GEMINI_ENABLED && GEMINI_API_KEY.length > 0;
 }
 export async function remainingToday() {
-    const row = await db().selectFrom("ai_usage").select("calls").where("day", "=", todayISO()).executeTakeFirst();
+    const row = await col("ai_usage").findOne({ _id: todayISO() });
     return Math.max(config().GEMINI_DAILY_LIMIT - (row?.calls ?? 0), 0);
 }
 /** Atomically takes one call from today's allowance. */
 async function reserveCall() {
     const day = todayISO();
     const limit = config().GEMINI_DAILY_LIMIT;
-    await db().insertInto("ai_usage").values({ day, calls: 0 }).onConflict((oc) => oc.column("day").doNothing()).execute();
-    const result = await db()
-        .updateTable("ai_usage")
-        .set({ calls: sql `calls + 1` })
-        .where("day", "=", day)
-        .where("calls", "<", limit)
-        .executeTakeFirst();
-    if (Number(result.numUpdatedRows) === 0) {
+    await col("ai_usage").updateOne({ _id: day }, { $setOnInsert: { calls: 0 } }, { upsert: true });
+    const result = await col("ai_usage").updateOne({ _id: day, calls: { $lt: limit } }, { $inc: { calls: 1 } });
+    if (result.modifiedCount === 0) {
         throw new CloudUnavailable("Today's cloud reading limit is used up. Please fill in the details by hand.");
     }
 }

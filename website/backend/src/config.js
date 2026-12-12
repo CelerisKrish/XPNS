@@ -7,6 +7,13 @@ const bool = z
 const schema = z.object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     PORT: z.coerce.number().int().positive().default(4000),
+    // The company's MongoDB (e.g. mongodb+srv://user:password@cluster/...). Keep it secret: .env only.
+    // Empty outside production: XPNS runs a MongoDB of its own, kept in MONGO_LOCAL_DIR.
+    MONGODB_URI: z.string().default(""),
+    MONGODB_DB: z.string().default("xpns"),
+    MONGO_LOCAL_DIR: z.string().default("./data/mongo"),
+    MONGO_LOCAL_PORT: z.coerce.number().int().positive().default(27027),
+    // The old SQLite database and bill folder, read only by `npm run copy:sqlite`.
     DATABASE_FILE: z.string().default("./data/xpns.db"),
     JWT_SECRET: z.string().min(32).default("dev-only-change-me-dev-only-change-me-dev-only"),
     COOKIE_SECURE: bool,

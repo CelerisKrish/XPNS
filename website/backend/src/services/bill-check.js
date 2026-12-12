@@ -6,7 +6,7 @@
  * or, for a PDF, Word, Excel or email bill never read, from its text now. A photo that was never
  * read is not guessed at: its card says it was not checked.
  */
-import { db } from "../db/database.js";
+import { findAll } from "../db/database.js";
 import { MONTH_ABBR } from "../lib/dates.js";
 import * as storage from "./storage.js";
 import { TEXT_DOCUMENTS, documentText } from "./documents.js";
@@ -97,13 +97,11 @@ export async function checksForReceipts(receiptIds) {
     const checks = new Map();
     if (!receiptIds.length)
         return checks;
-    const lines = await db()
-        .selectFrom("expenses")
-        .select(["receipt_id", "bill_date", "currency", "amount_original_minor", "extraction"])
-        .where("receipt_id", "in", receiptIds)
-        .where("status", "!=", "rejected")
-        .execute();
-    const receipts = await db().selectFrom("receipts").select(["id", "storage_key", "mime", "sha256"]).where("id", "in", receiptIds).execute();
+    const lines = await findAll("expenses", { receipt_id: { $in: receiptIds }, status: { $ne: "rejected" } }, {
+        fields: ["receipt_id", "bill_date", "currency", "amount_original_minor", "extraction"],
+        sort: { id: 1 },
+    });
+    const receipts = await findAll("receipts", { id: { $in: receiptIds } }, { fields: ["id", "storage_key", "mime", "sha256"] });
     for (const receipt of receipts) {
         const own = lines.filter((l) => l.receipt_id === receipt.id);
         if (!own.length)

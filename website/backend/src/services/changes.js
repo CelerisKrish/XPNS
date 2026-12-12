@@ -6,9 +6,9 @@
  * The founder's note carries the bill's own checks (does it match the bill, its fake-bill risk,
  * a possible duplicate) so the decision can start from the note.
  */
-import { db } from "../db/database.js";
+import { findAll, findOne, insertMany } from "../db/database.js";
 import { toOut } from "./expense-view.js";
-import { announce, sendTo } from "./live.js";
+import { announce, sendTo, withNames } from "./live.js";
 import { pushTo } from "./push.js";
 
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
@@ -27,7 +27,7 @@ async function notesFor(kind, rows, actor) {
     const total = rows.reduce((sum, r) => sum + r.amount_inr_paise, 0);
     const bill = `${first.paid_to} · ${formatInr(total)}`;
     if (kind === "submitted") {
-        const founders = await db().selectFrom("users").select("id").where("role", "=", "admin").where("is_active", "=", 1).where("id", "!=", actor.id).execute();
+        const founders = await findAll("users", { role: "admin", is_active: 1, id: { $ne: actor.id } }, { fields: ["id"] });
         if (!founders.length)
             return [];
         // The bill's checks make the note more useful, but a check that fails must never cost the
@@ -63,31 +63,20 @@ async function notesFor(kind, rows, actor) {
 }
 
 export async function publishChange(kind, ids, actor, known = null) {
-    const rows = known ?? await db()
-        .selectFrom("expenses")
-        .innerJoin("users", "users.id", "expenses.user_id")
-        .selectAll("expenses")
-        .select("users.full_name")
-        .where("expenses.id", "in", ids)
-        .orderBy("expenses.id")
-        .execute();
+    const rows = known ?? await withNames(await findAll("expenses", { id: { $in: ids } }, { sort: { id: 1 } }));
     if (!rows.length)
         return;
     await announce(kind, ids, actor, rows);
     // The reason the founder gave, for a bill sent back, rejected or reopened.
     if (kind === "rejected" || kind === "sent_back" || kind === "reopened") {
-        const last = await db().selectFrom("status_events").select("note").where("expense_id", "=", rows[0].id).orderBy("id", "desc").executeTakeFirst();
+        const last = await findOne("status_events", { expense_id: rows[0].id }, { sort: { id: -1 }, fields: ["note"] });
         rows[0] = { ...rows[0], note: last?.note ?? "" };
     }
     const notes = await notesFor(kind, rows, actor);
     if (!notes.length)
         return;
     const created_at = new Date().toISOString();
-    const saved = await db()
-        .insertInto("notifications")
-        .values(notes.map((n) => ({ ...n, kind, expense_id: rows[0].id, created_at })))
-        .returningAll()
-        .execute();
+    const saved = await insertMany("notifications", notes.map((n) => ({ ...n, kind, expense_id: rows[0].id, created_at, read_at: null })));
     for (const n of saved)
         sendTo([n.user_id], "notification", n);
     await pushTo([...new Set(saved.map((n) => n.user_id))], {

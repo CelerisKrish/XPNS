@@ -1,5 +1,6 @@
 /** Shapes database rows for the API (money as "450.00" strings) and for the Excel filler. */
-import { db } from "../db/database.js";
+import { findAll, namesOf } from "../db/database.js";
+import { updateReceipts } from "../db/locks.js";
 import { MONTH_NAME, monthRange } from "../lib/dates.js";
 import { microsToString, minorToString } from "../lib/money.js";
 import { assessFile, riskScore } from "./authenticity.js";
@@ -37,7 +38,7 @@ async function authenticityOf(receipts) {
             value = data ? await assessFile(data, { data, mime: r.mime }).catch(() => null) : null;
             // Keeping the result only saves work next time; a failure here never breaks the answer.
             if (value)
-                await db().updateTable("receipts").set({ authenticity: JSON.stringify(value) }).where("id", "=", r.id).execute().catch(() => undefined);
+                await updateReceipts({ id: r.id }, { authenticity: JSON.stringify(value) }).catch(() => undefined);
         }
         out.set(r.id, value);
     }
@@ -49,12 +50,11 @@ export async function toOut(rows) {
     const userIds = [...new Set(rows.map((r) => r.user_id))];
     const tripIds = [...new Set(rows.map((r) => r.trip_id).filter((v) => v !== null))];
     const receiptIds = [...new Set(rows.map((r) => r.receipt_id).filter((v) => v !== null))];
-    const [users, trips, receipts] = await Promise.all([
-        db().selectFrom("users").select(["id", "full_name"]).where("id", "in", userIds).execute(),
-        tripIds.length ? db().selectFrom("trips").select(["id", "name"]).where("id", "in", tripIds).execute() : [],
-        receiptIds.length ? db().selectFrom("receipts").select(["id", "mime", "sha256", "storage_key", "authenticity"]).where("id", "in", receiptIds).execute() : [],
+    const [userName, trips, receipts] = await Promise.all([
+        namesOf(userIds),
+        tripIds.length ? findAll("trips", { id: { $in: tripIds } }, { fields: ["id", "name"] }) : [],
+        receiptIds.length ? findAll("receipts", { id: { $in: receiptIds } }, { fields: ["id", "mime", "sha256", "storage_key", "authenticity"] }) : [],
     ]);
-    const userName = new Map(users.map((u) => [u.id, u.full_name]));
     const tripName = new Map(trips.map((t) => [t.id, t.name]));
     const receiptMime = new Map(receipts.map((r) => [r.id, r.mime]));
     // The first 12 characters of the file's SHA-256: the same code printed on its proof card.
@@ -107,7 +107,7 @@ export async function toOut(rows) {
 export async function toBillLines(rows) {
     const tripIds = [...new Set(rows.map((r) => r.trip_id).filter((v) => v !== null))];
     const trips = tripIds.length
-        ? await db().selectFrom("trips").select(["id", "project_client"]).where("id", "in", tripIds).execute()
+        ? await findAll("trips", { id: { $in: tripIds } }, { fields: ["id", "project_client"] })
         : [];
     const project = new Map(trips.map((t) => [t.id, t.project_client]));
     return rows.map((e) => ({
@@ -128,14 +128,7 @@ export async function monthRowWarning(userId, billDate) {
     const year = Number(billDate.slice(0, 4));
     const month = Number(billDate.slice(5, 7));
     const { from, to } = monthRange(year, month);
-    const rows = await db()
-        .selectFrom("expenses")
-        .selectAll()
-        .where("user_id", "=", userId)
-        .where("bill_date", ">=", from)
-        .where("bill_date", "<=", to)
-        .where("status", "not in", ["draft", "rejected"])
-        .execute();
+    const rows = await findAll("expenses", { user_id: userId, bill_date: { $gte: from, $lte: to }, status: { $nin: ["draft", "rejected"] } }, { sort: { id: 1 } });
     const needed = countRows(await toBillLines(rows));
     if (needed <= ROW_LIMIT)
         return null;

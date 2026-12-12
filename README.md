@@ -28,7 +28,7 @@ automatically and keeps every bill, with all its details, in a downloadable JSON
 
 | Folder | What |
 | --- | --- |
-| `website/backend/` | Node.js 24, Express 5 (JavaScript), Kysely on SQLite (`node:sqlite`), zod. Auth, privacy rules, workflow, Excel and JSON exports, bill reading (Tesseract.js first, then Gemini). |
+| `website/backend/` | Node.js 24, Express 5 (JavaScript), MongoDB (official `mongodb` driver; bill files in GridFS), zod. Auth, privacy rules, workflow, Excel and JSON exports, bill reading (Tesseract.js first, then Gemini). |
 | `website/frontend/` | React 19 (JSX), Vite, React Router, Tailwind CSS 4, SWR. Employee and founder screens. |
 | `docs/` | Decisions and open questions. |
 
@@ -36,7 +36,12 @@ The mobile app (Android + iOS) comes next; it will use the same API with a Beare
 
 ## Run it locally
 
-Needs Node.js 24 or newer (it uses the built-in `node:sqlite`, so there are no native modules to compile).
+Needs Node.js 24 or newer.
+
+**Database.** XPNS stores everything in MongoDB: people, bills, history, notifications, and the bill files themselves (GridFS).
+Set `MONGODB_URI` in `website/backend/.env` to the company's MongoDB. Leave it empty on a laptop and XPNS starts a MongoDB of its own
+(downloaded once, about 100 MB) and keeps it in `website/backend/data/mongo`. Moving older SQLite data across: stop the backend, run
+`npm run copy:sqlite` in `website/backend` once, start it again. The SQLite file is only read and stays as a backup.
 
 ```bash
 # Backend
@@ -95,7 +100,7 @@ cd ../backend && npm ci
 NODE_ENV=production JWT_SECRET=... COOKIE_SECURE=true npm start      # serves ../frontend/dist and /api on PORT
 ```
 
-Put it behind HTTPS. Back up `data/xpns.db` and `storage/` (bill images).
+Production needs `MONGODB_URI`. Put it behind HTTPS. Back up the MongoDB database (bill images are inside it).
 
 ## Checks
 

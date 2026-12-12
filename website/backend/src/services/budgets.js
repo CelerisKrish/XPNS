@@ -4,10 +4,11 @@
  *
  * Colours: up to 90% of the budget is green, above 90% up to 100% is yellow, above 100% is red.
  */
-import { db } from "../db/database.js";
+import { col, findAll } from "../db/database.js";
 import { monthRange } from "../lib/dates.js";
 import { minorToString } from "../lib/money.js";
-import { EMPLOYEE_BUDGET_PAISE, FOUNDER_BUDGET_PAISE } from "../db/migrations/009-budgets.js";
+export const EMPLOYEE_BUDGET_PAISE = 400_000;
+export const FOUNDER_BUDGET_PAISE = 500_000;
 export const defaultBudget = (role) => (role === "admin" ? FOUNDER_BUDGET_PAISE : EMPLOYEE_BUDGET_PAISE);
 /** "green" up to 90%, "yellow" above 90% up to 100%, "red" above 100%. Integer maths, so 90.00% is green. */
 export function budgetLevel(spentPaise, budgetPaise) {
@@ -22,24 +23,22 @@ export function budgetLevel(spentPaise, budgetPaise) {
 /** One row per person: their budget for the month, what they have used and what is left. */
 export async function monthBudgets(month, userIds) {
     const { from, to } = monthRange(Number(month.slice(0, 4)), Number(month.slice(5, 7)));
-    let people = db().selectFrom("users").select(["id", "full_name", "role", "is_active", "monthly_budget_paise"]);
-    people = userIds ? people.where("id", "in", userIds) : people.where("is_active", "=", 1);
-    const users = await people.orderBy("full_name").execute();
+    const users = await findAll("users", userIds ? { id: { $in: userIds } } : { is_active: 1 }, {
+        fields: ["id", "full_name", "role", "is_active", "monthly_budget_paise"],
+        sort: { full_name: 1 },
+    });
     if (!users.length)
         return [];
-    const spent = await db()
-        .selectFrom("expenses")
-        .select(["user_id", db().fn.sum("amount_inr_paise").as("paise"), db().fn.countAll().as("bills")])
-        .where("user_id", "in", users.map((u) => u.id))
-        .where("bill_date", ">=", from)
-        .where("bill_date", "<=", to)
-        .where("status", "not in", ["draft", "rejected"])
-        .groupBy("user_id")
-        .execute();
-    const byUser = new Map(spent.map((r) => [r.user_id, { paise: Number(r.paise ?? 0), bills: Number(r.bills) }]));
+    const spent = await col("expenses")
+        .aggregate([
+        { $match: { user_id: { $in: users.map((u) => u.id) }, bill_date: { $gte: from, $lte: to }, status: { $nin: ["draft", "rejected"] } } },
+        { $group: { _id: "$user_id", paise: { $sum: "$amount_inr_paise" }, bills: { $sum: 1 } } },
+    ])
+        .toArray();
+    const byUser = new Map(spent.map((r) => [r._id, { paise: r.paise, bills: r.bills }]));
     return users.map((u) => {
         const used = byUser.get(u.id) ?? { paise: 0, bills: 0 };
-        const budget = u.monthly_budget_paise;
+        const budget = u.monthly_budget_paise ?? defaultBudget(u.role);
         return {
             user_id: u.id,
             full_name: u.full_name,

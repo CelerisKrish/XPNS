@@ -2,10 +2,10 @@ import request from "supertest";
 import sharp from "sharp";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Workbook } from "../src/services/excel/xlsx.js";
-import { db } from "../src/db/database.js";
-import fs from "node:fs/promises";
+import { findOne } from "../src/db/database.js";
+import { deleteReceipts, updateExpenses, updateReceipts } from "../src/db/locks.js";
 import { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
-import { pathFor } from "../src/services/storage.js";
+import * as storage from "../src/services/storage.js";
 import { budgetLevel } from "../src/services/budgets.js";
 import { PASSWORD, PNG, TODAY, agentFor, expenseBody, getApp, resetDb, upload } from "./helpers.js";
 const binary = (res, cb) => {
@@ -149,12 +149,13 @@ describe("workflow", () => {
         }
         const paid = await founder.post(`/api/expenses/${String(room.id)}/paid`).send({ paid_at: TODAY, payment_reference: "UTR1" });
         expect(paid.body.status).toBe("paid");
-        // Once approved, the claim and its bill are locked: by the API and by the database.
+        // Once approved, the claim and its bill are locked: by the API and by every write to the database.
         expect((await asha.put(`/api/expenses/${String(food.id)}`).send({ ...expenseBody(), amount_original: "1.00" })).status).toBe(409);
-        await expect(db().updateTable("expenses").set({ amount_inr_paise: 1 }).where("id", "=", food.id).execute()).rejects.toThrow(/locked/);
-        await expect(db().updateTable("expenses").set({ status: "draft" }).where("id", "=", food.id).execute()).rejects.toThrow(/locked/);
-        await expect(db().updateTable("receipts").set({ storage_key: "swapped" }).where("id", "=", receiptId).execute()).rejects.toThrow(/locked/);
-        await expect(db().deleteFrom("receipts").where("id", "=", receiptId).execute()).rejects.toThrow(/locked/);
+        await expect(updateExpenses({ id: food.id }, { amount_inr_paise: 1 })).rejects.toThrow(/locked/);
+        await expect(updateExpenses({ id: food.id }, { status: "draft" })).rejects.toThrow(/locked/);
+        await expect(updateReceipts({ id: receiptId }, { storage_key: "swapped" })).rejects.toThrow(/locked/);
+        await expect(deleteReceipts({ id: receiptId })).rejects.toThrow(/locked/);
+        expect((await findOne("expenses", { id: food.id })).amount_inr_paise).toBe(72000);
         const advance = { user_id: room.user_id, trip_id: trip.id, amount_inr: "1000", given_on: TODAY };
         expect((await asha.post("/api/advances").send(advance)).status).toBe(403);
         expect((await founder.post("/api/advances").send(advance)).status).toBe(201);
@@ -195,8 +196,8 @@ describe("workflow", () => {
         expect(embedded).toHaveLength(1);
         expect(Buffer.from(decodePDFRawStream(embedded[0]).decode()).equals(PNG)).toBe(true);
         // A bill file changed on the server after upload is called out, never passed off as proof.
-        const stored = await db().selectFrom("receipts").select("storage_key").where("id", "=", receiptId).executeTakeFirstOrThrow();
-        await fs.writeFile(pathFor(stored.storage_key), Buffer.concat([PNG, Buffer.from("tampered")]));
+        const stored = await findOne("receipts", { id: receiptId });
+        await storage.replace(stored.storage_key, Buffer.concat([PNG, Buffer.from("tampered")]));
         const again = await asha.get(`/api/exports/excel?year=${year}`).buffer(true).parse(binary);
         const notes = (await Workbook.load(again.body)).sheet("Approvals")?.read("K5").value;
         expect(String(notes)).toContain("changed after upload");
@@ -209,8 +210,8 @@ describe("workflow", () => {
         await founder.post(`/api/expenses/${String(expense.id)}/review`).send({ action: "approve" });
         expect((await asha.post(`/api/expenses/${String(expense.id)}/reopen`).send({ reason: "Please" })).status).toBe(403);
         expect((await founder.post(`/api/expenses/${String(expense.id)}/reopen`).send({ reason: "" })).status).toBe(422);
-        // Without a recorded reopen, the database itself still refuses to unlock the bill.
-        await expect(db().updateTable("expenses").set({ status: "submitted" }).where("id", "=", expense.id).execute()).rejects.toThrow(/locked/);
+        // Without a recorded reopen, the database layer itself still refuses to unlock the bill.
+        await expect(updateExpenses({ id: expense.id }, { status: "submitted" })).rejects.toThrow(/locked/);
         const reopened = await founder.post(`/api/expenses/${String(expense.id)}/reopen`).send({ reason: "Amount typed wrong" });
         expect(reopened.status).toBe(200);
         expect(reopened.body.status).toBe("submitted");
@@ -245,15 +246,15 @@ describe("workflow", () => {
         const queue = (await founder.get("/api/expenses?status=submitted")).body;
         expect(queue.find((e) => e.id === created.id)?.bill_authenticity?.level).toBe("high");
         // A bill uploaded before the check existed is scored from its stored file the first time it is seen.
-        await db().updateTable("receipts").set({ authenticity: null }).where("id", "=", receiptId).execute();
+        await updateReceipts({ id: receiptId }, { authenticity: null });
         expect((await founder.get(`/api/expenses/${String(created.id)}`)).body.bill_authenticity.percent).toBeGreaterThanOrEqual(95);
-        expect((await db().selectFrom("receipts").select("authenticity").where("id", "=", receiptId).executeTakeFirst())?.authenticity).toContain("Midjourney");
+        expect((await findOne("receipts", { id: receiptId }))?.authenticity).toContain("Midjourney");
         // Approved bills (locked) are scored too, and their file stays locked.
         await founder.post(`/api/expenses/${String(created.id)}/review`).send({ action: "approve" });
-        await db().updateTable("receipts").set({ authenticity: null }).where("id", "=", receiptId).execute();
+        await updateReceipts({ id: receiptId }, { authenticity: null });
         expect((await founder.get("/api/expenses")).status).toBe(200);
         expect((await founder.get(`/api/expenses/${String(created.id)}`)).body.bill_authenticity.level).toBe("high");
-        await expect(db().updateTable("receipts").set({ sha256: "0".repeat(64) }).where("id", "=", receiptId).execute()).rejects.toThrow(/locked/);
+        await expect(updateReceipts({ id: receiptId }, { sha256: "0".repeat(64) })).rejects.toThrow(/locked/);
     });
     it("shows on every bill whether the claim matches the bill", async () => {
         const email = Buffer.from(`From: demo@xpns.test\r\nSubject: Bill\r\nContent-Type: text/plain\r\n\r\nMeru Cabs Pune\r\nDate: ${TODAY.split("-").reverse().join("/")}\r\nAirport drop  850\r\nTotal  850\r\n`);

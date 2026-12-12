@@ -2,7 +2,8 @@
 import { parseArgs } from "node:util";
 import readline from "node:readline";
 import { Writable } from "node:stream";
-import { closeDb, db, migrate } from "../db/database.js";
+import { closeDb, findOne, insertOne, migrate } from "../db/database.js";
+import { defaultBudget } from "../services/budgets.js";
 import { nowISO } from "../lib/dates.js";
 import { hashPassword } from "../lib/security.js";
 import { email as emailSchema, password as passwordSchema } from "../schemas.js";
@@ -36,14 +37,12 @@ if (first !== again) {
 }
 const password = passwordSchema.parse(first);
 await migrate();
-const existing = await db().selectFrom("users").select("id").where("email", "=", email).executeTakeFirst();
+const existing = await findOne("users", { email }, { fields: ["id"] });
 if (existing) {
     console.error("An account with this email already exists.");
     process.exit(1);
 }
-await db()
-    .insertInto("users")
-    .values({
+await insertOne("users", {
     email,
     full_name: values.name.trim(),
     designation: values.designation ?? "",
@@ -53,7 +52,8 @@ await db()
     is_active: 1,
     token_version: 0,
     created_at: nowISO(),
-})
-    .execute();
+    onboarded_at: null,
+    monthly_budget_paise: defaultBudget("admin"),
+});
 await closeDb();
 console.log(`Admin ${email} created.`);

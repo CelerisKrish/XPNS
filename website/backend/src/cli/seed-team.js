@@ -7,7 +7,7 @@
  * and all bills are left alone.
  */
 import { config } from "../config.js";
-import { closeDb, db, migrate } from "../db/database.js";
+import { closeDb, findOne, insertOne, migrate, updateMany } from "../db/database.js";
 import { nowISO } from "../lib/dates.js";
 import { hashPassword } from "../lib/security.js";
 import { defaultBudget } from "../services/budgets.js";
@@ -24,7 +24,7 @@ const TEAM = [
 await migrate();
 const hashes = { "founder-test": await hashPassword("founder-test"), "employee-test": await hashPassword("employee-test") };
 for (const p of TEAM) {
-    const found = await db().selectFrom("users").select(["id", "token_version"]).where("email", "=", p.email).executeTakeFirst();
+    const found = await findOne("users", { email: p.email }, { fields: ["id", "token_version"] });
     const values = {
         full_name: p.name,
         role: p.role,
@@ -34,13 +34,10 @@ for (const p of TEAM) {
     };
     if (found) {
         // A reset password signs the old sessions out, as it does from the People page.
-        await db().updateTable("users").set({ ...values, token_version: found.token_version + 1 }).where("id", "=", found.id).execute();
+        await updateMany("users", { id: found.id }, { ...values, token_version: found.token_version + 1 });
     }
     else {
-        await db()
-            .insertInto("users")
-            .values({ ...values, email: p.email, designation: p.designation, reporting_manager: "", token_version: 0, created_at: nowISO() })
-            .execute();
+        await insertOne("users", { ...values, email: p.email, designation: p.designation, reporting_manager: "", token_version: 0, created_at: nowISO(), onboarded_at: null });
     }
     console.log(`${found ? "updated" : "added  "}  ${p.role === "admin" ? "founder " : "employee"}  ${p.email.padEnd(28)} ${p.password}`);
 }

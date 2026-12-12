@@ -1,26 +1,16 @@
 /** Finds bills that look like they were already claimed, by anyone in the company. */
-import { db } from "../db/database.js";
+import { findAll, findOne } from "../db/database.js";
 import { normaliseVendor } from "./checks.js";
 /** Exact same file already attached to a submitted (not draft, not rejected) claim. */
 export async function receiptAlreadyUsed(sha256, excludeReceiptId) {
-    let query = db()
-        .selectFrom("expenses")
-        .innerJoin("receipts", "receipts.id", "expenses.receipt_id")
-        .select("expenses.id")
-        .where("receipts.sha256", "=", sha256)
-        .where("expenses.status", "not in", ["draft", "rejected"]);
-    if (excludeReceiptId !== null)
-        query = query.where("receipts.id", "!=", excludeReceiptId);
-    return (await query.limit(1).executeTakeFirst()) !== undefined;
+    const same = await findAll("receipts", { sha256, ...(excludeReceiptId !== null ? { id: { $ne: excludeReceiptId } } : {}) }, { fields: ["id"] });
+    if (!same.length)
+        return false;
+    return (await findOne("expenses", { receipt_id: { $in: same.map((r) => r.id) }, status: { $nin: ["draft", "rejected"] } }, { fields: ["id"] })) !== undefined;
 }
 /** Same vendor, date, amount and currency, or the same GSTIN + invoice number. */
 export async function findSimilar(expense, excludeIds) {
-    const candidates = await db()
-        .selectFrom("expenses")
-        .selectAll()
-        .where("bill_date", "=", expense.bill_date)
-        .where("status", "!=", "rejected")
-        .execute();
+    const candidates = await findAll("expenses", { bill_date: expense.bill_date, status: { $ne: "rejected" } }, { sort: { id: 1 } });
     const vendor = normaliseVendor(expense.paid_to);
     for (const other of candidates) {
         if (other.id === expense.id || excludeIds.has(other.id))

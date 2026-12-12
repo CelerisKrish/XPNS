@@ -1,7 +1,7 @@
 /** Does the claim match its own bill? The same wording as the Excel and the PDF. */
 const LOOK = {
     match: { word: "Matches", text: "text-[#1e6b45]", box: "border-[#c5dccd] bg-[#eaf2ec] text-[#1e6b45]" },
-    mismatch: { word: "Differs", text: "text-danger", box: "border-[#e8c4bf] bg-[#f8ecea] text-[#b42318]" },
+    mismatch: { word: "Differs", text: "text-danger", box: "border-[#e8c4bf] bg-[#f8ecea] text-[#d64545]" },
     unchecked: { word: "Not checked", text: "text-subtle", box: "border-line bg-sunken/60 text-muted" },
 };
 

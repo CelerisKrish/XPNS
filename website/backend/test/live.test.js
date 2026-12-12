@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { performance } from "node:perf_hooks";
 import { Blob } from "node:buffer";
 import sharp from "sharp";
-import { db } from "../src/db/database.js";
+import { findAll, findOne, updateMany } from "../src/db/database.js";
 import { closeLive, liveClients } from "../src/services/live.js";
 import { pdfText } from "../src/services/pdf.js";
 import { setPushSender } from "../src/services/push.js";
@@ -162,14 +162,14 @@ describe("live sync", () => {
         const ashaToken = await tokenFor("asha@xpns.test");
         await listen(ashaToken);
         expect(liveClients()).toBe(1);
-        await db().updateTable("users").set({ is_active: 0 }).where("email", "=", "asha@xpns.test").execute();
+        await updateMany("users", { email: "asha@xpns.test" }, { is_active: 0 });
         expect((await fetch(`${base}/api/events`, { headers: { Authorization: `Bearer ${ashaToken}` } })).status).toBe(401);
     });
 
     it("keeps advances, people and the bell in step across screens", async () => {
         const founderToken = await tokenFor("founder@xpns.test");
         const [ashaToken, rohanToken] = await Promise.all([tokenFor("asha@xpns.test"), tokenFor("rohan@xpns.test")]);
-        const asha = (await db().selectFrom("users").select("id").where("email", "=", "asha@xpns.test").executeTakeFirstOrThrow()).id;
+        const asha = (await findOne("users", { email: "asha@xpns.test" }, { fields: ["id"] })).id;
         const [founderTab, ashaPhone, ashaLaptop, rohan] = await Promise.all([listen(founderToken), listen(ashaToken), listen(ashaToken), listen(rohanToken)]);
         // An advance recorded on one founder screen reaches every founder screen and the person it is for.
         expect((await call(founderToken, "POST", "/advances", { user_id: asha, amount_inr: "500.00", given_on: expenseBody().bill_date, note: "" })).status).toBe(201);
@@ -250,7 +250,7 @@ describe("all features together", () => {
         expect(asha.notes.at(-1).body).toContain("Please upload the hotel's original invoice");
         expect(pushed.map((p) => p.endpoint)).toEqual(["https://push.example/asha-phone"]);
         // A phone that has gone away (410) is forgotten.
-        expect((await db().selectFrom("push_subscriptions").select("endpoint").execute()).map((s) => s.endpoint)).not.toContain("https://push.example/asha-gone");
+        expect((await findAll("push_subscriptions", {}, { fields: ["endpoint"] })).map((s) => s.endpoint)).not.toContain("https://push.example/asha-gone");
 
         // 4. Asha sends it again; the founder is notified again.
         expect((await call(ashaToken, "POST", `/expenses/${String(bill.id)}/submit`)).status).toBe(200);

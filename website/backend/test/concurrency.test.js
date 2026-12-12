@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { db } from "../src/db/database.js";
+import { findOne } from "../src/db/database.js";
 import { agentFor, expenseBody, resetDb } from "./helpers.js";
 
 /**
@@ -49,7 +49,7 @@ describe("decisions on the version seen", () => {
         expect([a.status, b.status].sort()).toEqual([200, 409]);
         const decisions = (await history(bill.id)).filter((h) => h.from === "submitted");
         expect(decisions).toHaveLength(1);
-        const row = await db().selectFrom("expenses").select("status").where("id", "=", bill.id).executeTakeFirstOrThrow();
+        const row = await findOne("expenses", { id: bill.id }, { fields: ["status"] });
         expect(row.status).toBe(decisions[0].to);
     });
 
@@ -85,7 +85,7 @@ describe("decisions on the version seen", () => {
             asha.delete(`/api/expenses/${String(draft.id)}`),
             asha.post(`/api/expenses/${String(draft.id)}/submit`).send({ version: draft.updated_at }),
         ]);
-        const row = await db().selectFrom("expenses").select("status").where("id", "=", draft.id).executeTakeFirst();
+        const row = await findOne("expenses", { id: draft.id }, { fields: ["status"] });
         if (sub.status === 200) {
             expect(del.status).toBe(409);
             expect(row?.status).toBe("submitted");

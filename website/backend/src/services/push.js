@@ -4,7 +4,7 @@
  */
 import webpush from "web-push";
 import { config } from "../config.js";
-import { db } from "../db/database.js";
+import { col, deleteMany, findAll } from "../db/database.js";
 
 let keys = null;
 
@@ -16,14 +16,15 @@ export async function vapidKeys() {
         keys = { publicKey: VAPID_PUBLIC_KEY, privateKey: VAPID_PRIVATE_KEY };
         return keys;
     }
-    const stored = await db().selectFrom("app_settings").select("value").where("key", "=", "vapid").executeTakeFirst();
+    const stored = await col("app_settings").findOne({ _id: "vapid" });
     if (stored) {
         keys = JSON.parse(stored.value);
         return keys;
     }
     const made = webpush.generateVAPIDKeys();
-    await db().insertInto("app_settings").values({ key: "vapid", value: JSON.stringify(made) }).onConflict((oc) => oc.doNothing()).execute();
-    const kept = await db().selectFrom("app_settings").select("value").where("key", "=", "vapid").executeTakeFirstOrThrow();
+    // Two servers starting together keep whichever keys were saved first.
+    await col("app_settings").updateOne({ _id: "vapid" }, { $setOnInsert: { value: JSON.stringify(made) } }, { upsert: true });
+    const kept = await col("app_settings").findOne({ _id: "vapid" });
     keys = JSON.parse(kept.value);
     return keys;
 }
@@ -46,7 +47,7 @@ export function setPushSender(fn) {
 export async function pushTo(userIds, message) {
     if (!userIds.length)
         return;
-    const subs = await db().selectFrom("push_subscriptions").selectAll().where("user_id", "in", userIds).execute();
+    const subs = await findAll("push_subscriptions", { user_id: { $in: userIds } });
     await Promise.all(subs.map(async (s) => {
         try {
             await sender({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(message));
@@ -54,7 +55,7 @@ export async function pushTo(userIds, message) {
         catch (error) {
             const status = error && typeof error === "object" && "statusCode" in error ? error.statusCode : 0;
             if (status === 404 || status === 410)
-                await db().deleteFrom("push_subscriptions").where("id", "=", s.id).execute();
+                await deleteMany("push_subscriptions", { id: s.id });
         }
     }));
 }

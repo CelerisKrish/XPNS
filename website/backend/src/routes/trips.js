@@ -1,7 +1,7 @@
 /** Trips (site visits) group bills; cash advances are recorded by the founder. */
 import { Router } from "express";
 import { z } from "zod";
-import { db } from "../db/database.js";
+import { allOf, deleteMany, findAll, findOne, insertOne, namesOf, updateMany } from "../db/database.js";
 import { nowISO } from "../lib/dates.js";
 import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { minorToString } from "../lib/money.js";
@@ -13,7 +13,7 @@ export const tripsRouter = Router();
 const idParam = z.coerce.number().int().positive();
 const listQuery = z.object({ user_id: idParam.optional(), trip_id: idParam.optional() });
 async function getTrip(id, user) {
-    const trip = await db().selectFrom("trips").selectAll().where("id", "=", id).executeTakeFirst();
+    const trip = await findOne("trips", { id });
     if (!trip)
         throw notFound("Trip not found.");
     ensureCanView(user, trip.user_id);
@@ -23,20 +23,11 @@ async function summaries(trips) {
     if (trips.length === 0)
         return [];
     const ids = trips.map((t) => t.id);
-    const [expenses, advances, owners] = await Promise.all([
-        db()
-            .selectFrom("expenses")
-            .select(["trip_id", "status", "amount_inr_paise"])
-            .where("trip_id", "in", ids)
-            .execute(),
-        db().selectFrom("cash_advances").select(["trip_id", "amount_paise"]).where("trip_id", "in", ids).execute(),
-        db()
-            .selectFrom("users")
-            .select(["id", "full_name"])
-            .where("id", "in", [...new Set(trips.map((t) => t.user_id))])
-            .execute(),
+    const [expenses, advances, ownerName] = await Promise.all([
+        findAll("expenses", { trip_id: { $in: ids } }, { fields: ["trip_id", "status", "amount_inr_paise"] }),
+        findAll("cash_advances", { trip_id: { $in: ids } }, { fields: ["trip_id", "amount_paise"] }),
+        namesOf(trips.map((t) => t.user_id)),
     ]);
-    const ownerName = new Map(owners.map((o) => [o.id, o.full_name]));
     return trips.map((t) => {
         const mine = expenses.filter((e) => e.trip_id === t.id);
         const live = mine.filter((e) => e.status !== "rejected");
@@ -52,20 +43,16 @@ async function summaries(trips) {
 tripsRouter.get("/trips", async (req, res) => {
     const user = me(res);
     const query = listQuery.parse(req.query);
-    let q = db().selectFrom("trips").selectAll().orderBy("start_date", "desc").orderBy("id", "desc");
+    const where = [];
     if (!isAdmin(user))
-        q = q.where("user_id", "=", user.id);
+        where.push({ user_id: user.id });
     if (query.user_id !== undefined)
-        q = q.where("user_id", "=", targetUserId(user, query.user_id));
-    res.json(await summaries(await q.execute()));
+        where.push({ user_id: targetUserId(user, query.user_id) });
+    res.json(await summaries(await findAll("trips", allOf(where), { sort: { start_date: -1, id: -1 } })));
 });
 tripsRouter.post("/trips", async (req, res) => {
     const body = tripSchema.parse(req.body);
-    const { id } = await db()
-        .insertInto("trips")
-        .values({ ...body, user_id: me(res).id, created_at: nowISO() })
-        .returning("id")
-        .executeTakeFirstOrThrow();
+    const { id } = await insertOne("trips", { ...body, user_id: me(res).id, created_at: nowISO() });
     res.status(201).json((await summaries([await getTrip(id, me(res))]))[0]);
     announceData("trips", me(res).id);
 });
@@ -76,7 +63,7 @@ tripsRouter.put("/trips/:id", async (req, res) => {
     const trip = await getTrip(idParam.parse(req.params.id), me(res));
     if (trip.user_id !== me(res).id)
         throw forbidden("Only the person who made this trip can edit it.");
-    await db().updateTable("trips").set(tripSchema.parse(req.body)).where("id", "=", trip.id).execute();
+    await updateMany("trips", { id: trip.id }, tripSchema.parse(req.body));
     res.json((await summaries([await getTrip(trip.id, me(res))]))[0]);
     announceData("trips", trip.user_id);
 });
@@ -84,11 +71,11 @@ tripsRouter.delete("/trips/:id", async (req, res) => {
     const trip = await getTrip(idParam.parse(req.params.id), me(res));
     if (trip.user_id !== me(res).id)
         throw forbidden("Only the person who made this trip can delete it.");
-    const bills = await db().selectFrom("expenses").select("id").where("trip_id", "=", trip.id).executeTakeFirst();
-    const advance = await db().selectFrom("cash_advances").select("id").where("trip_id", "=", trip.id).executeTakeFirst();
+    const bills = await findOne("expenses", { trip_id: trip.id }, { fields: ["id"] });
+    const advance = await findOne("cash_advances", { trip_id: trip.id }, { fields: ["id"] });
     if (bills || advance)
         throw conflict("This trip has bills or advances. Remove them first.");
-    await db().deleteFrom("trips").where("id", "=", trip.id).execute();
+    await deleteMany("trips", { id: trip.id });
     res.status(204).end();
     announceData("trips", trip.user_id);
 });
@@ -103,28 +90,26 @@ const advanceOut = (a) => ({
 tripsRouter.get("/advances", async (req, res) => {
     const user = me(res);
     const query = listQuery.parse(req.query);
-    let q = db().selectFrom("cash_advances").selectAll().orderBy("given_on", "desc");
+    const where = [];
     if (!isAdmin(user))
-        q = q.where("user_id", "=", user.id);
+        where.push({ user_id: user.id });
     if (query.user_id !== undefined)
-        q = q.where("user_id", "=", targetUserId(user, query.user_id));
+        where.push({ user_id: targetUserId(user, query.user_id) });
     if (query.trip_id !== undefined)
-        q = q.where("trip_id", "=", query.trip_id);
-    res.json((await q.execute()).map(advanceOut));
+        where.push({ trip_id: query.trip_id });
+    res.json((await findAll("cash_advances", allOf(where), { sort: { given_on: -1, id: -1 } })).map(advanceOut));
 });
 tripsRouter.post("/advances", requireAdmin, async (req, res) => {
     const body = advanceSchema.parse(req.body);
-    const person = await db().selectFrom("users").select("id").where("id", "=", body.user_id).executeTakeFirst();
+    const person = await findOne("users", { id: body.user_id }, { fields: ["id"] });
     if (!person)
         throw notFound("Person not found.");
     if (body.trip_id) {
-        const trip = await db().selectFrom("trips").select("user_id").where("id", "=", body.trip_id).executeTakeFirst();
+        const trip = await findOne("trips", { id: body.trip_id }, { fields: ["user_id"] });
         if (trip?.user_id !== body.user_id)
             throw badRequest("That trip does not belong to this person.");
     }
-    const row = await db()
-        .insertInto("cash_advances")
-        .values({
+    const row = await insertOne("cash_advances", {
         user_id: body.user_id,
         trip_id: body.trip_id ?? null,
         amount_paise: body.amount_inr,
@@ -132,15 +117,14 @@ tripsRouter.post("/advances", requireAdmin, async (req, res) => {
         note: body.note,
         recorded_by_id: me(res).id,
         created_at: nowISO(),
-    })
-        .returningAll()
-        .executeTakeFirstOrThrow();
+    });
     res.status(201).json(advanceOut(row));
     announceData("advances", row.user_id);
 });
 tripsRouter.delete("/advances/:id", requireAdmin, async (req, res) => {
-    const gone = await db().deleteFrom("cash_advances").where("id", "=", idParam.parse(req.params.id)).returning("user_id").executeTakeFirst();
-    if (!gone)
+    const id = idParam.parse(req.params.id);
+    const gone = await findOne("cash_advances", { id }, { fields: ["user_id"] });
+    if (!gone || !(await deleteMany("cash_advances", { id })))
         throw notFound("Advance not found.");
     res.status(204).end();
     announceData("advances", gone.user_id);

@@ -1,4 +1,4 @@
-import { db } from "../db/database.js";
+import { findOne } from "../db/database.js";
 import { HttpError } from "../lib/errors.js";
 import { COOKIE_NAME, readToken } from "../lib/security.js";
 function tokenFrom(req) {
@@ -17,7 +17,7 @@ export async function requireUser(req, res, next) {
     const session = await readToken(token);
     if (!session)
         throw unauthorised;
-    const user = await db().selectFrom("users").selectAll().where("id", "=", session.userId).executeTakeFirst();
+    const user = await findOne("users", { id: session.userId });
     if (!user || !user.is_active || user.token_version !== session.version)
         throw unauthorised;
     res.locals.user = user;

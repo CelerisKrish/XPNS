@@ -4,7 +4,7 @@
  * matches it), whether the claim matches the bill, and who submitted and approved what, when.
  */
 import { createHash } from "node:crypto";
-import { db } from "../db/database.js";
+import { findAll, namesOf } from "../db/database.js";
 import { billPictures } from "./bill-proof.js";
 import { riskScore } from "./authenticity.js";
 import { compareWithBill, readBillText, storedReading } from "./bill-check.js";
@@ -27,19 +27,14 @@ export async function loadProofs(rows, { withRisk = false } = {}) {
     const receiptIds = [...new Set(rows.map((r) => r.receipt_id).filter((id) => id !== null))];
     if (!receiptIds.length)
         return proofs;
-    const receipts = await db()
-        .selectFrom("receipts")
-        .innerJoin("users", "users.id", "receipts.user_id")
-        .select(["receipts.id", "receipts.storage_key", "receipts.mime", "receipts.sha256", "receipts.created_at", "receipts.authenticity", "users.full_name"])
-        .where("receipts.id", "in", receiptIds)
-        .execute();
+    const found = await findAll("receipts", { id: { $in: receiptIds } }, { fields: ["id", "user_id", "storage_key", "mime", "sha256", "created_at", "authenticity"] });
+    const uploader = await namesOf(found.map((r) => r.user_id));
+    const receipts = found.map((r) => ({ ...r, full_name: uploader.get(r.user_id) ?? "" }));
     // Every live line claimed on each bill (a bill split into rows is checked as a whole).
-    const claimed = await db()
-        .selectFrom("expenses")
-        .select(["id", "receipt_id", "bill_date", "currency", "amount_original_minor", "extraction", "status", "gstin"])
-        .where("receipt_id", "in", receiptIds)
-        .where("status", "not in", ["rejected"])
-        .execute();
+    const claimed = await findAll("expenses", { receipt_id: { $in: receiptIds }, status: { $nin: ["rejected"] } }, {
+        fields: ["id", "receipt_id", "bill_date", "currency", "amount_original_minor", "extraction", "status", "gstin"],
+        sort: { id: 1 },
+    });
     for (const receipt of receipts) {
         const lines = claimed.filter((c) => c.receipt_id === receipt.id);
         let data;
@@ -91,14 +86,9 @@ export async function loadHistory(expenseIds) {
     const history = new Map();
     if (!expenseIds.length)
         return history;
-    const events = await db()
-        .selectFrom("status_events")
-        .innerJoin("users", "users.id", "status_events.actor_id")
-        .select(["status_events.expense_id", "status_events.to_status", "status_events.note", "status_events.created_at", "users.full_name"])
-        .where("status_events.expense_id", "in", expenseIds)
-        .orderBy("status_events.id")
-        .execute();
+    const events = await findAll("status_events", { expense_id: { $in: expenseIds } }, { sort: { id: 1 } });
+    const names = await namesOf(events.map((e) => e.actor_id));
     for (const e of events)
-        history.set(e.expense_id, [...(history.get(e.expense_id) ?? []), { to: e.to_status, by: e.full_name, at: e.created_at, note: e.note }]);
+        history.set(e.expense_id, [...(history.get(e.expense_id) ?? []), { to: e.to_status, by: names.get(e.actor_id) ?? "", at: e.created_at, note: e.note }]);
     return history;
 }

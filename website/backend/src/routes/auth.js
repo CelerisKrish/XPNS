@@ -1,7 +1,7 @@
 /** Sign in with the email and password the founder issued. There is no sign-up. */
 import { Router } from "express";
 import { config } from "../config.js";
-import { db } from "../db/database.js";
+import { findOne, updateMany } from "../db/database.js";
 import { HttpError, badRequest } from "../lib/errors.js";
 import { COOKIE_NAME, createToken, hashPassword, verifyPassword } from "../lib/security.js";
 import { nowISO } from "../lib/dates.js";
@@ -35,7 +35,7 @@ export function publicUser(user) {
         role: user.role,
         is_active: Boolean(user.is_active),
         created_at: user.created_at,
-        onboarded: user.onboarded_at !== null,
+        onboarded: Boolean(user.onboarded_at),
         monthly_budget_inr: minorToString(user.monthly_budget_paise ?? 0),
     };
 }
@@ -53,7 +53,7 @@ authRouter.post("/login", async (req, res) => {
     const key = throttleKey(req, email);
     if (tooMany(key))
         throw new HttpError(429, "Too many attempts. Please wait 15 minutes.");
-    const user = await db().selectFrom("users").selectAll().where("email", "=", email).executeTakeFirst();
+    const user = await findOne("users", { email });
     // Hash even when the email is unknown, so timing does not reveal which emails exist.
     dummyHash ??= hashPassword("timing-equaliser-not-a-real-password");
     const valid = await verifyPassword(password, user?.password_hash ?? (await dummyHash));
@@ -79,16 +79,12 @@ authRouter.post("/password", requireUser, async (req, res) => {
     if (!(await verifyPassword(body.current_password, user.password_hash)))
         throw badRequest("Your current password is incorrect.");
     const version = user.token_version + 1;
-    await db()
-        .updateTable("users")
-        .set({ password_hash: await hashPassword(body.new_password), token_version: version })
-        .where("id", "=", user.id)
-        .execute();
+    await updateMany("users", { id: user.id }, { password_hash: await hashPassword(body.new_password), token_version: version });
     setSessionCookie(res, await createToken(user.id, version));
     res.status(204).end();
 });
 /** The person finished (or skipped) the first-run welcome. */
 authRouter.post("/onboarded", requireUser, async (_req, res) => {
-    await db().updateTable("users").set({ onboarded_at: nowISO() }).where("id", "=", me(res).id).execute();
+    await updateMany("users", { id: me(res).id }, { onboarded_at: nowISO() });
     res.status(204).end();
 });
