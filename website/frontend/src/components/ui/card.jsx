@@ -90,7 +90,7 @@ function FitValue({ children }) {
 }
 /**
  * One column of the ledger strip: what it counts, the figure in Plex Mono, and a short note.
- * Pass `onClick` to make the column choose a view; the chosen one is marked by a brass rule on top.
+ * Pass `onClick` to make the column choose a view; the chosen one is marked by a blue rule on top.
  * (icon and tone are accepted for older callers and ignored: figures carry no icons.)
  */
 export function Stat({ label, sub, value, detail, foot, active, onClick, }) {

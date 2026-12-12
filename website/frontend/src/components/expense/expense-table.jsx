@@ -7,7 +7,7 @@ import { Money } from "@/components/ui/money";
 import { CATEGORY_GROUPS, CATEGORY_LABEL, formatDate, formatMoney } from "@/lib/format";
 
 /** One colour per category group, so a column of categories reads at a glance. */
-const GROUP_DOT = { Accommodation: "bg-[#5b6170]", Travel: "bg-signal", Meals: "bg-[#7a5c24]", "Office related": "bg-brand-blue" };
+const GROUP_DOT = { Accommodation: "bg-[#5b6170]", Travel: "bg-signal", Meals: "bg-[#0e9384]", "Office related": "bg-brand-blue" };
 const DOT_OF = Object.fromEntries(CATEGORY_GROUPS.flatMap((g) => g.items.map((i) => [i.value, GROUP_DOT[g.group] ?? "bg-subtle"])));
 
 function Category({ value }) {
@@ -83,7 +83,7 @@ export function ExpenseTable({ expenses, showOwner = false, showCheck = false, a
             </tr>
           </thead>
           <tbody>
-            {expenses.map((e) => (<tr key={e.id} className="group relative border-b border-line transition-colors duration-200 last:border-0 hover:bg-[#efece5]">
+            {expenses.map((e) => (<tr key={e.id} className="group relative border-b border-line transition-colors duration-200 last:border-0 hover:bg-[#e3eaf5]">
                 <td className="relative whitespace-nowrap py-4 pl-5 pr-4 text-muted tabular">
                   {formatDate(e.bill_date)}
                 </td>

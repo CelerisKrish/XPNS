@@ -31,7 +31,7 @@ export function ToastProvider({ children }) {
               {mark[t.tone]}
             </svg>
             <span className="leading-snug">{t.text}</span>
-            {t.action ? (<button type="button" className="-my-0.5 shrink-0 rounded-md px-2 py-0.5 text-[13px] font-semibold text-[#e2c48a] hover:bg-white/10" onClick={() => {
+            {t.action ? (<button type="button" className="-my-0.5 shrink-0 rounded-md px-2 py-0.5 text-[13px] font-semibold text-[#7fb0ff] hover:bg-white/10" onClick={() => {
                     setToasts((all) => all.filter((x) => x.id !== t.id));
                     t.action.onClick();
                 }}>

@@ -79,7 +79,7 @@ export function NotificationBell({ onDark = false }) {
             {!data ? (<li className="px-4 py-6 text-center text-sm text-muted">Loading…</li>) : data.items.length === 0 ? (<li className="px-4 py-8 text-center text-sm text-muted">
                 Nothing yet. You will be told here the moment a bill needs you.
               </li>) : data.items.map((n) => (<li key={n.id}>
-                  <button type="button" onClick={() => { openNote(n); }} className={`flex w-full gap-3 px-4 py-3 text-left hover:bg-sunken/70 ${n.read_at ? "" : "bg-[#efece5]"}`}>
+                  <button type="button" onClick={() => { openNote(n); }} className={`flex w-full gap-3 px-4 py-3 text-left hover:bg-sunken/70 ${n.read_at ? "" : "bg-[#e3eaf5]"}`}>
                     <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${n.read_at ? "bg-line-strong" : (DOT[n.tone] ?? DOT.info)}`}/>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-3">

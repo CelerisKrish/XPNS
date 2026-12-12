@@ -1,7 +1,7 @@
 import { STATUS_LABEL } from "@/lib/format";
 const color = {
     draft: "text-muted bg-surface ring-line-strong",
-    submitted: "text-foreground bg-[#efece5] ring-[#c9c2b2]",
+    submitted: "text-foreground bg-[#e3eaf5] ring-[#b9c8dd]",
     sent_back: "text-[#9a5b00] bg-[#f6eedf] ring-[#e3cfa8]",
     approved: "text-[#14305e] bg-[#e8ebf1] ring-[#c3cad8]",
     rejected: "text-danger bg-[#f8ecea] ring-[#e8c4bf]",

@@ -25,8 +25,8 @@ function perDay(month, expenses) {
     }
     return out;
 }
-/** The ledger palette: navy, brass, ink grey, green, paper grey. */
-const SLICE_COLORS = ["#14305e", "#7a5c24", "#5b6170", "#1e6b45", "#b3ab9b"];
+/** Chart colours: navy, blue, teal, ink grey, light blue. */
+const SLICE_COLORS = ["#14305e", "#1f6feb", "#0e9384", "#5b6170", "#9fb3cf"];
 /** Where the month's money went: a ring that draws itself, with the total in the middle and a legend below. */
 function ByCategory({ expenses }) {
     const totals = new Map();

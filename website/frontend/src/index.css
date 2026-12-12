@@ -8,27 +8,27 @@
 /*
  * XPNS visual system: the ledger.
  * XPNS turns paper bills into the company's Excel form, so it looks like the documents it handles:
- * bill paper, ink, ruled lines, Celeris navy for actions and brass for what is selected or totalled.
+ * bill paper, ink, ruled lines, Celeris navy for actions and blue for what is selected or totalled.
  * IBM Plex Sans for everything you read, IBM Plex Mono for every figure (the claim PDF uses Plex too).
  * One corner radius (6px), no shadows except on menus and dialogs, and one animation: the scan line
  * while a bill is being read.
  */
 :root {
-  --background: #f5f3ee;
+  --background: #eef3fa;
   --surface: #ffffff;
-  --surface-sunken: #efece5;
+  --surface-sunken: #e3eaf5;
   --foreground: #16191f;
   --muted: #5b6170;
   --subtle: #646a76;
-  --line: #ddd8cc;
-  --line-strong: #c9c2b2;
+  --line: #d3ddeb;
+  --line-strong: #b9c8dd;
   --accent: #14305e;
   --accent-strong: #0b2049;
   --accent-soft: #e8ebf1;
-  /* Brass: the selected row, the current page, focus, and the double rule under totals. */
-  --brand-blue: #7a5c24;
-  /* Light brass, for the same job on the navy sidebar and sign-in panel. */
-  --signal: #e2c48a;
+  /* Highlight blue: the selected row, the current page, focus, and the double rule under totals. */
+  --brand-blue: #1f6feb;
+  /* Light blue, for the same job on the navy sidebar and sign-in panel. */
+  --signal: #7fb0ff;
   --danger: #b42318;
   --warning: #9a5b00;
   --success: #1e6b45;
@@ -36,7 +36,7 @@
   --nav-2: #0b2049;
   --brand-ink: #16191f;
   --brand-ink-2: #14305e;
-  --brand-paper: #fbfaf6;
+  --brand-paper: #f7faff;
   --shadow-card: none;
   --shadow-raised: none;
   --shadow-overlay: 0 0 0 1px rgb(22 25 31 / 0.08), 0 8px 24px -8px rgb(22 25 31 / 0.18);
@@ -107,7 +107,7 @@ h3 {
 }
 
 ::selection {
-  background: rgb(122 92 36 / 0.2);
+  background: rgb(31 111 235 / 0.2);
   color: var(--foreground);
 }
 
@@ -144,7 +144,7 @@ h3 {
     background-clip: content-box;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: rgb(122 92 36 / 0.55);
+    background-color: rgb(31 111 235 / 0.55);
   }
   ::-webkit-scrollbar-track {
     background: transparent;
@@ -169,7 +169,7 @@ h3 {
 }
 
 /*
- * The accountant's double rule under a total: a single rule above the figure, a double brass rule
+ * The accountant's double rule under a total: a single rule above the figure, a double blue rule
  * below it, as on a printed ledger and in the claim PDF.
  */
 .ledger-total {
