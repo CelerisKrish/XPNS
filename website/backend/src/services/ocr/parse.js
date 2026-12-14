@@ -111,11 +111,34 @@ function findCurrency(text) {
         return "USD";
     return "INR";
 }
-function findPaymentMode(text) {
+/** How a payment word on a bill maps to the form's "Paid by" choices. */
+const PAYMENT_WORDS = [
+    ["upi", /^(upi|g\s*pay|google\s*pay|phone\s*pe|paytm|bhim)/i],
+    ["bank_transfer", /^(neft|imps|rtgs|bank\s*transfer|net\s*banking|online\s*transfer)/i],
+    ["card", /^(card|credit\s*card|debit\s*card|visa|master\s*card|rupay|amex|american\s*express|maestro|swipe)/i],
+    ["cash", /^cash\b/i],
+];
+function paymentFromWord(word) {
+    for (const [mode, pattern] of PAYMENT_WORDS)
+        if (pattern.test(word))
+            return mode;
+    return null;
+}
+export function findPaymentMode(text) {
+    // 1. An explicit statement wins: "Paid by card", "Payment mode: UPI", "Tendered: Cash", "paid via NEFT".
+    const stated = /\b(?:paid|payment(?:\s*mode|\s*method|\s*type)?|mode\s*of\s*payment|pay\s*mode|tender(?:ed)?(?:\s*type)?|settled)\s*(?:by|via|using|through|with|in|as)?\s*[:-]?\s*([a-z][a-z ]{1,20})/gi;
+    for (const match of text.matchAll(stated)) {
+        const mode = paymentFromWord(match[1].trim());
+        if (mode)
+            return mode;
+    }
+    // 2. Otherwise, the clues a bill leaves behind, strongest first.
     if (/(\bupi\b|gpay|google\s*pay|phonepe|paytm|bhim)/i.test(text))
         return "upi";
-    if (/(visa|mastercard|rupay|card\s*(no|payment)|credit\s*card|debit\s*card)/i.test(text))
+    if (/(visa|mastercard|rupay|\bamex\b|maestro|card\s*(no|number|payment|ending)|credit\s*card|debit\s*card|x{4,}\s*\d{4})/i.test(text))
         return "card";
+    if (/\b(neft|imps|rtgs)\b|bank\s*transfer|net\s*banking/i.test(text))
+        return "bank_transfer";
     if (/\bcash\b/i.test(text))
         return "cash";
     return null;

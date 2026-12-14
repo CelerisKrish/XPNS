@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBillText } from "../src/services/ocr/parse.js";
+import { findPaymentMode, parseBillText } from "../src/services/ocr/parse.js";
 
 // How Tesseract reads a thermal restaurant bill: mixed-case name on top, the address and a
 // "GST -" line in capitals below it, two-line item names, stray marks at line starts, and
@@ -77,5 +77,35 @@ CENTRAL GT 2.5%   113.38
         expect(bill.cgst).toBe("113.38");
         expect(bill.total).toBe("4761.76");
         expect(bill.line_items).toEqual([]);
+    });
+});
+
+describe("findPaymentMode", () => {
+    it.each([
+        ["GRAND TOTAL (INR) 1008.00\nPaid by card. Thank you!", "card"],
+        ["Payment Mode: UPI", "upi"],
+        ["Paid using GPay", "upi"],
+        ["Mode of payment - Debit Card", "card"],
+        ["VISA XXXX1234", "card"],
+        ["Tendered: Cash 500", "cash"],
+        ["Cash 500.00 Change 20.00", "cash"],
+        ["paid via NEFT ref 1234", "bank_transfer"],
+        ["Payment: Online Transfer", "bank_transfer"],
+    ])("reads %j as %s", (text, mode) => {
+        expect(findPaymentMode(text)).toBe(mode);
+    });
+
+    it.each([
+        "Cashier: Ravi\nTotal 200",
+        "Amount paid: 1008.00",
+        "Thank you, visit again",
+    ])("leaves %j blank", (text) => {
+        expect(findPaymentMode(text)).toBeNull();
+    });
+
+    it("fills Paid by on a whole bill", () => {
+        const bill = "HARBOUR VIEW RESTAURANT\nGSTIN: 27ABCDE1234F1Z0\nBill No: HV-77812\nDate: 13/12/2026\n"
+            + "Paneer Tikka x1 320.00\nSubtotal 320.00\nGRAND TOTAL (INR) 320.00\nPaid by card. Thank you!";
+        expect(parseBillText(bill).payment_mode).toBe("card");
     });
 });
