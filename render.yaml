@@ -1,0 +1,49 @@
+# XPNS on Render (https://render.com): one web service runs the API and serves the built website.
+# The Android app opens this service's https address.
+#
+# Set up once in the Render dashboard (New → Blueprint → this repository), then fill in:
+#   MONGODB_URI     the MongoDB Atlas connection string (mongodb+srv://…). Secret: dashboard only.
+#   GEMINI_API_KEY  the Gemini key, if bill reading by Gemini should be on.
+#   Secret file     reimbursement-template.xlsx (the company Excel form, never in git): Environment →
+#                   Secret Files → add it with that exact name.
+services:
+  - type: web
+    name: xpns
+    runtime: node
+    region: singapore
+    plan: free
+    rootDir: website
+    # Dev packages are needed to build the website (Vite, Tailwind), so they are installed on purpose.
+    buildCommand: cd frontend && npm ci --include=dev && npm run build && cd ../backend && npm ci --omit=dev
+    startCommand: cd backend && node src/server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      # Served over https: secure cookies, https-only browser rules.
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB
+        value: xpns
+      # The local test MongoDB (mongodb-memory-server) is never used here: skip its 600 MB download.
+      - key: MONGOMS_DISABLE_POSTINSTALL
+        value: "1"
+      - key: TEMPLATE_PATH
+        value: /etc/secrets/reimbursement-template.xlsx
+      - key: FRONTEND_DIST
+        value: ../frontend/dist
+      - key: GEMINI_ENABLED
+        value: "true"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3-flash-preview,gemini-3.1-flash-lite
+      - key: GEMINI_DAILY_LIMIT
+        value: "200"

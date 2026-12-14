@@ -1,4 +1,5 @@
 /** Thin client for the XPNS API. All calls go through the same-origin /api rewrite. */
+import { isNativeApp, shareFile } from "@/lib/native";
 export class ApiError extends Error {
     status;
     constructor(status, message) {
@@ -62,6 +63,11 @@ export async function download(path, fallbackName) {
     const disposition = response.headers.get("Content-Disposition") ?? "";
     const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
     const warnings = (response.headers.get("X-XPNS-Warnings") ?? "").split(" | ").filter(Boolean);
+    if (isNativeApp()) {
+        // The Android app cannot "download": the file goes to the phone's open-with / save-to sheet.
+        await shareFile(await response.blob(), name);
+        return warnings;
+    }
     const url = URL.createObjectURL(await response.blob());
     const link = document.createElement("a");
     link.href = url;

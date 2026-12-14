@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowRightIcon } from "@/components/ui/icons";
+import { isNativeApp, openFileInApp } from "@/lib/native";
 
 const MAX_PAGES = 3;
 const SCALE = 2; // sharp on high-density screens, still light for a one-page bill
@@ -9,7 +10,9 @@ const SCALE = 2; // sharp on high-density screens, still light for a one-page bi
  * everywhere, phones included (most mobile browsers cannot show a PDF inside a page).
  */
 async function pdfPages(src) {
-    const [pdfjs, worker] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url")]);
+    // The legacy build brings what older browsers lack (e.g. Uint8Array.toHex, Chrome 140+), so
+    // PDFs also draw in Android phones whose System WebView is not up to date.
+    const [pdfjs, worker] = await Promise.all([import("pdfjs-dist/legacy/build/pdf.mjs"), import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")]);
     pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
     const data = new Uint8Array(await (await fetch(src, { credentials: "include" })).arrayBuffer());
     const task = pdfjs.getDocument({ data });
@@ -62,14 +65,29 @@ function PdfPages({ src }) {
     if (state.failed)
         return (<p className="px-4 py-16 text-center text-sm text-muted">
         This PDF could not be shown here.{" "}
-        <a href={src} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">
+        <FileLink src={src} name="XPNS-bill.pdf" className="font-medium text-accent hover:underline">
           Open it
-        </a>
+        </FileLink>
       </p>);
     return (<div className="space-y-3">
       {state.urls.map((u, i) => (<img key={u} src={u} alt={`Bill, page ${String(i + 1)}`} className="w-full rounded-md bg-white ring-1 ring-line"/>))}
       {state.more > 0 ? <p className="text-center text-xs text-muted">{state.more} more page{state.more === 1 ? "" : "s"} in the PDF</p> : null}
     </div>);
+}
+
+/**
+ * A link to the bill file. In a browser it opens as usual; in the Android app the file goes to the
+ * phone's own viewer (Gallery, a PDF viewer, Word), which the app's web view cannot be.
+ */
+function FileLink({ src, name, className, children }) {
+    return (<a href={src} target="_blank" rel="noreferrer" className={className} onClick={(event) => {
+            if (!isNativeApp())
+                return;
+            event.preventDefault();
+            openFileInApp(src, name).catch(() => { window.alert("Could not open the bill. Check the connection and try again."); });
+        }}>
+      {children}
+    </a>);
 }
 
 /** The bill beside its details: a framed, scrollable panel that fits photos and PDFs alike. */
@@ -94,10 +112,10 @@ export function ReceiptPreview({ src, mime }) {
             This is how the bill appears in the Excel and the PDF. The original {document} file is attached to both, exactly as uploaded.
           </p>
           <p className="mt-2 text-center">
-            <a href={src} className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:text-accent">
+            <FileLink src={src} name={`XPNS-bill.${document === "Word" ? "docx" : document === "Excel" ? "xlsx" : "eml"}`} className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:text-accent">
               Download the {document} file
               <ArrowRightIcon width={13} height={13}/>
-            </a>
+            </FileLink>
           </p>
         </div>
       </figure>);
@@ -110,15 +128,15 @@ export function ReceiptPreview({ src, mime }) {
             {isPdf ? "PDF" : "Photo"}
           </span>
         </span>
-        <a href={src} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12.5px] font-medium text-muted transition-colors hover:text-accent">
+        <FileLink src={src} name={isPdf ? "XPNS-bill.pdf" : "XPNS-bill.jpg"} className="inline-flex items-center gap-1 text-[12.5px] font-medium text-muted transition-colors hover:text-accent">
           Open full size
           <ArrowRightIcon width={13} height={13}/>
-        </a>
+        </FileLink>
       </figcaption>
       <div className="max-h-[440px] overflow-y-auto bg-sunken/70 p-4 sm:max-h-[620px] sm:p-5">
-        {isPdf ? (<PdfPages src={src}/>) : (<a href={src} target="_blank" rel="noreferrer" className="block">
+        {isPdf ? (<PdfPages src={src}/>) : (<FileLink src={src} name="XPNS-bill.jpg" className="block">
             <img src={src} alt="Bill" className="mx-auto max-h-[560px] w-auto max-w-full rounded-md bg-white ring-1 ring-line object-contain"/>
-          </a>)}
+          </FileLink>)}
       </div>
     </figure>);
 }

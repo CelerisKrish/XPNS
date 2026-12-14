@@ -33,7 +33,9 @@ function withoutRisk(body) {
 export function createApp() {
     const app = express();
     app.disable("x-powered-by");
-    app.set("trust proxy", "loopback");
+    // Hosted (Render and similar), one proxy sits in front: trust it, so each person's own IP is
+    // seen (login throttling counts per IP). Locally only a proxy on this machine is trusted.
+    app.set("trust proxy", config().isProduction ? 1 : "loopback");
     app.use(helmet({
         contentSecurityPolicy: {
             directives: {
@@ -45,8 +47,12 @@ export function createApp() {
                 "script-src": ["'self'", "'wasm-unsafe-eval'", "https://cdn.jsdelivr.net"],
                 "frame-src": ["'self'", "blob:"],
                 "object-src": ["'self'", "blob:"],
+                // Only when served over https (COOKIE_SECURE). Over plain http on the office Wi-Fi
+                // (a phone, or the Android app) it would send every script to https and leave a blank page.
+                "upgrade-insecure-requests": config().COOKIE_SECURE ? [] : null,
             },
         },
+        strictTransportSecurity: config().COOKIE_SECURE,
         crossOriginEmbedderPolicy: false,
     }));
     app.use(cookieParser());
