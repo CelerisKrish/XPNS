@@ -1,33 +1,67 @@
-# XPNS Mobile App
+# XPNS Android app
 
-Mobile client (Android & iOS) for **XPNS** — expense reimbursements for Celeris Venture Systems.
+The Android app for **XPNS**, expense reimbursements for Celeris Venture Systems.
 
-## Overview
+## How it works
 
-The mobile app connects to the existing Node.js backend (`website/backend/`) over REST using Bearer token authentication (`POST /api/auth/login`). Bill OCR and PDF parsing run on the server (`POST /api/receipts/:id/extract`), keeping the mobile app lightweight and responsive on all devices.
+The app is a native Android shell built with [Capacitor](https://capacitorjs.com) around the XPNS web app.
+It opens the XPNS server (`website/backend`, which also serves the built `website/frontend`), so the app and
+the website always show the same screens and data. A change to the web app reaches the app without a new APK.
 
-## Planned Architecture
+What the native shell adds:
 
-- **Framework:** React Native (Expo) in plain JavaScript (`.js` / `.jsx`)
-- **Authentication:** Bearer token returned by `POST /api/auth/login`
-- **Bill Capture & Extraction Flow:**
-  1. Capture a photo or pick an image/PDF on the device.
-  2. Upload the file to `POST /api/receipts`.
-  3. Trigger server-side extraction via `POST /api/receipts/:id/extract` (Digital PDF → Tesseract.js → Gemini LLM fallback).
-  4. Review/confirm extracted fields and submit the expense via `POST /api/expenses`.
-- **Core Screens:**
-  - Sign In
-  - My Expenses & Expense Detail
-  - Add a Bill (Camera / Gallery / PDF / Manual "No bill")
-  - Trips & Trip Detail
-  - Account
+- **App icon and launch screen** with the XPNS logo. The logo stays up until the first page has loaded.
+- **Camera:** "Take a photo" opens the phone's own camera and sends the picture to XPNS.
+- **Files:** Excel, PDF, JSON, GST reports and bill files open through the Android share sheet
+  (save to the phone, open, or send to Drive or Gmail). Uses `@capacitor/filesystem` and `@capacitor/share`.
+- **Back button** moves back through XPNS pages instead of closing the app.
+- **Offline page:** if the server can't be reached, a "Can't reach XPNS" page with a Try again button
+  (`www/error.html`) shows instead of a browser error.
 
-## Local Development
+Bill reading (OCR and the Gemini fallback) runs on the server, so the app stays light.
 
-1. Start the backend from `website/backend/`:
-   ```bash
-   npm run dev
-   ```
-2. Configure the app's API base URL (e.g., `http://<your-machine-lan-ip>:4000` when testing on a physical device).
+## Layout
 
-*(Setup and run instructions will be expanded here once the project is scaffolded.)*
+| Path | What it is |
+| --- | --- |
+| `capacitor.config.json` | App id, name, and the server address the app opens (`server.url`) |
+| `android/` | The Android Studio project (icons, launch screen, `MainActivity.java`, manifest) |
+| `www/` | The page shown while opening and when the server can't be reached |
+| `package.json` | Capacitor packages; versions match the ones the web app uses |
+
+## Server address
+
+`server.url` in `capacitor.config.json` is the address the app opens.
+
+- **Office testing:** the LAN address of the PC running XPNS, e.g. `http://10.114.179.85:4000`.
+  The phone must be on the same Wi-Fi, and the PC must stay on.
+- **Production:** the Render address (https). Remove `"cleartext": true` then.
+
+Change it, then run the build below. Also update `SERVER` in `www/error.html` and `www/index.html`.
+
+## Build the APK (Windows)
+
+Needs Node 24, Android Studio (its bundled JDK 21) and the Android SDK.
+
+```powershell
+cd app
+npm install
+npx cap sync android
+cd android
+$env:JAVA_HOME = "$env:ProgramFiles\Android\Android Studio\jbr"
+.\gradlew.bat assembleDebug
+```
+
+The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+## Install on a phone
+
+1. Copy or download the APK to the phone.
+2. Allow installs from that source when Android asks, then tap **Install**.
+3. This is a debug build, so Play Protect may warn about an unknown app: choose **Install anyway**.
+
+## Known limits
+
+- Debug build only. A signed release build is needed for the Play Store or wide sharing.
+- No push notifications yet; alerts show in the app's bell. Phone push alerts need Firebase.
+- The test address is plain http. Features that need https turn on with the Render address.

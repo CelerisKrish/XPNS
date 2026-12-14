@@ -1,0 +1,13 @@
+{
+  "appId": "ai.celerisventures.xpns",
+  "appName": "XPNS",
+  "webDir": "www",
+  "server": {
+    "url": "http://10.114.179.85:4000",
+    "cleartext": true,
+    "errorPath": "error.html"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

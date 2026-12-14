@@ -11,7 +11,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.2.0",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^9.0.2",
@@ -24,7 +23,6 @@
     "swr": "^2.5.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.2.0",
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.3.1",

@@ -1,0 +1,19 @@
+{
+  "name": "xpns-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "XPNS Android app: a native shell (Capacitor) around the XPNS web app served by website/backend.",
+  "scripts": {
+    "sync": "cap sync android",
+    "build:apk": "cap sync android && cd android && gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/share": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}
