@@ -103,7 +103,7 @@ export function Stat({ label, sub, value, detail, foot, active, onClick, }) {
         <FitValue>{value}</FitValue>
         {detail ? <span className="text-[13px] text-muted tabular">{detail}</span> : null}
       </span>
-      {foot ? <span className="mt-2 block truncate text-[12px] text-muted">{foot}</span> : null}
+      {foot ? <span className="mt-2 block text-[12px] leading-snug text-muted">{foot}</span> : null}
     </>);
     const look = `relative flex w-full min-w-0 flex-col px-4 py-4 text-left sm:px-5 ${active ? "bg-sunken before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-brand-blue" : ""}`;
     if (!onClick)

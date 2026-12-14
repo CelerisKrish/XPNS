@@ -196,7 +196,7 @@ export default function MyExpensesPage() {
               </span>) : null}
           </p>
           <p className="mt-1 text-[13px] text-muted">
-            Approved bills go into the Excel form. Celeris pays them on [PAYMENT DATE / CYCLE].
+            Approved bills go into the Excel form. The founder marks each one paid once the money reaches you.
           </p>
         </div>
         <div className="lg:border-l lg:border-line lg:pl-8">

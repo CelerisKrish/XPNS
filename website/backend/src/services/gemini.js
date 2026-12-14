@@ -33,8 +33,9 @@ export async function extract(data, mime) {
     }
     await reserveCall();
     const { GEMINI_API_KEY, GEMINI_MODEL } = config();
-    // GEMINI_MODEL may list several models, best first. Each has its own free-tier quota,
-    // so when one is used up for the day the next one reads the bill.
+    // GEMINI_MODEL may list several models, best first. Each has its own free-tier quota and
+    // its own servers, so when one is used up, times out or answers badly, the next one reads
+    // the bill. Only the model and the kind of failure are logged: never the bill or the key.
     const models = GEMINI_MODEL.split(",").map((m) => m.trim()).filter(Boolean);
     let lastError = new CloudUnavailable("No AI reader model is configured.");
     for (const model of models) {
@@ -42,10 +43,18 @@ export async function extract(data, mime) {
             return await requestExtraction(data, mime, GEMINI_API_KEY, model);
         }
         catch (err) {
-            if (!(err instanceof QuotaExceeded))
-                throw err;
-            lastError = err;
+            const reason = err instanceof QuotaExceeded ? "free-tier limit reached" : failureKind(err);
+            console.warn(`[gemini] ${model} failed: ${reason}`);
+            lastError = err instanceof QuotaExceeded || err instanceof CloudUnavailable
+                ? err
+                : new CloudUnavailable("The cloud reader could not read this bill. Please fill in the details by hand.");
         }
     }
     throw lastError;
+}
+/** A short, safe label for a failed call: the error's kind and code, no message text. */
+function failureKind(err) {
+    const cause = err instanceof Error && err.cause instanceof Error ? err.cause : err;
+    const code = cause?.cause?.code ?? cause?.code;
+    return [cause?.name ?? "Error", typeof code === "string" ? code : null].filter(Boolean).join(" ");
 }

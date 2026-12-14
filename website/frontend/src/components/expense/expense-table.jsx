@@ -44,10 +44,12 @@ export function ExpenseTable({ expenses, showOwner = false, showCheck = false, a
             <div className="flex items-start justify-between gap-3">
               <Link to={`/expenses/${String(e.id)}`} className="min-w-0 font-semibold">
                 <span className="block truncate">{e.paid_to}</span>
+                {/* Founders scan this list by person: on a phone the name gets its own line, so a
+                    long trip name can never push it out of sight. */}
+                {showOwner ? <span className="mt-0.5 block truncate text-[13px] font-medium text-foreground">{e.owner_name}</span> : null}
                 <span className="mt-0.5 block truncate text-xs font-normal text-muted">
                   {formatDate(e.bill_date)} · {CATEGORY_LABEL[e.category]}
                   {e.trip_name ? ` · ${e.trip_name}` : ""}
-                  {showOwner ? ` · ${e.owner_name}` : ""}
                 </span>
               </Link>
               <span className="shrink-0 text-right font-semibold tabular">

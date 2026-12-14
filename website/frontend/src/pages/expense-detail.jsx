@@ -184,7 +184,9 @@ function ReviewPanel({ expense, act }) {
     const changed = seen !== expense.updated_at;
     const review = (action) => act(() => api.post(`/expenses/${expense.id}/review`, { action, note, version: seen }));
     return (<Card className="overflow-hidden">
-      <CardHeader title="Review" description="Check the photo against the details before deciding. Approving locks the bill and its file."/>
+      <CardHeader title="Review" description={expense.receipt_id
+            ? "Check the photo against the details before deciding. Approving locks the bill and its file."
+            : "There is no bill to compare, so check that the details make sense. Approving locks the entry."}/>
       <div className="grid gap-3 p-5">
         {changed ? (<Notice tone="warning">
             This bill changed while you had it open. Check the details again before deciding.{" "}
@@ -210,6 +212,30 @@ function ReviewPanel({ expense, act }) {
     </Card>);
 }
 /** The file's code, printed on the same bill in the Excel and the PDF, with a copy button. */
+
+/**
+ * Copies text. The Clipboard API exists only on https (or localhost), so on a plain http address
+ * (the Android app on office Wi-Fi) the older copy command is used instead.
+ */
+function copyText(text) {
+    if (navigator.clipboard?.writeText)
+        return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {
+        const field = document.createElement("textarea");
+        field.value = text;
+        field.setAttribute("readonly", "");
+        field.style.position = "fixed";
+        field.style.opacity = "0";
+        document.body.appendChild(field);
+        field.select();
+        const copied = document.execCommand("copy");
+        field.remove();
+        if (copied)
+            resolve();
+        else
+            reject(new Error("Copy failed."));
+    });
+}
 function Fingerprint({ code, locked }) {
     const toast = useToast();
     return (<div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted">
@@ -217,7 +243,7 @@ function Fingerprint({ code, locked }) {
         File <span className="font-mono text-foreground">{code}</span>
       </span>
       <button type="button" className="rounded px-1.5 py-0.5 font-medium text-accent hover:bg-sunken" onClick={() => {
-            void navigator.clipboard.writeText(code).then(() => { toast("File code copied."); }, () => { toast("Could not copy. Select the code instead."); });
+            void copyText(code).then(() => { toast("File code copied."); }, () => { toast("Could not copy. Select the code instead."); });
         }}>
         Copy
       </button>

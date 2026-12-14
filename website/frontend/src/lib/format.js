@@ -41,7 +41,7 @@ export const CATEGORY_LABEL = Object.fromEntries(CATEGORY_GROUPS.flatMap((g) => 
 export const STATUS_LABEL = {
     draft: "Draft",
     submitted: "Waiting for approval",
-    sent_back: "Sent back to you",
+    sent_back: "Sent back for changes",
     approved: "Approved",
     rejected: "Rejected",
     paid: "Paid",

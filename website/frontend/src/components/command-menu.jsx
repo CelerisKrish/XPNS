@@ -85,7 +85,8 @@ function Palette({ onClose }) {
                 onClose();
             }
         }} placeholder="Jump to a page or find a bill…" aria-label="Search" className="h-14 w-full bg-transparent text-[15px] outline-none placeholder:text-subtle"/>
-          <Kbd className="text-muted">Esc</Kbd>
+          {/* Keyboard hints mean nothing on a touch screen, so phones don't show them. */}
+          <Kbd className="text-muted pointer-coarse:hidden">Esc</Kbd>
         </div>
         <div className="max-h-[52vh] overflow-y-auto p-2">
           {results.length === 0 ? (<p className="px-3 py-8 text-center text-sm text-muted">Nothing matches “{text}”.</p>) : (groups.map((group) => (<div key={group} className="mb-1 last:mb-0">
@@ -104,7 +105,7 @@ function Palette({ onClose }) {
             })}
               </div>)))}
         </div>
-        <div className="flex items-center gap-4 border-t border-line bg-sunken/50 px-4 py-2.5 text-xs text-muted">
+        <div className="flex items-center gap-4 border-t border-line bg-sunken/50 px-4 py-2.5 text-xs text-muted pointer-coarse:hidden">
           <span className="flex items-center gap-1.5">
             <Kbd>↑</Kbd>
             <Kbd>↓</Kbd> to move

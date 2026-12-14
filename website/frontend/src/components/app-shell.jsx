@@ -165,6 +165,20 @@ export function AppShell({ children }) {
         window.addEventListener("keydown", onKey);
         return () => { window.removeEventListener("keydown", onKey); };
     }, [navigate]);
+    // On a phone the floating "Add a bill" button rides up with the keyboard and covers the
+    // field being typed in, so it steps aside while a text field has focus.
+    const [typing, setTyping] = useState(false);
+    useEffect(() => {
+        const opensKeyboard = (el) => isTyping(el) && !(el instanceof HTMLInputElement && ["checkbox", "radio", "file", "button", "submit", "range", "color"].includes(el.type));
+        const onFocusIn = (event) => { setTyping(opensKeyboard(event.target)); };
+        const onFocusOut = () => { setTyping(false); };
+        document.addEventListener("focusin", onFocusIn);
+        document.addEventListener("focusout", onFocusOut);
+        return () => {
+            document.removeEventListener("focusin", onFocusIn);
+            document.removeEventListener("focusout", onFocusOut);
+        };
+    }, []);
     if (loading || !user || !user.onboarded)
         return <LogoLoader />;
     const hideAddButton = pathname.startsWith("/expenses/new");
@@ -259,7 +273,7 @@ export function AppShell({ children }) {
       </div>
 
       {/* On phones, adding a bill is one thumb away from every screen. */}
-      {hideAddButton || menuOpen ? null : (<Link to="/expenses/new" aria-label="Add a bill" className="btn-primary fixed bottom-5 right-5 z-30 flex h-14 items-center gap-2 rounded-full pl-5 pr-6 text-sm font-semibold active:translate-y-px md:hidden">
+      {hideAddButton || menuOpen || typing ? null : (<Link to="/expenses/new" aria-label="Add a bill" className="btn-primary fixed bottom-5 right-5 z-30 flex h-14 items-center gap-2 rounded-full pl-5 pr-6 text-sm font-semibold active:translate-y-px md:hidden">
           <PlusIcon width={20} height={20}/>
           Add a bill
         </Link>)}

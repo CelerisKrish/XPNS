@@ -231,7 +231,9 @@ export function ConfirmForm({ prefill, onCancel, onNext = null, waiting = 0, }) 
 
       <Card className="overflow-hidden">
         <CardHeader title={prefill.source === "manual" ? "Enter the details" : "Check the details"} description={prefill.source === "manual"
-            ? "Fill these in from the bill, as they appear on it."
+            ? prefill.receipt
+                ? "Fill these in from the bill, as they appear on it."
+                : "There is no bill, so fill these in yourself."
             : "XPNS filled these in from the bill. Change anything that looks wrong."} action={<span className="rounded-full bg-sunken px-2.5 py-1 text-xs font-medium text-muted tabular">
               Page {currentPage} of {totalPages}
             </span>}/>

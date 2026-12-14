@@ -90,7 +90,7 @@ function Approvals() {
 
       <Card className="overflow-hidden">
         <Tabs label="Status" value={tab} onChange={setTab} items={TABS.map((t) => ({ ...t, count: everything ? countOf(t.value).count : null }))}/>
-        <div className="grid grid-cols-2 items-center gap-2 border-b border-line bg-sunken/30 px-4 py-3 sm:flex sm:flex-wrap">
+        <div className="grid grid-cols-2 items-end gap-2 border-b border-line bg-sunken/30 px-4 py-3 sm:flex sm:flex-wrap sm:items-center">
           <div className="col-span-2 sm:w-48">
             <Select aria-label="Person" value={filters.user_id} onChange={(e) => { set({ user_id: e.target.value }); }} className="h-9">
               <option value="">Everyone</option>
@@ -100,10 +100,16 @@ function Approvals() {
             </Select>
           </div>
           <div className="sm:w-40">
+            {/* Phones show an empty date field as a blank box, and the "to" between the two is
+                hidden there, so each gets a small label of its own. */}
+            <span className="mb-1 block text-xs text-subtle sm:hidden">From</span>
             <Input aria-label="Bill date from" type="date" value={filters.date_from} onChange={(e) => { set({ date_from: e.target.value }); }} className="h-9"/>
           </div>
           <span className="hidden text-xs text-subtle sm:inline">to</span>
           <div className="sm:w-40">
+            {/* Phones show an empty date field as a blank box, and the "to" between the two is
+                hidden there, so each gets a small label of its own. */}
+            <span className="mb-1 block text-xs text-subtle sm:hidden">To</span>
             <Input aria-label="Bill date to" type="date" value={filters.date_to} min={filters.date_from} onChange={(e) => { set({ date_to: e.target.value }); }} className="h-9"/>
           </div>
             {filtered ? (<Button type="button" variant="ghost" className="h-9" onClick={() => { setFilters({ user_id: "", date_from: "", date_to: "" }); }}>

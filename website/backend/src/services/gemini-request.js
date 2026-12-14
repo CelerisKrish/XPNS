@@ -100,8 +100,9 @@ export async function requestExtraction(data, mime, apiKey, model) {
             signal: AbortSignal.timeout(90_000),
         });
     }
-    catch {
-        throw new CloudUnavailable("Could not reach the cloud reader. Please try again later.");
+    catch (err) {
+        // Kept as the cause so the server log can say why (timeout, DNS, reset), never shown to users.
+        throw new CloudUnavailable("Could not reach the cloud reader. Please try again later.", { cause: err });
     }
     if (response.status === 429) {
         throw new QuotaExceeded("The AI reader has reached its free-tier limit. Please try again later or fill in the details by hand.");

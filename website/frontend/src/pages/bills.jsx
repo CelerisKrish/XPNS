@@ -193,7 +193,7 @@ function DownloadMenu({ filters, month, person, personName, isAdmin, onError, on
         <DownloadIcon width={14} height={14}/>
         {busy ? "Preparing…" : "Download"}
       </Button>
-      {open ? (<div role="menu" className="absolute right-0 top-full z-30 mt-1.5 w-72 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
+      {open ? (<div role="menu" className="absolute left-0 top-full z-30 mt-1.5 w-72 max-w-[calc(100vw-2rem)] sm:left-auto sm:right-0 rounded-xl border border-line bg-surface p-1.5 shadow-overlay">
           {options.map((o) => (<button key={o.kind} role="menuitem" type="button" disabled={o.disabled} onClick={() => void run(o)} className="flex w-full items-start justify-between gap-3 rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent">
               <span>
                 {o.label}
