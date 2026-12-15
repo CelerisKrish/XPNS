@@ -7,7 +7,7 @@ import { NotificationBell } from "./notifications";
 import { TopBarTitle } from "./page-title";
 import { Avatar } from "./ui/avatar";
 import { Kbd } from "./ui/button";
-import { ArrowRightIcon, ChartIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, HomeIcon, InboxIcon, KeyIcon, PieIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
+import { ArrowRightIcon, ChartIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, BellIcon, HomeIcon, InboxIcon, KeyIcon, PieIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
 import { useLiveSync } from "@/lib/live-sync";
 import { useApi } from "@/lib/use-api";
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -134,7 +134,7 @@ function pageTitle(pathname, isAdmin) {
         return { title: "Add a bill", back: { to: "/bills", label: "Bills" } };
     if (/^\/expenses\/\d+/.test(pathname))
         return { title: "Bill", back: toBills };
-    const top = { "/": "My expenses", "/bills": "Bills", "/account": "Account", "/admin": "Approvals", "/admin/insights": "Insights", "/admin/people": "People" };
+    const top = { "/": "My expenses", "/bills": "Bills", "/alerts": "Alerts", "/account": "Account", "/admin": "Approvals", "/admin/insights": "Insights", "/admin/people": "People" };
     return { title: top[pathname] ?? "Not found" };
 }
 /** Back and forward arrows, then the page's name, at the left of the top bar. */
@@ -238,7 +238,10 @@ export function AppShell({ children }) {
         { href: "/admin/insights", label: "Insights", icon: ChartIcon, active: pathname.startsWith("/admin/insights") },
         { href: "/admin/people", label: "People", icon: UsersIcon, active: pathname.startsWith("/admin/people") },
     ];
-    const settings = [{ href: "/account", label: "Account", icon: UserIcon, active: pathname === "/account" }];
+    const settings = [
+        { href: "/alerts", label: "Alerts", icon: BellIcon, active: pathname === "/alerts" },
+        { href: "/account", label: "Account", icon: UserIcon, active: pathname === "/account" },
+    ];
     const nav = (<nav className="flex flex-col gap-7 py-6" aria-label="Main">
       <NavGroup title="Main" items={main} onNavigate={close}/>
       {isAdmin ? <NavGroup title="Founder" items={founder} onNavigate={close}/> : null}
@@ -403,9 +406,13 @@ function Drawer({ open, onClose, children }) {
     </div>);
 }
 
-/** The phone's bottom tab bar: the main screens a thumb away, with adding a bill in the middle. */
+/**
+ * The phone's bottom tab bar: always five slots, so adding a bill sits exactly in the middle.
+ * Employees: Home, Bills, Add, Alerts, Account. Founders: Home, Approvals, Add, Bills, Account.
+ */
 function BottomTabs({ pathname, isAdmin, waiting }) {
     const onBill = /^\/expenses\/\d+/.test(pathname);
+    const unread = useApi(isAdmin ? null : "/notifications").data?.unread ?? 0;
     const tabs = [
         { href: "/", label: "Home", icon: HomeIcon, active: pathname === "/" },
         isAdmin
@@ -414,7 +421,7 @@ function BottomTabs({ pathname, isAdmin, waiting }) {
         { href: "/expenses/new", label: "Add", icon: PlusIcon, active: pathname === "/expenses/new", main: true },
         isAdmin
             ? { href: "/bills", label: "Bills", icon: ReceiptIcon, active: pathname === "/bills" }
-            : null,
+            : { href: "/alerts", label: "Alerts", icon: BellIcon, active: pathname === "/alerts", count: unread },
         { href: "/account", label: "Account", icon: UserIcon, active: pathname === "/account" },
     ].filter(Boolean);
     return (<nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-30 flex select-none border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(22_25_31/0.06)] md:hidden">

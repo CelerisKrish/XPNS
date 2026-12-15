@@ -5,6 +5,7 @@ import { AppShell } from "@/components/app-shell";
 import { AuthProvider } from "@/components/auth";
 import { ToastProvider } from "@/components/ui/toast";
 import AccountPage from "@/pages/account";
+import AlertsPage from "@/pages/alerts";
 import ApprovalsPage from "@/pages/approvals";
 import DevicePage from "@/pages/device";
 import BillsPage from "@/pages/bills";
@@ -44,6 +45,7 @@ createRoot(root).render(<StrictMode>
           <Route path="expenses/new" element={<NewExpensePage />}/>
           <Route path="expenses/:id" element={<ExpensePage />}/>
           <Route path="account" element={<AccountPage />}/>
+          <Route path="alerts" element={<AlertsPage />}/>
           <Route path="admin" element={<ApprovalsPage />}/>
           <Route path="admin/insights" element={<InsightsPage />}/>
           <Route path="admin/people" element={<PeoplePage />}/>
