@@ -93,6 +93,12 @@ export function createApp() {
     const index = path.join(dist, "index.html");
     if (fs.existsSync(index)) {
         app.use(express.static(dist, { index: false, maxAge: "1h" }));
+        // The page to share for installing the Android app (its link preview shows the XPNS logo).
+        const downloadPage = path.join(dist, "download.html");
+        app.get(["/download", "/download/"], (_req, res) => {
+            res.set("Cache-Control", "no-cache");
+            res.sendFile(downloadPage);
+        });
         // Page routes get the app; a missing file (anything with an extension) stays a 404.
         app.get(/^(?!\/api\/)(?!.*\.[A-Za-z0-9]+$).*/, (_req, res) => {
             res.set("Cache-Control", "no-cache");
