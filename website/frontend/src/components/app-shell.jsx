@@ -6,13 +6,13 @@ import { CommandMenu, isTyping } from "./command-menu";
 import { NotificationBell } from "./notifications";
 import { Avatar } from "./ui/avatar";
 import { Kbd } from "./ui/button";
-import { ArrowRightIcon, ChartIcon, ChevronDownIcon, ChevronLeftIcon, HelpIcon, InboxIcon, KeyIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
+import { ArrowRightIcon, ChartIcon, ChevronDownIcon, ChevronLeftIcon, HelpIcon, HomeIcon, InboxIcon, KeyIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
 import { useLiveSync } from "@/lib/live-sync";
 import { useApi } from "@/lib/use-api";
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
-function NavLink({ item, onNavigate }) {
+function NavLink({ item, onNavigate, replace = false }) {
     const Icon = item.icon;
-    return (<Link to={item.href} onClick={onNavigate} aria-current={item.active ? "page" : undefined} className={`group relative mx-3 flex h-11 items-center gap-3.5 rounded-lg px-3.5 text-[14.5px] ${item.active
+    return (<Link to={item.href} replace={replace} onClick={onNavigate} aria-current={item.active ? "page" : undefined} className={`group relative mx-3 flex h-11 items-center gap-3.5 rounded-lg px-3.5 text-[14.5px] ${item.active
             ? "bg-white/[0.08] font-semibold text-white"
             : "font-medium text-white/70 hover:bg-white/[0.05] hover:text-white"}`}>
       {item.active ? (<span className="absolute -left-3 inset-y-1.5 w-[3px] bg-signal" aria-hidden="true"/>) : null}
@@ -23,10 +23,10 @@ function NavLink({ item, onNavigate }) {
         </span>) : null}
     </Link>);
 }
-function NavGroup({ title, items, onNavigate }) {
+function NavGroup({ title, items, onNavigate, replace = false }) {
     return (<div>
       <p className="px-6 pb-2 text-[12px] font-semibold text-white/60">{title}</p>
-      {items.map((item) => (<NavLink key={item.href} item={item} onNavigate={onNavigate}/>))}
+      {items.map((item) => (<NavLink key={item.href} item={item} onNavigate={onNavigate} replace={replace}/>))}
     </div>);
 }
 /** Closes a popover on an outside click or Escape. */
@@ -139,6 +139,23 @@ export function AppShell({ children }) {
     // Same request as the Approvals page, so the two share one cached answer.
     const waiting = useApi(isAdmin ? "/expenses" : null).data?.filter((e) => e.status === "submitted").length ?? 0;
     const close = () => { setMenuOpen(false); };
+    // The side menu takes a step in the history, so Android's Back button closes it as in other
+    // apps. Picking a page in it replaces that step; closing it any other way steps back.
+    const openMenu = () => {
+        window.history.pushState({ ...window.history.state, xpnsMenu: true }, "");
+        setMenuOpen(true);
+    };
+    const closeMenu = () => {
+        if (window.history.state?.xpnsMenu)
+            window.history.back();
+        else
+            setMenuOpen(false);
+    };
+    useEffect(() => {
+        const onPop = () => { setMenuOpen(Boolean(window.history.state?.xpnsMenu)); };
+        window.addEventListener("popstate", onPop);
+        return () => { window.removeEventListener("popstate", onPop); };
+    }, []);
     // Live sync: bills sent, approved or paid elsewhere show up here at once.
     useLiveSync(user?.onboarded && !user.must_change_password ? user.id : null, user?.role);
     // The founder sees how many bills wait even from another tab.
@@ -214,20 +231,7 @@ export function AppShell({ children }) {
 
       <div className="app-canvas flex min-w-0 flex-col">
         {/* Top bar: on phones a navy strip with the menu; from tablets up, white with the trail and the account. */}
-        <header className="nav-surface sticky top-0 z-20 flex h-[60px] items-center justify-between px-4 md:hidden">
-          <Link to="/" aria-label="XPNS home">
-            <Logo onDark/>
-          </Link>
-          <div className="flex gap-1.5">
-            <NotificationBell onDark/>
-            <button type="button" aria-label="Search" onClick={() => { setPaletteOpen(true); }} className="flex size-10 items-center justify-center rounded-md text-white/75 hover:bg-white/[0.06]">
-              <SearchIcon />
-            </button>
-            <button type="button" aria-expanded={menuOpen} aria-label={menuOpen ? "Close menu" : "Open menu"} onClick={() => { setMenuOpen((open) => !open); }} className="flex size-10 items-center justify-center rounded-md border border-white/[0.15] text-white/85">
-              <MenuIcon />
-            </button>
-          </div>
-        </header>
+        <PhoneTopBar pathname={pathname} isAdmin={isAdmin} menuOpen={menuOpen} onMenu={openMenu} onSearch={() => { setPaletteOpen(true); }}/>
 
         <header className="sticky top-0 z-20 hidden h-[76px] items-center justify-between gap-6 border-b border-line bg-surface px-8 md:flex lg:px-10">
           <TopTitle pathname={pathname} isAdmin={isAdmin}/>
@@ -257,13 +261,13 @@ export function AppShell({ children }) {
           </div>
         </header>
 
-        {menuOpen ? (<div className="fixed inset-0 top-[60px] z-20 md:hidden">
-            <div className="absolute inset-0 bg-nav-2/40" onClick={close} aria-hidden="true"/>
-            <div className="nav-surface relative max-h-[calc(100vh-60px)] overflow-y-auto shadow-raised">
-              {nav}
-              <MobileAccount />
-            </div>
-          </div>) : null}
+        <Drawer open={menuOpen} onClose={closeMenu}>
+          <nav className="flex flex-col gap-6 py-5" aria-label="Main">
+            <NavGroup title="Main" items={main} onNavigate={close} replace/>
+            {isAdmin ? <NavGroup title="Founder" items={founder} onNavigate={close} replace/> : null}
+            <NavGroup title="Settings" items={settings} onNavigate={close} replace/>
+          </nav>
+        </Drawer>
 
         <main className={`mx-auto w-full min-w-0 max-w-[1240px] flex-1 px-4 py-7 md:px-8 md:py-10 lg:px-10 ${hideAddButton ? "" : "pb-28 md:pb-12"}`}>
           <div key={pathname}>
@@ -272,29 +276,140 @@ export function AppShell({ children }) {
         </main>
       </div>
 
-      {/* On phones, adding a bill is one thumb away from every screen. */}
-      {hideAddButton || menuOpen || typing ? null : (<Link to="/expenses/new" aria-label="Add a bill" className="btn-primary fixed bottom-5 right-5 z-30 flex h-14 items-center gap-2 rounded-full pl-5 pr-6 text-sm font-semibold active:translate-y-px md:hidden">
-          <PlusIcon width={20} height={20}/>
-          Add a bill
-        </Link>)}
+      {/* On phones, the main screens sit in a tab bar at the bottom, as in any phone app. */}
+      {typing || hideAddButton ? null : <BottomTabs pathname={pathname} isAdmin={isAdmin} waiting={waiting}/>}
 
       <CommandMenu open={paletteOpen} onClose={() => { setPaletteOpen(false); }}/>
     </div>);
 }
-/** On phones the account sits at the foot of the menu panel. */
-function MobileAccount() {
+/** The phone's top bar: menu (or back on an inner page), the page's name, search and alerts. */
+function PhoneTopBar({ pathname, isAdmin, menuOpen, onMenu, onSearch }) {
+    const navigate = useNavigate();
+    const { title, back } = pageTitle(pathname, isAdmin);
+    const goBack = () => {
+        if ((window.history.state?.idx ?? 0) > 0)
+            void navigate(-1);
+        else if (back)
+            void navigate(back.to);
+    };
+    const iconButton = "flex size-11 shrink-0 items-center justify-center rounded-full text-white/90 active:bg-white/[0.12]";
+    return (<header className="nav-surface sticky top-0 z-20 flex h-14 select-none items-center gap-1 px-1.5 md:hidden">
+      {back ? (<button type="button" onClick={goBack} aria-label={`Back to ${back.label}`} className={iconButton}>
+          <ChevronLeftIcon width={24} height={24}/>
+        </button>) : (<button type="button" aria-expanded={menuOpen} aria-label="Open menu" onClick={onMenu} className={iconButton}>
+          <MenuIcon width={22} height={22}/>
+        </button>)}
+      <p className="min-w-0 flex-1 truncate pl-1 font-display text-[18px] font-semibold text-white">{title}</p>
+      <button type="button" aria-label="Search" onClick={onSearch} className={iconButton}>
+        <SearchIcon width={21} height={21}/>
+      </button>
+      <NotificationBell onDark/>
+    </header>);
+}
+
+/**
+ * The side menu on phones: slides in from the left over a dimmed page, with the person at the
+ * top. Closes on a tap outside, a swipe to the left, or Android's Back button.
+ */
+function Drawer({ open, onClose, children }) {
     const { user, signOut } = useAuth();
+    const [drag, setDrag] = useState(0);
+    const startX = useRef(null);
+    // The page behind stays still while the menu is open.
+    useEffect(() => {
+        if (!open)
+            return;
+        const before = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        return () => { document.body.style.overflow = before; };
+    }, [open]);
+    useEffect(() => {
+        if (!open)
+            return;
+        const onKey = (event) => { if (event.key === "Escape") onClose(); };
+        document.addEventListener("keydown", onKey);
+        return () => { document.removeEventListener("keydown", onKey); };
+    }, [open, onClose]);
     if (!user)
         return null;
-    return (<div className="flex items-center gap-3 border-t border-white/[0.08] px-6 py-4 text-white">
-      <Avatar name={user.full_name} size={36} onDark/>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{user.full_name}</span>
-        <span className="block truncate text-xs text-white/55">{user.email}</span>
-      </span>
-      <button type="button" onClick={() => void signOut()} className="flex h-9 items-center gap-2 rounded-md border border-white/15 px-3 text-sm text-white/85 hover:bg-white/[0.06]">
-        <LogoutIcon width={16} height={16}/>
-        Sign out
-      </button>
+    const onTouchStart = (event) => { startX.current = event.touches[0]?.clientX ?? null; };
+    const onTouchMove = (event) => {
+        if (startX.current === null)
+            return;
+        setDrag(Math.min(0, (event.touches[0]?.clientX ?? startX.current) - startX.current));
+    };
+    const onTouchEnd = () => {
+        if (drag < -70)
+            onClose();
+        startX.current = null;
+        setDrag(0);
+    };
+    const row = "mx-3 flex h-11 items-center gap-3.5 rounded-lg px-3.5 text-[14.5px] font-medium text-white/75 active:bg-white/[0.08]";
+    return (<div className={`fixed inset-0 z-40 md:hidden ${open ? "" : "pointer-events-none"}`} aria-hidden={!open}>
+      <div onClick={onClose} className={`absolute inset-0 bg-[#060f22]/55 transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0"}`}/>
+      <aside role="dialog" aria-modal="true" aria-label="Menu" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} style={drag ? { transform: `translateX(${String(drag)}px)`, transition: "none" } : undefined} className={`nav-surface absolute inset-y-0 left-0 flex w-[84%] max-w-[320px] select-none flex-col transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${open ? "translate-x-0 shadow-[8px_0_32px_rgb(6_15_34/0.35)]" : "-translate-x-full shadow-none"}`}>
+        <div className="border-b border-white/[0.08] px-6 pb-5 pt-6 text-white">
+          <Logo onDark/>
+          <div className="mt-5 flex items-center gap-3">
+            <Avatar name={user.full_name} size={44} onDark/>
+            <span className="min-w-0">
+              <span className="block truncate font-display text-[15px] font-semibold">{user.full_name}</span>
+              <span className="block truncate text-[12.5px] text-white/60">{user.email}</span>
+            </span>
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto">{children}</div>
+        <div className="border-t border-white/[0.08] py-3">
+          <Link to="/welcome" replace onClick={onClose} className={row}>
+            <HelpIcon width={19} height={19} className="text-white/60"/>
+            How XPNS works
+          </Link>
+          <button type="button" onClick={() => void signOut()} className={`${row} w-[calc(100%-1.5rem)]`}>
+            <LogoutIcon width={19} height={19} className="text-white/60"/>
+            Sign out
+          </button>
+        </div>
+        <div className="flex items-center gap-3 border-t border-white/[0.08] px-6 py-4">
+          <img src="/celeris-logo-white.png" alt="Celeris Venture Systems" width={52} height={20} className="h-5 w-auto opacity-80"/>
+          <span aria-hidden="true" className="h-4 w-px bg-white/15"/>
+          <span className="font-display text-[12px] font-semibold text-white/60">Velocity is Value.</span>
+        </div>
+      </aside>
     </div>);
+}
+
+/** The phone's bottom tab bar: the main screens a thumb away, with adding a bill in the middle. */
+function BottomTabs({ pathname, isAdmin, waiting }) {
+    const onBill = /^\/expenses\/\d+/.test(pathname);
+    const tabs = [
+        { href: "/", label: "Home", icon: HomeIcon, active: pathname === "/" },
+        isAdmin
+            ? { href: "/admin", label: "Approvals", icon: InboxIcon, active: pathname === "/admin" || onBill, count: waiting }
+            : { href: "/bills", label: "Bills", icon: ReceiptIcon, active: pathname === "/bills" || onBill },
+        { href: "/expenses/new", label: "Add", icon: PlusIcon, active: pathname === "/expenses/new", main: true },
+        isAdmin
+            ? { href: "/bills", label: "Bills", icon: ReceiptIcon, active: pathname === "/bills" }
+            : null,
+        { href: "/account", label: "Account", icon: UserIcon, active: pathname === "/account" },
+    ].filter(Boolean);
+    return (<nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-30 flex select-none border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(22_25_31/0.06)] md:hidden">
+      {tabs.map((tab) => {
+            const Icon = tab.icon;
+            if (tab.main)
+                return (<Link key={tab.href} to={tab.href} aria-label="Add a bill" aria-current={tab.active ? "page" : undefined} className="flex flex-1 flex-col items-center justify-center py-1.5">
+              <span className="btn-primary flex size-12 -translate-y-3 items-center justify-center rounded-full shadow-[0_6px_16px_rgb(20_48_94/0.35)] active:scale-95">
+                <Icon width={24} height={24}/>
+              </span>
+            </Link>);
+            return (<Link key={tab.href} to={tab.href} aria-current={tab.active ? "page" : undefined} className={`relative flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[11.5px] font-medium active:bg-sunken ${tab.active ? "text-accent" : "text-muted"}`}>
+            <span className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${tab.active ? "bg-accent-soft" : ""}`}>
+              <Icon width={21} height={21}/>
+            </span>
+            {tab.label}
+            {tab.count ? (<span className="absolute right-[calc(50%-24px)] top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-[10.5px] font-semibold leading-[18px] text-white tabular">
+                {tab.count}
+              </span>) : null}
+          </Link>);
+        })}
+    </nav>);
 }

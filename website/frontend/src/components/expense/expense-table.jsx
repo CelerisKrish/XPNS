@@ -1,8 +1,9 @@
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { BillCheckWord } from "@/components/expense/bill-check";
 import { RiskWord } from "@/components/expense/bill-risk";
 import { StatusLabel } from "@/components/status-label";
-import { BriefcaseIcon } from "@/components/ui/icons";
+import { BriefcaseIcon, ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
 import { CATEGORY_GROUPS, CATEGORY_LABEL, formatDate, formatMoney } from "@/lib/format";
 
@@ -37,8 +38,52 @@ function Flags({ expense }) {
 }
 
 
-export function ExpenseTable({ expenses, showOwner = false, showCheck = false, actions, }) {
+/** Bills per page, on phones and computers alike. */
+export const PAGE_SIZE = 10;
+
+/** "11–20 of 34" with Previous and Next, under a list longer than one page. */
+function Pager({ page, pages, total, onPage }) {
+    const first = (page - 1) * PAGE_SIZE + 1;
+    const last = Math.min(total, page * PAGE_SIZE);
+    const step = "flex h-10 min-w-10 items-center justify-center gap-1 rounded-lg border border-line-strong/70 px-3 text-sm font-medium text-foreground transition-colors hover:bg-sunken active:bg-sunken disabled:pointer-events-none disabled:opacity-40";
+    return (<nav aria-label="Pages" className="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
+      <span className="text-sm text-muted tabular">
+        {first}–{last} of {total}
+      </span>
+      <span className="flex items-center gap-2">
+        <button type="button" className={step} disabled={page <= 1} onClick={() => { onPage(page - 1); }} aria-label="Previous page">
+          <ChevronLeftIcon width={17} height={17}/>
+          <span className="hidden sm:inline">Previous</span>
+        </button>
+        <span className="min-w-[4.5rem] text-center text-sm text-muted tabular" aria-live="polite">
+          {page} / {pages}
+        </span>
+        <button type="button" className={step} disabled={page >= pages} onClick={() => { onPage(page + 1); }} aria-label="Next page">
+          <span className="hidden sm:inline">Next</span>
+          <ChevronRightIcon width={17} height={17}/>
+        </button>
+      </span>
+    </nav>);
+}
+
+export function ExpenseTable({ expenses: all, showOwner = false, showCheck = false, actions, }) {
+    const [page, setPage] = useState(1);
+    const top = useRef(null);
+    const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
+    // A new filter (another month, person or status) starts again at the first page.
+    const [seenLength, setSeenLength] = useState(all.length);
+    if (seenLength !== all.length) {
+        setSeenLength(all.length);
+        setPage(1);
+    }
+    const current = Math.min(page, pages);
+    const expenses = all.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+    const goTo = (next) => {
+        setPage(next);
+        top.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    };
     return (<>
+      <div ref={top} className="scroll-mt-24" aria-hidden="true"/>
       <ul className="divide-y divide-line lg:hidden">
         {expenses.map((e) => (<li key={e.id} className="px-5 py-4">
             <div className="flex items-start justify-between gap-3">
@@ -121,5 +166,6 @@ export function ExpenseTable({ expenses, showOwner = false, showCheck = false, a
           </tbody>
         </table>
       </div>
+      {pages > 1 ? <Pager page={current} pages={pages} total={all.length} onPage={goTo}/> : null}
     </>);
 }
