@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { BellIcon } from "@/components/ui/icons";
 import { api } from "@/lib/api";
 import { isNativeApp } from "@/lib/native";
-import { enablePush, permission, pushSupported } from "@/lib/push";
+import { appNeedsUpdate, enablePush, permission, pushSupported } from "@/lib/push";
 import { useApi } from "@/lib/use-api";
 
 const DOT = { success: "bg-[#1e6b45]", error: "bg-danger", warning: "bg-[#9a5b00]", info: "bg-brand-blue" };
@@ -71,7 +71,9 @@ export function NotificationBell({ onDark = false }) {
                 Mark all read
               </button>) : null}
           </div>
-          {alerts === "default" ? (<div className="flex items-center justify-between gap-3 border-b border-line bg-sunken/50 px-4 py-3 text-[13px]">
+          {appNeedsUpdate() ? (<p className="border-b border-line bg-sunken/50 px-4 py-2.5 text-[12.5px] text-muted">
+              Install the latest XPNS app (1.0.2 or newer) to get these on this phone even when XPNS is closed.
+            </p>) : alerts === "default" ? (<div className="flex items-center justify-between gap-3 border-b border-line bg-sunken/50 px-4 py-3 text-[13px]">
               <span className="text-muted">Get these on this device even when XPNS is closed.</span>
               <button type="button" className="shrink-0 rounded-md bg-brand-blue px-2.5 py-1.5 font-semibold text-white" onClick={() => {
                     void enablePush().then(setAlerts, () => { setAlerts(permission()); });

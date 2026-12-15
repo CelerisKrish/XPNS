@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { api } from "@/lib/api";
 import { isNativeApp } from "@/lib/native";
@@ -8,7 +9,11 @@ import { isNativeApp } from "@/lib/native";
  * page shows them itself.
  */
 const browserPush = () => typeof window !== "undefined" && window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-export const pushSupported = () => isNativeApp() || browserPush();
+/** The Android app from 1.0.2 on can alert; older installs have no Firebase in them. */
+const nativePush = () => isNativeApp() && Capacitor.isPluginAvailable("PushNotifications");
+/** An older Android app that must be updated before it can alert. */
+export const appNeedsUpdate = () => isNativeApp() && !nativePush();
+export const pushSupported = () => nativePush() || browserPush();
 
 /*
  * In the Android app the web view has no Web Push, so alerts come through Firebase Cloud Messaging
@@ -53,7 +58,7 @@ async function syncNative(ask) {
     return true;
 }
 
-export const permission = () => (isNativeApp() ? nativePermission : "Notification" in window ? Notification.permission : "unsupported");
+export const permission = () => (nativePush() ? nativePermission : "Notification" in window ? Notification.permission : "unsupported");
 
 let registration = null;
 /** True once this browser is signed up for push: alerts then come from the worker, never twice. */
@@ -72,6 +77,8 @@ function keyBytes(base64) {
 
 /** Asks once, then signs this browser up. Returns "granted", "denied" or "unsupported". */
 export async function enablePush() {
+    if (appNeedsUpdate())
+        return "unsupported";
     if (isNativeApp()) {
         await syncNative(true);
         return nativePermission;
@@ -88,6 +95,8 @@ export async function enablePush() {
 /** Keeps this browser's push sign-up current (keys can change); safe to call on every start. */
 export async function syncPush() {
     // The app asks once at the first start after signing in, as phone apps do.
+    if (appNeedsUpdate())
+        return false;
     if (isNativeApp())
         return syncNative(true);
     if (!browserPush() || Notification.permission !== "granted")
@@ -107,6 +116,8 @@ export async function syncPush() {
 
 /** On sign-out: this browser stops alerting that person. */
 export async function disablePush() {
+    if (appNeedsUpdate())
+        return;
     if (isNativeApp()) {
         if (nativeToken)
             await api.post("/notifications/device/remove", { token: nativeToken }).catch(() => undefined);
