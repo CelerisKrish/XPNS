@@ -11,8 +11,10 @@ import { closeDb, findOne, insertOne, migrate, updateMany } from "../db/database
 import { nowISO } from "../lib/dates.js";
 import { hashPassword } from "../lib/security.js";
 import { defaultBudget } from "../services/budgets.js";
-if (config().isProduction) {
-    console.error("seed:team uses public test passwords and refuses to run in production.");
+// Never on the live database either, even from a laptop: only a local MongoDB may get these.
+const uri = config().MONGODB_URI;
+if (config().isProduction || (uri && !/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/]/.test(uri))) {
+    console.error("seed:team uses public test passwords and refuses to run in production or on a shared database.");
     process.exit(1);
 }
 const FOUNDERS = ["Heramb", "Nilesh", "Dipti", "Chaitnya"];
