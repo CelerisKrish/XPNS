@@ -32,7 +32,7 @@ export async function extract(data, mime) {
         throw new CloudUnavailable("Cloud reading is switched off. Please fill in the details by hand.");
     }
     await reserveCall();
-    const { GEMINI_API_KEY, GEMINI_MODEL } = config();
+    const { GEMINI_API_KEY, GEMINI_MODEL, GEMINI_THINKING } = config();
     // GEMINI_MODEL may list several models, best first. Each has its own free-tier quota and
     // its own servers, so when one is used up, times out or answers badly, the next one reads
     // the bill. Only the model and the kind of failure are logged: never the bill or the key.
@@ -40,7 +40,7 @@ export async function extract(data, mime) {
     let lastError = new CloudUnavailable("No AI reader model is configured.");
     for (const model of models) {
         try {
-            return await requestExtraction(data, mime, GEMINI_API_KEY, model);
+            return await requestExtraction(data, mime, GEMINI_API_KEY, model, GEMINI_THINKING);
         }
         catch (err) {
             const reason = err instanceof QuotaExceeded ? "free-tier limit reached" : failureKind(err);

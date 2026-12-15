@@ -26,6 +26,10 @@ const schema = z.object({
     GEMINI_API_KEY: z.string().default(""),
     GEMINI_MODEL: z.string().default("gemini-3-flash-preview"),
     GEMINI_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(200),
+    // How long Gemini 3 thinks before answering. "" keeps the model's own default (measured on
+    // the eval set); "low" answers about 3x sooner and is switched on once the eval shows it is
+    // as accurate (run eval/run.js with GEMINI_THINKING=low).
+    GEMINI_THINKING: z.enum(["", "minimal", "low", "medium", "high"]).default(""),
     FX_API_URL: z.url().default("https://api.frankfurter.dev/v1"),
     FRONTEND_DIST: z.string().default("../frontend/dist"),
     // Push alerts while XPNS is closed. Keys are made on first start and kept in the database

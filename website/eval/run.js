@@ -54,7 +54,7 @@ function geminiReader() {
         read: async (data, mime) => {
             for (let attempt = 0;; attempt++) {
                 try {
-                    const result = await requestExtraction(data, mime, key, model);
+                    const result = await requestExtraction(data, mime, key, model, process.env.GEMINI_THINKING ?? "");
                     await pause(6500); // free tier: about 10 requests a minute
                     return result;
                 }

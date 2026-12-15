@@ -4,6 +4,7 @@
  * matches it), whether the claim matches the bill, and who submitted and approved what, when.
  */
 import { createHash } from "node:crypto";
+import { performance } from "node:perf_hooks";
 import { findAll, namesOf } from "../db/database.js";
 import { billPictures } from "./bill-proof.js";
 import { riskScore } from "./authenticity.js";
@@ -35,18 +36,26 @@ export async function loadProofs(rows, { withRisk = false } = {}) {
         fields: ["id", "receipt_id", "bill_date", "currency", "amount_original_minor", "extraction", "status", "gstin"],
         sort: { id: 1 },
     });
-    for (const receipt of receipts) {
+    // Time spent fetching bill files and preparing their pictures, for the Server-Timing header.
+    const timing = { fetchMs: 0, picturesMs: 0 };
+    proofs.timing = timing;
+    // Several bills at once: each waits mostly on the database, so one after another was slow.
+    await eachLimited(receipts, 4, async (receipt) => {
         const lines = claimed.filter((c) => c.receipt_id === receipt.id);
         let data;
+        const fetchStart = performance.now();
         try {
             data = await storage.read(receipt.storage_key);
         }
         catch {
             proofs.set(receipt.id, { pages: [], more: 0, note: "The bill file is missing on the server.", checks: new Map(), fingerprint: null });
-            continue;
+            return;
         }
+        timing.fetchMs += performance.now() - fetchStart;
         const sha = createHash("sha256").update(data).digest("hex");
+        const picturesStart = performance.now();
         const pictures = await billPictures(data, receipt.mime);
+        timing.picturesMs += performance.now() - picturesStart;
         const reading = lines.map((l) => storedReading(l.extraction)).find(Boolean) ?? (await readBillText(data, receipt.mime));
         const claim = {
             amountMinor: lines.reduce((s, l) => s + l.amount_original_minor, 0),
@@ -77,8 +86,18 @@ export async function loadProofs(rows, { withRisk = false } = {}) {
             checks: new Map(lines.map((l) => [l.id, check])),
             risk,
         });
-    }
+    });
     return proofs;
+}
+
+/** Runs fn on every item, at most `limit` at a time. */
+async function eachLimited(items, limit, fn) {
+    let next = 0;
+    const worker = async () => {
+        while (next < items.length)
+            await fn(items[next++]);
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
 
 /** expense id -> [{ to, by, at, note }] in order: submitted, approved, paid... */

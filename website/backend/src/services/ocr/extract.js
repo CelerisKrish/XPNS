@@ -1,8 +1,10 @@
 /**
  * Server-side bill extraction pipeline:
- * 1. Text: a digital PDF's text layer, or the text of a Word, Excel or email bill
- * 2. Local OCR via Tesseract.js (photos, and the page picture of a scanned PDF)
- * 3. Gemini LLM fallback whenever local extraction fails validation checks
+ * 1. Text: a digital PDF's text layer, or the text of a Word, Excel or email bill, read here
+ *    (instant); Gemini only when that text does not pass the checks.
+ * 2. Photos and scanned PDFs: Gemini first. It reads them in about two seconds, while Tesseract
+ *    needs ten or more on a small server and still hands most phone photos on to Gemini.
+ * 3. Tesseract on the server whenever Gemini is off, out of quota or unreachable.
  */
 import { todayISO } from "../../lib/dates.js";
 import { CloudUnavailable, cloudConfigured, extract as extractWithGemini, remainingToday } from "../gemini.js";
@@ -32,17 +34,26 @@ export const EMPTY_EXTRACTION = {
     raw_text: null,
 };
 
+/** Gemini's reading, checked; null when Gemini is off or used up, { note } when it failed. */
+async function readWithCloud(data, mime, today) {
+    if (!data || !cloudConfigured() || (await remainingToday()) <= 0)
+        return null;
+    try {
+        const extraction = { ...(await extractWithGemini(data, mime)), raw_text: null };
+        const checked = runChecks(extraction, 100, today);
+        const checks = checked.checks.filter((c) => c.name !== "Clear reading");
+        return { extraction, gate: { checks, passed: checks.every((c) => c.ok) }, source: "cloud", cloud_note: null };
+    }
+    catch (err) {
+        return { note: err instanceof CloudUnavailable ? err.message : "The AI reader is not available." };
+    }
+}
+
 export async function extractReceipt(buffer, mime, today = todayISO()) {
     let extraction = EMPTY_EXTRACTION;
     let gate = null;
-    let source = "manual";
-    let cloudNote = null;
 
-    // The AI reader gets the file itself, or the text of a Word, Excel or email bill.
-    let cloudData = buffer;
-    let cloudMime = mime;
-    // 1. Text: a digital PDF's text layer, or a Word, Excel or email bill.
-    let image = mime.startsWith("image/") ? buffer : null;
+    // 1. Text: a digital PDF's text layer, or a Word, Excel or email bill. Reading it is instant.
     if (mime === "application/pdf" || TEXT_DOCUMENTS.includes(mime)) {
         const text = mime === "application/pdf" ? await pdfText(buffer) : await documentText(buffer, mime);
         if (text) {
@@ -50,21 +61,25 @@ export async function extractReceipt(buffer, mime, today = todayISO()) {
             gate = runChecks(extraction, 95, today);
             if (gate.passed)
                 return { extraction, gate, source: "local", cloud_note: null };
-            if (TEXT_DOCUMENTS.includes(mime)) {
-                cloudData = Buffer.from(text, "utf8");
-                cloudMime = "text/plain";
-            }
+            // The AI reader gets the PDF itself, or the text of a Word, Excel or email bill.
+            const cloud = await readWithCloud(TEXT_DOCUMENTS.includes(mime) ? Buffer.from(text, "utf8") : buffer, TEXT_DOCUMENTS.includes(mime) ? "text/plain" : mime, today);
+            if (cloud && !cloud.note)
+                return { ...cloud, extraction: { ...cloud.extraction, raw_text: extraction.raw_text } };
+            return { extraction, gate, source: "manual", cloud_note: cloud?.note ?? null };
         }
-        else if (mime === "application/pdf") {
-            // A scanned PDF: read the photo inside it.
-            image = await pdfPageImage(buffer);
-        }
-        else {
-            cloudData = null; // an empty Word, Excel or email file: nothing to send
-        }
+        if (TEXT_DOCUMENTS.includes(mime))
+            return { extraction, gate, source: "manual", cloud_note: null }; // an empty file: nothing to read
     }
+
+    // 2. A photo or a scanned PDF: Gemini first.
+    const cloud = await readWithCloud(buffer, mime, today);
+    if (cloud && !cloud.note)
+        return cloud;
+    const cloudNote = cloud?.note ?? null;
+
+    // 3. Gemini is off, used up or failed: Tesseract reads it on the server.
+    const image = mime.startsWith("image/") ? buffer : mime === "application/pdf" ? await pdfPageImage(buffer).catch(() => null) : null;
     if (image) {
-        // 2. Photos: run Tesseract.js on the server first.
         try {
             const reading = await readImageWithTesseract(image);
             extraction = parseBillText(reading.text);
@@ -76,21 +91,5 @@ export async function extractReceipt(buffer, mime, today = todayISO()) {
             gate = null;
         }
     }
-
-    // 3. Fallback to Gemini LLM if local reading did not pass all checks.
-    if (cloudData && cloudConfigured() && (await remainingToday()) > 0) {
-        try {
-            const cloud = await extractWithGemini(cloudData, cloudMime);
-            extraction = { ...cloud, raw_text: extraction.raw_text };
-            const checked = runChecks(extraction, 100, today);
-            const checks = checked.checks.filter((c) => c.name !== "Clear reading");
-            gate = { checks, passed: checks.every((c) => c.ok) };
-            source = "cloud";
-        }
-        catch (err) {
-            cloudNote = err instanceof CloudUnavailable ? err.message : "The AI reader is not available.";
-        }
-    }
-
-    return { extraction, gate, source, cloud_note: cloudNote };
+    return { extraction, gate, source: "manual", cloud_note: cloudNote };
 }

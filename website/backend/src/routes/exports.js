@@ -1,4 +1,5 @@
 /** Excel and JSON downloads. Employees get their own; the founder can get anyone's. */
+import { performance } from "node:perf_hooks";
 import { Router } from "express";
 import { z } from "zod";
 import { config } from "../config.js";
@@ -50,8 +51,15 @@ async function loadClaim(user, query) {
     const period = month ? `${MONTH_ABBR[month - 1] ?? ""}-${String(year)}` : String(year);
     return { year, month, period, owner, rows, advances, proofs, history };
 }
+/** How long each part of a download took, readable in the browser's network panel. */
+function serverTiming(started, loaded, proofs) {
+    const ms = (n) => Math.round(n);
+    return [`fetch-bills;dur=${String(ms(proofs.timing?.fetchMs ?? 0))}`, `pictures;dur=${String(ms(proofs.timing?.picturesMs ?? 0))}`, `load;dur=${String(ms(loaded - started))}`, `build;dur=${String(ms(performance.now() - loaded))}`].join(", ");
+}
 exportsRouter.get("/excel", async (req, res) => {
+    const started = performance.now();
     const { year, month, period, owner, rows, advances, proofs, history } = await loadClaim(me(res), req.query);
+    const loaded = performance.now();
     try {
         const result = await buildWorkbook(config().resolve(config().TEMPLATE_PATH), year, { fullName: owner.full_name, designation: owner.designation, reportingManager: owner.reporting_manager }, await toBillLines(rows), advances, proofs, history, { onlyMonth: month });
         res.set({
@@ -59,6 +67,7 @@ exportsRouter.get("/excel", async (req, res) => {
             "Content-Disposition": `attachment; filename="Reimbursement-${filenamePart(owner.full_name)}-${period}.xlsx"`,
             "Cache-Control": "private, no-store",
             "X-XPNS-Warnings": result.warnings.join(" | ").slice(0, 1000),
+            "Server-Timing": serverTiming(started, loaded, proofs),
         });
         res.send(result.content);
     }
@@ -72,7 +81,9 @@ exportsRouter.get("/excel", async (req, res) => {
 });
 /** The same bills as the Excel, in one PDF that opens anywhere. */
 exportsRouter.get("/pdf", async (req, res) => {
+    const started = performance.now();
     const { year, month: onlyMonth, period, owner, rows, proofs, history } = await loadClaim(me(res), req.query);
+    const loaded = performance.now();
     const lines = await toBillLines(rows);
     let form;
     try {
@@ -109,6 +120,7 @@ exportsRouter.get("/pdf", async (req, res) => {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="Expense-Claim-${filenamePart(owner.full_name)}-${period}.pdf"`,
         "Cache-Control": "private, no-store",
+        "Server-Timing": serverTiming(started, loaded, proofs),
     });
     res.send(content);
 });

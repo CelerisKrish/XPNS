@@ -419,7 +419,7 @@ export default function NewExpensePage() {
           </div>
           <div className="max-w-xs text-center sm:text-left" role="status">
             <p className="text-base font-semibold tracking-[-0.01em]">{progress}</p>
-            <p className="mt-1.5 text-sm text-muted">Usually under ten seconds. You check every field before anything is submitted.</p>
+            <p className="mt-1.5 text-sm text-muted">Usually a few seconds; up to a minute if XPNS has been idle a while. You check every field before anything is submitted.</p>
             {waiting.length ? <p className="mt-3 text-sm font-medium text-accent">{waiting.length} more {waiting.length === 1 ? "bill" : "bills"} after this one.</p> : null}
           </div>
         </Card>) : null}

@@ -86,7 +86,11 @@ export function parseModelText(text) {
         .trim();
     return extractionSchema.parse(JSON.parse(cleaned));
 }
-export async function requestExtraction(data, mime, apiKey, model) {
+/**
+ * thinking: how long a Gemini 3 model reasons before answering ("low", "minimal", "high"), or ""
+ * for the model's default. Reading a bill needs little: "low" answers about three times sooner.
+ */
+export async function requestExtraction(data, mime, apiKey, model, thinking = "") {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     let response;
     try {
@@ -95,7 +99,12 @@ export async function requestExtraction(data, mime, apiKey, model) {
             headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
             body: JSON.stringify({
                 contents: [{ parts: [{ inline_data: { mime_type: mime, data: data.toString("base64") } }, { text: PROMPT }] }],
-                generationConfig: { responseMimeType: "application/json", temperature: 0 },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    temperature: 0,
+                    // Only Gemini 3 models take a thinking level; older ones refuse the field.
+                    ...(thinking && /^gemini-3/.test(model) ? { thinkingConfig: { thinkingLevel: thinking } } : {}),
+                },
             }),
             signal: AbortSignal.timeout(90_000),
         });
