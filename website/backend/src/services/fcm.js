@@ -17,8 +17,9 @@ function serviceAccount() {
         return account;
     const { FIREBASE_SERVICE_ACCOUNT, FIREBASE_SERVICE_ACCOUNT_FILE } = config();
     try {
-        const file = config().resolve(FIREBASE_SERVICE_ACCOUNT_FILE);
-        const raw = FIREBASE_SERVICE_ACCOUNT.trim() || (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
+        // The env value, the file next to the server, or a Render Secret File of that name.
+        const file = [config().resolve(FIREBASE_SERVICE_ACCOUNT_FILE), "/etc/secrets/firebase-service-account.json"].find((f) => fs.existsSync(f));
+        const raw = FIREBASE_SERVICE_ACCOUNT.trim() || (file ? fs.readFileSync(file, "utf8") : "");
         const parsed = raw ? JSON.parse(raw) : null;
         account = parsed?.private_key && parsed.client_email && parsed.project_id ? parsed : null;
     }
