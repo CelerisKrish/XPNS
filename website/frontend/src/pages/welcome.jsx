@@ -342,9 +342,12 @@ export default function WelcomePage() {
       <div className="flex min-h-screen flex-col">
         <header className="flex items-center justify-between px-5 pt-5 sm:px-10 sm:pt-8 lg:justify-end">
           <Logo className="lg:hidden"/>
-          <button type="button" onClick={() => void finish(admin ? "/admin" : "/")} className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline">
-            Skip intro
-          </button>
+          {/* A first password must be replaced before XPNS opens, so skipping leads to that step. */}
+          {user.must_change_password ? (step < 2 ? (<button type="button" onClick={() => { setStep(2); }} className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline">
+              Skip to password
+            </button>) : <span />) : (<button type="button" onClick={() => void finish(admin ? "/admin" : "/")} className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline">
+              Skip intro
+            </button>)}
         </header>
 
         {/* Phone progress */}

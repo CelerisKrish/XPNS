@@ -53,7 +53,11 @@ async function notesFor(kind, rows, actor) {
         const title = ai
             ? `${ai.verdict === "generated" ? "AI-generated bill" : "AI-edited bill"} from ${first.full_name}`
             : `New bill from ${first.full_name}`;
-        return founders.map((f) => ({ user_id: f.id, title, body: parts.filter(Boolean).join(" · "), tone }));
+        const notes = founders.map((f) => ({ user_id: f.id, title, body: parts.filter(Boolean).join(" · "), tone }));
+        // The person who sent it gets a receipt too, in the bell and on their other devices.
+        if (first.user_id === actor.id)
+            notes.push({ user_id: actor.id, title: rows.length > 1 ? `${String(rows.length)} bills sent for approval` : "Bill sent for approval", body: `${bill} · waiting for the founder`, tone: "info" });
+        return notes;
     }
     const decision = DECISION[kind];
     if (!decision || first.user_id === actor.id)
@@ -79,10 +83,16 @@ export async function publishChange(kind, ids, actor, known = null) {
     const saved = await insertMany("notifications", notes.map((n) => ({ ...n, kind, expense_id: rows[0].id, created_at, read_at: null })));
     for (const n of saved)
         sendTo([n.user_id], "notification", n);
-    await pushTo([...new Set(saved.map((n) => n.user_id))], {
-        title: saved[0].title,
-        body: saved[0].body,
+    // Each wording goes to its own people: founders read "New bill from …", the sender "Bill sent …".
+    const groups = new Map();
+    for (const n of saved) {
+        const key = `${n.title}\n${n.body}`;
+        groups.set(key, { title: n.title, body: n.body, users: [...(groups.get(key)?.users ?? []), n.user_id] });
+    }
+    await Promise.all([...groups.values()].map((g) => pushTo([...new Set(g.users)], {
+        title: g.title,
+        body: g.body,
         url: `/expenses/${String(rows[0].id)}`,
         tag: `bill-${String(rows[0].id)}`,
-    }).catch(() => undefined);
+    }).catch(() => undefined)));
 }

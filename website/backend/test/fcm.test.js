@@ -29,8 +29,10 @@ describe("phone alerts through Firebase (Android app)", () => {
         expect(created.status).toBe(201);
         const bill = created.body.expenses[0];
         await settle();
-        expect(sent).toEqual([expect.objectContaining({ token: TOKEN("founder"), url: `/expenses/${String(bill.id)}` })]);
-        expect(sent[0].title).toMatch(/Asha Verma/);
+        expect(sent).toHaveLength(2);
+        expect(sent.find((s) => s.token === TOKEN("founder"))).toMatchObject({ title: "New bill from Asha Verma", url: `/expenses/${String(bill.id)}` });
+        // Asha's own phone gets a receipt for what she sent.
+        expect(sent.find((s) => s.token === TOKEN("asha"))).toMatchObject({ title: "Bill sent for approval", url: `/expenses/${String(bill.id)}` });
 
         sent.length = 0;
         expect((await founder.post(`/api/expenses/${String(bill.id)}/review`).send({ action: "approve" })).status).toBe(200);

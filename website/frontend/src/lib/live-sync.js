@@ -80,6 +80,9 @@ export function useLiveSync(userId, role) {
         const notify = (n) => {
             void mutate("/notifications");
             void showLocally(n);
+            // The sender's own receipt: the screen they sent it from already said so.
+            if (n.kind === "submitted" && /sent for approval$/.test(n.title))
+                return;
             const key = groupKey(n);
             const extra = pending.get(key);
             if (extra) {

@@ -27,51 +27,92 @@ function perDay(month, expenses) {
 }
 /** Chart colours: navy, blue, teal, ink grey, light blue. */
 const SLICE_COLORS = ["#14305e", "#1f6feb", "#0e9384", "#5b6170", "#9fb3cf"];
-/** Where the month's money went: a ring that draws itself, with the total in the middle and a legend below. */
-function ByCategory({ expenses }) {
+/** The same colours for the daily bars when one category is picked. */
+const BAR_COLORS = ["bg-[#14305e]", "bg-[#1f6feb]", "bg-[#0e9384]", "bg-[#5b6170]", "bg-[#9fb3cf]"];
+/** The ring's slices: the four largest categories, then everything else together. */
+function categorySlices(expenses) {
     const totals = new Map();
     for (const e of expenses)
         totals.set(e.category, (totals.get(e.category) ?? 0) + Number(e.amount_inr));
     const sorted = [...totals.entries()].sort((a, b) => b[1] - a[1]);
-    const rows = sorted.slice(0, 4);
-    const rest = sorted.slice(4).reduce((sum, [, v]) => sum + v, 0);
-    if (rest > 0)
-        rows.push(["other", rest]);
-    const all = sorted.reduce((sum, [, v]) => sum + v, 0);
+    const rows = sorted.slice(0, 4).map(([category, amount]) => ({ key: category, label: CATEGORY_LABEL[category] ?? category, amount, categories: [category] }));
+    const rest = sorted.slice(4);
+    if (rest.length)
+        rows.push({ key: "other", label: "Everything else", amount: rest.reduce((sum, [, v]) => sum + v, 0), categories: rest.map(([c]) => c) });
+    return rows;
+}
+/**
+ * Where the month's money went: a ring with the total in the middle and a legend below. Clicking a
+ * slice or its row picks that category: the rest fades, the middle shows its share, its bills are
+ * listed, and the daily chart shows only it. Clicking it again shows everything.
+ */
+function ByCategory({ expenses, slices, selected, onSelect }) {
+    const all = slices.reduce((sum, s) => sum + s.amount, 0);
     const r = 54;
     const c = 2 * Math.PI * r;
-    const starts = rows.map((_, i) => rows.slice(0, i).reduce((sum, [, v]) => sum + (all ? v / all : 0), 0) * c);
+    const starts = slices.map((_, i) => slices.slice(0, i).reduce((sum, s) => sum + (all ? s.amount / all : 0), 0) * c);
+    const pick = slices.find((s) => s.key === selected) ?? null;
+    const pickedBills = pick ? expenses.filter((e) => pick.categories.includes(e.category)).sort((a, b) => b.bill_date.localeCompare(a.bill_date)) : [];
+    const toggle = (key) => { onSelect(selected === key ? null : key); };
     return (<div className="flex flex-col items-center gap-6">
       <div className="relative size-[168px]">
-        <svg viewBox="0 0 140 140" className="size-full -rotate-90" aria-hidden="true">
+        <svg viewBox="0 0 140 140" className="size-full -rotate-90" role="group" aria-label="Spending by category">
           <circle cx="70" cy="70" r={r} fill="none" stroke="var(--surface-sunken)" strokeWidth="16"/>
-          {rows.map(([category, amount], i) => {
-            const share = all ? amount / all : 0;
-            const dash = Math.max(0, share * c - (rows.length > 1 ? 2 : 0));
-            return (<circle key={category} cx="70" cy="70" r={r} fill="none" stroke={SLICE_COLORS[i % SLICE_COLORS.length]} strokeWidth="16" strokeDasharray={`${String(dash)} ${String(c)}`} strokeDashoffset={-(starts[i] ?? 0)} style={{ animationDelay: `${String(i * 120)}ms` }}/>);
+          {slices.map((slice, i) => {
+            const share = all ? slice.amount / all : 0;
+            const dash = Math.max(0, share * c - (slices.length > 1 ? 2 : 0));
+            const faded = pick !== null && pick.key !== slice.key;
+            return (<circle key={slice.key} cx="70" cy="70" r={r} fill="none" stroke={SLICE_COLORS[i % SLICE_COLORS.length]} strokeWidth={pick?.key === slice.key ? 20 : 16} strokeDasharray={`${String(dash)} ${String(c)}`} strokeDashoffset={-(starts[i] ?? 0)} className="cursor-pointer transition-[opacity,stroke-width] duration-200" opacity={faded ? 0.18 : 1} style={{ animationDelay: `${String(i * 120)}ms` }} onClick={() => { toggle(slice.key); }}>
+                <title>{`${slice.label}: ${formatINR(slice.amount)}`}</title>
+              </circle>);
         })}
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-[12px] font-semibold text-muted">Total</span>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
+          <span className="max-w-full truncate text-[12px] font-semibold text-muted">{pick ? pick.label : "Total"}</span>
           <span className="text-[17px] font-medium">
-            <Money value={all}/>
+            <Money value={pick ? pick.amount : all}/>
           </span>
+          {pick ? (<span className="text-[11px] text-subtle tabular">
+              {all ? Math.round((pick.amount / all) * 100) : 0}% · {pickedBills.length} {pickedBills.length === 1 ? "bill" : "bills"}
+            </span>) : null}
         </div>
       </div>
-      {rows.length ? (<ul className="w-full space-y-2.5">
-          {rows.map(([category, amount], i) => (<li key={category} className="flex items-center gap-3 text-sm">
-              <span className="size-2.5 shrink-0" style={{ background: SLICE_COLORS[i % SLICE_COLORS.length] }} aria-hidden="true"/>
-              <span className="min-w-0 flex-1 truncate">{category === "other" ? "Everything else" : CATEGORY_LABEL[category]}</span>
-              <span className="text-xs text-subtle tabular">{all ? Math.round((amount / all) * 100) : 0}%</span>
-              <span className="w-24 shrink-0 text-right font-medium">
-                <Money value={amount}/>
-              </span>
-            </li>))}
+      {slices.length ? (<ul className="w-full space-y-1">
+          {slices.map((slice, i) => {
+            const active = pick?.key === slice.key;
+            return (<li key={slice.key}>
+                <button type="button" aria-pressed={active} onClick={() => { toggle(slice.key); }} className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-sunken ${active ? "bg-sunken" : ""} ${pick && !active ? "opacity-50" : ""}`}>
+                  <span className="size-2.5 shrink-0" style={{ background: SLICE_COLORS[i % SLICE_COLORS.length] }} aria-hidden="true"/>
+                  <span className={`min-w-0 flex-1 truncate ${active ? "font-semibold" : ""}`}>{slice.label}</span>
+                  <span className="text-xs text-subtle tabular">{all ? Math.round((slice.amount / all) * 100) : 0}%</span>
+                  <span className="w-24 shrink-0 text-right font-medium">
+                    <Money value={slice.amount}/>
+                  </span>
+                </button>
+              </li>);
+        })}
         </ul>) : (<p className="text-sm text-muted">Nothing claimed this month yet.</p>)}
+      {pick ? (<div className="w-full border-t border-line pt-4">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <p className="text-[12px] font-semibold text-muted">{pick.label} bills</p>
+            <button type="button" onClick={() => { onSelect(null); }} className="text-[13px] font-medium text-accent underline-offset-4 hover:underline">
+              Show all
+            </button>
+          </div>
+          <ul className="divide-y divide-line">
+            {pickedBills.map((e) => (<li key={e.id}>
+                <Link to={`/expenses/${String(e.id)}`} className="flex items-center gap-3 py-2 text-sm hover:text-accent">
+                  <span className="w-12 shrink-0 text-[12px] text-subtle tabular">{e.bill_date.slice(8, 10)} {monthLabel(e.bill_date.slice(0, 7)).slice(0, 3)}</span>
+                  <span className="min-w-0 flex-1 truncate">{e.paid_to || "Bill"}</span>
+                  <span className="shrink-0 font-medium"><Money value={e.amount_inr}/></span>
+                </Link>
+              </li>))}
+          </ul>
+        </div>) : null}
     </div>);
 }
 /** One bar per day of the month on a ruled grid, so a heavy trip week stands out. Hover a bar for its amount. */
-function DailyBars({ month, expenses }) {
+function DailyBars({ month, expenses, colour = "bg-accent" }) {
     const days = perDay(month, expenses);
     // An empty month still gets a sensible scale (₹1K, ₹500, 0) rather than "₹1, ₹1, 0".
     const max = Math.max(...days) || 1000;
@@ -88,7 +129,7 @@ function DailyBars({ month, expenses }) {
           {[0, 50, 100].map((p) => (<span key={p} className="absolute inset-x-0 border-t border-dashed border-line" style={{ bottom: `${String(p)}%` }} aria-hidden="true"/>))}
           <div className="absolute inset-0 flex items-end gap-[3px]">
             {days.map((amount, i) => (<span key={i} className="group relative flex h-full flex-1 items-end justify-center">
-                <span className={`w-full max-w-[18px] ${amount ? "bg-accent" : i + 1 === today ? "bg-line-strong" : "bg-transparent"}`} style={{ height: amount ? `${String(Math.max(6, (amount / top) * 100))}%` : "3px", animationDelay: `${String(i * 14)}ms` }}/>
+                <span className={`w-full max-w-[18px] ${amount ? colour : i + 1 === today ? "bg-line-strong" : "bg-transparent"}`} style={{ height: amount ? `${String(Math.max(6, (amount / top) * 100))}%` : "3px", animationDelay: `${String(i * 14)}ms` }}/>
                 {amount ? (<span className="pointer-events-none absolute bottom-full z-10 mb-2 hidden whitespace-nowrap rounded-md bg-nav px-2 py-1 text-[11px] font-medium text-white shadow-overlay group-hover:block">
                     {String(i + 1)} · {formatINR(amount)}
                   </span>) : null}
@@ -129,6 +170,7 @@ const FIGURES = [
 ];
 export default function MyExpensesPage() {
     const user = useUser();
+    const [category, setCategory] = useState(null);
     const toast = useToast();
     const { mutate } = useSWRConfig();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -159,6 +201,7 @@ export default function MyExpensesPage() {
     }, [syncQueue]);
     const changeMonth = (next) => {
         setMonth(next);
+        setCategory(null);
         setSearchParams({ month: next }, { replace: true });
     };
     const list = useApi(`/expenses${query({ user_id: user.id })}`);
@@ -176,6 +219,9 @@ export default function MyExpensesPage() {
     const monthSentBack = monthWaiting.filter((e) => e.status === "sent_back").length;
     const claimed = (expenses ?? []).filter((e) => CLAIMED.includes(e.status));
     const claimedAmount = claimed.reduce((sum, e) => sum + Number(e.amount_inr), 0);
+    const slices = categorySlices(claimed);
+    const picked = slices.find((sl) => sl.key === category) ?? null;
+    const pickedIndex = picked ? slices.indexOf(picked) : -1;
     const left = budget ? Number(budget.left_inr) : null;
     return (<div>
       <PageHeader title={`Your ${monthLabel(month)} claim`} actions={<MonthPicker value={month} onChange={changeMonth}/>}/>
@@ -221,15 +267,15 @@ export default function MyExpensesPage() {
 
       <div className="mb-6 grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <Card>
-          <CardHeader title="Spending by day" description={`Bill dates in ${monthLabel(month)}`}/>
+          <CardHeader title={picked ? `Spending by day · ${picked.label}` : "Spending by day"} description={picked ? `Only ${picked.label.toLowerCase()} bills in ${monthLabel(month)}. Pick it again in By category to see everything.` : `Bill dates in ${monthLabel(month)}`}/>
           <div className="p-5">
-            <DailyBars month={month} expenses={expenses ?? []}/>
+            <DailyBars month={month} expenses={picked ? claimed.filter((e) => picked.categories.includes(e.category)) : expenses ?? []} colour={picked ? BAR_COLORS[pickedIndex % BAR_COLORS.length] : undefined}/>
           </div>
         </Card>
         <Card>
           <CardHeader title="By category" description={`${monthLabel(month)}, largest first, without rejected bills`}/>
           <div className="p-5">
-            <ByCategory expenses={claimed}/>
+            <ByCategory expenses={claimed} slices={slices} selected={picked?.key ?? null} onSelect={setCategory}/>
           </div>
         </Card>
       </div>
