@@ -37,6 +37,8 @@ const INDEXES = {
     status_events: [[{ id: 1 }, { unique: true }], [{ expense_id: 1, id: 1 }]],
     notifications: [[{ id: 1 }, { unique: true }], [{ user_id: 1, id: -1 }]],
     push_subscriptions: [[{ id: 1 }, { unique: true }], [{ endpoint: 1 }, { unique: true }], [{ user_id: 1 }]],
+    // Android app installs signed up for Firebase alerts: one row per phone (token).
+    device_tokens: [[{ token: 1 }, { unique: true }], [{ user_id: 1 }]],
     ai_usage: [],
     app_settings: [],
     counters: [],

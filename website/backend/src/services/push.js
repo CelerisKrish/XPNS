@@ -5,6 +5,7 @@
 import webpush from "web-push";
 import { config } from "../config.js";
 import { col, deleteMany, findAll } from "../db/database.js";
+import { sendToDevices } from "./fcm.js";
 
 let keys = null;
 
@@ -43,10 +44,14 @@ export function setPushSender(fn) {
     sender = fn;
 }
 
-/** Alerts every browser or phone each person signed up, and forgets ones that have gone away. */
+/** Alerts every browser and Android app each person signed up, and forgets ones that have gone away. */
 export async function pushTo(userIds, message) {
     if (!userIds.length)
         return;
+    await Promise.all([webPushTo(userIds, message), sendToDevices(userIds, message)]);
+}
+
+async function webPushTo(userIds, message) {
     const subs = await findAll("push_subscriptions", { user_id: { $in: userIds } });
     await Promise.all(subs.map(async (s) => {
         try {

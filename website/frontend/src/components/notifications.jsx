@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { BellIcon } from "@/components/ui/icons";
 import { api } from "@/lib/api";
+import { isNativeApp } from "@/lib/native";
 import { enablePush, permission, pushSupported } from "@/lib/push";
 import { useApi } from "@/lib/use-api";
 
@@ -52,7 +53,12 @@ export function NotificationBell({ onDark = false }) {
         ? "relative flex size-10 items-center justify-center rounded-md text-white/75 hover:bg-white/[0.06]"
         : "relative flex size-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-sunken hover:text-foreground";
     return (<div ref={box} className="relative">
-      <button type="button" aria-label={unread ? `Notifications, ${String(unread)} unread` : "Notifications"} aria-haspopup="dialog" aria-expanded={open} className={button} onClick={() => { setOpen((v) => !v); }}>
+      <button type="button" aria-label={unread ? `Notifications, ${String(unread)} unread` : "Notifications"} aria-haspopup="dialog" aria-expanded={open} className={button} onClick={() => {
+            // The app learns its alert permission after start, so read it again on every open.
+            if (pushSupported())
+                setAlerts(permission());
+            setOpen((v) => !v);
+        }}>
         <BellIcon width={20} height={20}/>
         {unread ? (<span className="absolute right-1 top-1 flex min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[10.5px] font-semibold leading-[18px] text-white tabular ring-2 ring-white">
             {unread > 99 ? "99+" : unread}
@@ -73,7 +79,9 @@ export function NotificationBell({ onDark = false }) {
                 Turn on
               </button>
             </div>) : alerts === "denied" ? (<p className="border-b border-line bg-sunken/50 px-4 py-2.5 text-[12.5px] text-muted">
-              Alerts are blocked for this site. Allow notifications in the browser&apos;s site settings to get them while XPNS is closed.
+              {isNativeApp()
+                ? "Alerts are off for XPNS. Turn them on in the phone's Settings, Apps, XPNS, Notifications to get them while XPNS is closed."
+                : "Alerts are blocked for this site. Allow notifications in the browser's site settings to get them while XPNS is closed."}
             </p>) : null}
           <ul className="max-h-[min(70vh,460px)] divide-y divide-line overflow-y-auto">
             {!data ? (<li className="px-4 py-6 text-center text-sm text-muted">Loading…</li>) : data.items.length === 0 ? (<li className="px-4 py-8 text-center text-sm text-muted">

@@ -24,6 +24,8 @@ public class MainActivity extends BridgeActivity {
         long startedAt = SystemClock.uptimeMillis();
         splash.setKeepOnScreenCondition(() -> !pageShown && SystemClock.uptimeMillis() - startedAt < SPLASH_LIMIT_MS);
 
+        // XPNS's own native helper (downloads into Downloads/XPNS, opened in Excel or a PDF viewer).
+        registerPlugin(XpnsFilesPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 

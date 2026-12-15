@@ -24,6 +24,17 @@
 
         </activity>
 
+        <!-- Firebase alerts: the "Bills" channel pops up on screen; the XPNS mark in the status bar. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="bills" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@mipmap/ic_launcher_monochrome" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/xpns_navy" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -38,6 +49,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13+ asks before an app may show notifications (new bills, approvals, payments). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Photographing a bill from "Add a bill"; the app still installs on devices without a camera. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

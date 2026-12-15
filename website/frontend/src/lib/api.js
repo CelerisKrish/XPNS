@@ -64,7 +64,7 @@ export async function download(path, fallbackName) {
     const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
     const warnings = (response.headers.get("X-XPNS-Warnings") ?? "").split(" | ").filter(Boolean);
     if (isNativeApp()) {
-        // The Android app cannot "download": the file goes to the phone's open-with / save-to sheet.
+        // The Android app keeps the file in Downloads/XPNS and opens it in Excel or a PDF viewer.
         await shareFile(await response.blob(), name);
         return warnings;
     }

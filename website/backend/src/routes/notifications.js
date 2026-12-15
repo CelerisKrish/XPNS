@@ -50,3 +50,24 @@ notificationsRouter.post("/unsubscribe", async (req, res) => {
     await deleteMany("push_subscriptions", { user_id: user.id, endpoint });
     res.status(204).end();
 });
+
+/** The Android app signs this phone up for Firebase alerts after the person allows them. */
+const deviceSchema = z.object({ token: z.string().min(20).max(4096), platform: z.enum(["android", "ios"]).default("android") });
+notificationsRouter.post("/device", async (req, res) => {
+    const user = me(res);
+    const { token, platform } = deviceSchema.parse(req.body);
+    // The same phone signing in as someone else now alerts that person instead.
+    await col("device_tokens").updateOne({ token }, {
+        $set: { user_id: user.id, platform, updated_at: new Date().toISOString() },
+        $setOnInsert: { created_at: new Date().toISOString() },
+    }, { upsert: true });
+    res.status(204).end();
+});
+
+/** On sign-out: this phone stops alerting that person. */
+notificationsRouter.post("/device/remove", async (req, res) => {
+    const user = me(res);
+    const { token } = z.object({ token: z.string().max(4096) }).parse(req.body);
+    await deleteMany("device_tokens", { user_id: user.id, token });
+    res.status(204).end();
+});

@@ -33,6 +33,10 @@ const schema = z.object({
     VAPID_PUBLIC_KEY: z.string().default(""),
     VAPID_PRIVATE_KEY: z.string().default(""),
     VAPID_SUBJECT: z.string().default("https://celerisventures.ai"),
+    // Alerts on the Android app go through Firebase Cloud Messaging. The Firebase service-account
+    // key (a secret): its JSON in FIREBASE_SERVICE_ACCOUNT (Render), or a file at the path below.
+    FIREBASE_SERVICE_ACCOUNT: z.string().default(""),
+    FIREBASE_SERVICE_ACCOUNT_FILE: z.string().default("./firebase-service-account.json"),
 });
 let cached = null;
 export function config() {

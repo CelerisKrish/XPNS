@@ -3,10 +3,14 @@
  * runs exactly the same screens as the website.
  *
  * Android's web view cannot save a download or show a PDF or Word file full screen, so in the app
- * those files are written to the phone and handed to Android's "open with / save to" sheet
- * (Excel, Drive, Files, WhatsApp …). In a browser nothing here runs.
+ * a download is kept in the phone's Downloads/XPNS folder and opened straight away in the app that
+ * handles it (Excel, Sheets, a PDF viewer). Only when no such app is installed does Android's
+ * "open with / save to" sheet appear instead. In a browser nothing here runs.
  */
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+/** XPNS's own native helper (app/android/.../XpnsFilesPlugin.java). */
+const XpnsFiles = registerPlugin("XpnsFiles");
 
 /** True inside the XPNS Android (or later iOS) app, false in any browser. */
 export const isNativeApp = () => Capacitor.isNativePlatform();
@@ -24,16 +28,11 @@ function toBase64(blob) {
 /** A name that is safe as a file name on the phone. */
 const safeName = (name) => name.replace(/[\\/:*?"<>|]+/g, "-").trim() || "XPNS-file";
 
-/**
- * Saves a file in the app and opens Android's share sheet for it, so the person can open it in
- * Excel or a PDF viewer, or save it to Files, Downloads or Drive.
- */
-export async function shareFile(blob, name) {
-    const [{ Directory, Filesystem }, { Share }] = await Promise.all([import("@capacitor/filesystem"), import("@capacitor/share")]);
-    const path = `downloads/${safeName(name)}`;
-    const written = await Filesystem.writeFile({ path, data: await toBase64(blob), directory: Directory.Cache, recursive: true });
+/** Offers a file already written to the app's cache through Android's share sheet. */
+async function shareWritten(uri, name) {
+    const { Share } = await import("@capacitor/share");
     try {
-        await Share.share({ title: name, files: [written.uri], dialogTitle: `Open or save ${name}` });
+        await Share.share({ title: name, files: [uri], dialogTitle: `Open or save ${name}` });
     }
     catch (error) {
         // Closing the sheet without choosing an app is not an error.
@@ -43,8 +42,29 @@ export async function shareFile(blob, name) {
 }
 
 /**
- * Opens a bill file from the API in the app: fetched with the person's session, then offered
- * through the share sheet (a PDF viewer, Word, Gallery …). Returns false in a browser, where the
+ * Opens a file in the app that handles it (Excel, a PDF viewer …). With save, a copy is also kept
+ * in Downloads/XPNS. Falls back to the share sheet when nothing on the phone opens that kind of file.
+ * Returns true when the copy was saved to Downloads.
+ */
+export async function shareFile(blob, name, { save = true } = {}) {
+    const { Directory, Filesystem } = await import("@capacitor/filesystem");
+    const path = `downloads/${safeName(name)}`;
+    const written = await Filesystem.writeFile({ path, data: await toBase64(blob), directory: Directory.Cache, recursive: true });
+    let result = { saved: false, opened: false };
+    try {
+        result = await XpnsFiles.saveAndOpen({ path, name: safeName(name), mime: blob.type || "application/octet-stream", save });
+    }
+    catch {
+        // An older app without the native helper: the share sheet still works.
+    }
+    if (!result.opened)
+        await shareWritten(written.uri, name);
+    return Boolean(result.saved);
+}
+
+/**
+ * Opens a bill file from the API in the app: fetched with the person's session, then opened in a
+ * PDF viewer, Word, Gallery … (not copied to Downloads). Returns false in a browser, where the
  * ordinary link should open instead.
  */
 export async function openFileInApp(src, fallbackName) {
@@ -55,6 +75,6 @@ export async function openFileInApp(src, fallbackName) {
         throw new Error("Could not open the bill.");
     const disposition = response.headers.get("Content-Disposition") ?? "";
     const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
-    await shareFile(await response.blob(), name);
+    await shareFile(await response.blob(), name, { save: false });
     return true;
 }

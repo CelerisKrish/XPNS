@@ -45,3 +45,8 @@ TEST_CHECKLIST.md
 .codex/
 .impeccable/
 .jetro/
+
+# Firebase: app config and the server key stay off GitHub
+app/android/app/google-services.json
+website/backend/firebase-service-account.json
+*firebase-adminsdk*.json
