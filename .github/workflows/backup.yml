@@ -6,7 +6,8 @@
 #
 # Secrets: ATLAS_URI (the live database) and BACKUP_PASSPHRASE.
 # Restore: download the artifact, then decrypt and unpack it with
-#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in xpns-backup.tar.gz.enc -pass file:<passphrase file> | tar -xz
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in xpns-backup.tar.gz.enc -pass "file:<passphrase file>" | tar -xz
+#   (on Windows, write the passphrase file's path as C:/... , not /c/...)
 # and run website/backend/src/cli/restore.js on the folder inside.
 name: Database backup
 
