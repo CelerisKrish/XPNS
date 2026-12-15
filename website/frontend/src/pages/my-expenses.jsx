@@ -248,7 +248,7 @@ export default function MyExpensesPage() {
         <div className="lg:border-l lg:border-line lg:pl-8">
           {budget ? (<BudgetMeter row={budget} title={`Budget for ${monthLabel(month)}`}/>) : budgets.error ? (<p className="text-sm text-muted">Could not load your budget.</p>) : (<Skeleton className="h-[74px] w-full"/>)}
           <p className="mt-3 text-[12px] text-muted">
-            Counts every bill dated in the month except drafts and rejected bills. Green up to 90%, amber above 90%, red above 100%.
+            Drafts and rejected bills don't count.
           </p>
         </div>
       </section>

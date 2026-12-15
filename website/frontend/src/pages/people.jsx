@@ -126,7 +126,7 @@ function People() {
         </div>) : null}
 
       <Card className="overflow-hidden">
-        <CardHeader title="Everyone" description={`Sorted by name. The bar is each person's budget for ${monthLabel(month)}: green up to 90%, amber above 90%, red above 100%.${overBudget ? ` ${String(overBudget)} over budget.` : ""}`}/>
+        <CardHeader title="Everyone" description={`Budgets for ${monthLabel(month)}.${overBudget ? ` ${String(overBudget)} over budget.` : ""}`}/>
         {sorted === null ? (<ListSkeleton />) : (<ul className="divide-y divide-line">
             {sorted.map((p) => (<PersonRow key={p.id} person={p} isMe={p.id === me.id} budget={budgetOf.get(p.id) ?? null} onBudget={() => { setPending({ kind: "budget", person: p }); }} downloading={downloading?.userId === p.id ? downloading.kind : null} onDownload={(kind) => { void downloadFor(p, kind); }} onAdvance={() => { setPending({ kind: "advance", person: p }); }} onReset={() => { setPending({ kind: "reset", person: p }); }} onToggle={() => { setPending({ kind: "toggle", person: p }); }}/>))}
           </ul>)}

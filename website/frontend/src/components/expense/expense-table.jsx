@@ -1,22 +1,17 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { BillCheckWord } from "@/components/expense/bill-check";
+import { CategoryGlyph, CategoryTile, categoryColour } from "@/components/expense/category-icon";
 import { RiskWord } from "@/components/expense/bill-risk";
 import { StatusLabel } from "@/components/status-label";
 import { BriefcaseIcon, ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
-import { CATEGORY_GROUPS, CATEGORY_LABEL, formatDate, formatMoney } from "@/lib/format";
+import { CATEGORY_LABEL, formatDate, formatMoney } from "@/lib/format";
 
-/** One colour per category group, so a column of categories reads at a glance. */
-const GROUP_DOT = { Accommodation: "bg-[#5b6170]", Travel: "bg-signal", Meals: "bg-[#0e9384]", "Office related": "bg-brand-blue" };
-/** The same colours as solid tiles, behind the shop's initial in the phone list. */
-const GROUP_TILE = { Accommodation: "bg-[#5b6170]", Travel: "bg-[#2f6fd0]", Meals: "bg-[#0e9384]", "Office related": "bg-[#14305e]" };
-const TILE_OF = Object.fromEntries(CATEGORY_GROUPS.flatMap((g) => g.items.map((i) => [i.value, GROUP_TILE[g.group] ?? "bg-subtle"])));
-const DOT_OF = Object.fromEntries(CATEGORY_GROUPS.flatMap((g) => g.items.map((i) => [i.value, GROUP_DOT[g.group] ?? "bg-subtle"])));
 
 function Category({ value }) {
     return (<span className="inline-flex max-w-full items-center gap-2 whitespace-nowrap rounded-md bg-sunken/80 px-2 py-1 text-[12.5px] font-medium text-foreground/85 ring-1 ring-inset ring-line">
-      <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${DOT_OF[value] ?? "bg-subtle"}`}/>
+      <CategoryGlyph category={value} size={14} className="shrink-0" style={{ color: categoryColour(value) }}/>
       <span className="truncate">{CATEGORY_LABEL[value]}</span>
     </span>);
 }
@@ -87,16 +82,13 @@ export function ExpenseTable({ expenses: all, showOwner = false, showCheck = fal
     };
     return (<>
       <div ref={top} className="scroll-mt-24" aria-hidden="true"/>
-      {/* Phones: one tappable row per bill, as in a banking app: the shop's initial in its
-          category colour, name and amount on top, who / when / what and the status below. */}
+      {/* Phones: one tappable row per bill, as in a banking app: the category's icon on its tile, name and amount on top, who / when / what and the status below. */}
       <ul className="divide-y divide-line lg:hidden">
         {expenses.map((e) => {
             const extra = actions ? actions(e) : null;
             return (<li key={e.id} className="relative">
             <Link to={`/expenses/${String(e.id)}`} className="flex gap-3.5 px-4 py-3.5 transition-colors active:bg-sunken">
-              <span aria-hidden="true" className={`mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl text-[15px] font-semibold text-white ${TILE_OF[e.category] ?? "bg-subtle"}`}>
-                {(e.paid_to.trim()[0] ?? "?").toUpperCase()}
-              </span>
+              <span className="mt-0.5"><CategoryTile category={e.category}/></span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="truncate text-[15px] font-semibold">{e.paid_to}</span>

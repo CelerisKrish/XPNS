@@ -1,16 +1,30 @@
-/**
- * The XPNS mark: an X woven from two strokes on a deep-teal tile. The cyan stroke passes under the white one,
- * the way a bill passes through XPNS on its way to the sheet. The tile is the same on light and dark surfaces;
- * on dark ones it gains a hairline edge so it doesn't sink into the background.
- * public/favicon.svg is the same drawing; keep them in step.
+import { useId } from "react";
+
+/*
+ * The XPNS mark: a typographic X of two slanted bars with flat-cut ends. The white bar passes over
+ * the blue one with a clean gap at the crossing, the way a bill passes through XPNS on its way to
+ * the sheet. Navy tile, a shade lighter at the top. On dark surfaces it gains a hairline edge.
+ * Same drawing (32-unit grid) as public/favicon.svg and the Android launcher icon; keep them in step.
  */
+const FRONT = "8,8.5 13,8.5 24,23.5 19,23.5";
+const BACK = "19,8.5 24,8.5 13,23.5 8,23.5";
 export function LogoMark({ size = 28, className = "", onDark = false }) {
+    const id = useId().replace(/[^a-zA-Z0-9]/g, "");
     return (<svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className={`shrink-0 ${className}`}>
-      <rect width="32" height="32" rx="8" fill="#0b2429"/>
-      {onDark ? <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="#ffffff" strokeOpacity="0.16"/> : null}
-      <path d="M22.5 9.5 9.5 22.5" stroke="#00bfff" strokeWidth="4" strokeLinecap="round"/>
-      <path d="M9.5 9.5l13 13" stroke="#0b2429" strokeWidth="7.5" strokeLinecap="round"/>
-      <path d="M9.5 9.5l13 13" stroke="#ffffff" strokeWidth="4" strokeLinecap="round"/>
+      <defs>
+        <linearGradient id={`${id}t`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#1a3d78"/>
+          <stop offset="1" stopColor="#0b2049"/>
+        </linearGradient>
+        <mask id={`${id}m`} maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+          <rect width="32" height="32" fill="#fff"/>
+          <polygon points={FRONT} fill="#000" stroke="#000" strokeWidth="2.4" strokeLinejoin="round"/>
+        </mask>
+      </defs>
+      <rect width="32" height="32" rx="8" fill={`url(#${id}t)`}/>
+      {onDark ? <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="#ffffff" strokeOpacity="0.18"/> : null}
+      <polygon points={BACK} fill="#4c8dff" mask={`url(#${id}m)`}/>
+      <polygon points={FRONT} fill="#ffffff"/>
     </svg>);
 }
 /**
