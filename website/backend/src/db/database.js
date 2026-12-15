@@ -24,7 +24,7 @@ const INDEXES = {
     users: [[{ id: 1 }, { unique: true }], [{ email: 1 }, { unique: true }]],
     trips: [[{ id: 1 }, { unique: true }], [{ user_id: 1 }]],
     cash_advances: [[{ id: 1 }, { unique: true }], [{ user_id: 1 }], [{ trip_id: 1 }]],
-    receipts: [[{ id: 1 }, { unique: true }], [{ storage_key: 1 }, { unique: true }], [{ sha256: 1 }]],
+    receipts: [[{ id: 1 }, { unique: true }], [{ storage_key: 1 }, { unique: true }], [{ sha256: 1 }], [{ upload_sha256: 1 }, { sparse: true }]],
     expenses: [
         [{ id: 1 }, { unique: true }],
         [{ user_id: 1, bill_date: 1 }],

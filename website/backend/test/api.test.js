@@ -321,6 +321,23 @@ describe("duplicates and uploads", () => {
         const res = await rohan.post("/api/expenses").send(expenseBody({ receipt_id: second.body.id, submit: true }));
         expect(res.status).toBe(409);
     });
+    it("stores a big phone photo smaller, upright, and still catches it uploaded twice", async () => {
+        // A noisy 4000 x 3000 photo, as a phone camera sends it (several MB), taken on its side.
+        const noise = Buffer.alloc(400 * 300 * 3);
+        for (let i = 0; i < noise.length; i++)
+            noise[i] = (i * 7919) % 251;
+        const photo = await sharp(noise, { raw: { width: 400, height: 300, channels: 3 } }).resize(4000, 3000, { kernel: "nearest" }).jpeg({ quality: 98 }).withMetadata({ orientation: 6 }).toBuffer();
+        const first = await asha.post("/api/receipts").attach("file", photo, { filename: "bill.jpg", contentType: "image/jpeg" });
+        expect(first.status).toBe(201);
+        expect(first.body.size_bytes).toBeLessThan(photo.length / 2);
+        const kept = await storage.read((await findOne("receipts", { id: first.body.id })).storage_key);
+        const size = await sharp(kept).metadata();
+        // Turned upright (portrait) and the short side brought to 1600.
+        expect([size.width, size.height]).toEqual([1600, 2133]);
+        await create(asha, { receipt_id: first.body.id, submit: true });
+        const again = await rohan.post("/api/receipts").attach("file", photo, { filename: "bill.jpg", contentType: "image/jpeg" });
+        expect(again.body.duplicate_warning).toBeTruthy();
+    });
     it("flags a similar bill", async () => {
         await create(asha, { submit: true });
         const again = await create(asha, { submit: true });

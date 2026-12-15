@@ -1,9 +1,14 @@
 /** Finds bills that look like they were already claimed, by anyone in the company. */
 import { findAll, findOne } from "../db/database.js";
 import { normaliseVendor } from "./checks.js";
-/** Exact same file already attached to a submitted (not draft, not rejected) claim. */
-export async function receiptAlreadyUsed(sha256, excludeReceiptId) {
-    const same = await findAll("receipts", { sha256, ...(excludeReceiptId !== null ? { id: { $ne: excludeReceiptId } } : {}) }, { fields: ["id"] });
+/**
+ * Exact same file already attached to a submitted (not draft, not rejected) claim. A receipt is
+ * known by the SHA-256 of the file kept and, for a photo stored smaller, of the file as uploaded:
+ * pass both, so a photo uploaded again is caught whichever way either copy was kept.
+ */
+export async function receiptAlreadyUsed(receipt, excludeReceiptId) {
+    const hashes = [receipt.sha256, receipt.upload_sha256].filter(Boolean);
+    const same = await findAll("receipts", { $or: [{ sha256: { $in: hashes } }, { upload_sha256: { $in: hashes } }], ...(excludeReceiptId !== null ? { id: { $ne: excludeReceiptId } } : {}) }, { fields: ["id"] });
     if (!same.length)
         return false;
     return (await findOne("expenses", { receipt_id: { $in: same.map((r) => r.id) }, status: { $nin: ["draft", "rejected"] } }, { fields: ["id"] })) !== undefined;

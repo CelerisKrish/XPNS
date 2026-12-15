@@ -1,5 +1,5 @@
 /** Receipts, extraction, expenses and the approval workflow. */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
@@ -26,6 +26,7 @@ import { photoWarning } from "../services/bill-quality.js";
 import { billPictures } from "../services/bill-proof.js";
 import { DamagedDocument, TEXT_DOCUMENTS, normalizeUpload } from "../services/documents.js";
 import { pdfText } from "../services/pdf.js";
+import { shrinkPhoto } from "../services/shrink.js";
 import * as storage from "../services/storage.js";
 export const expensesRouter = Router();
 const idParam = z.coerce.number().int().positive();
@@ -148,8 +149,8 @@ function tell(kind, ids, actor, known = null) {
 }
 async function submit(expense, user, version) {
     if (expense.receipt_id !== null) {
-        const receipt = await findOne("receipts", { id: expense.receipt_id }, { fields: ["id", "sha256"] });
-        if (receipt && (await receiptAlreadyUsed(receipt.sha256, receipt.id)))
+        const receipt = await findOne("receipts", { id: expense.receipt_id }, { fields: ["id", "sha256", "upload_sha256"] });
+        if (receipt && (await receiptAlreadyUsed(receipt, receipt.id)))
             throw conflict("This exact bill file was already submitted.");
     }
     await transition(expense, user, "submitted", { extra: { submitted_at: nowISO() }, version });
@@ -173,12 +174,15 @@ expensesRouter.post("/receipts", upload.single("file"), async (req, res) => {
     }
     if (!kept || !(kept.mime in storage.ALLOWED_TYPES))
         throw new HttpError(415, "Upload a photo (JPG, PNG, WebP, HEIC), a PDF, a Word or Excel file, or an email (.eml).");
-    const mime = kept.mime;
-    const { key, sha256 } = await storage.save(kept.data, mime);
+    // A phone photo is stored smaller (see shrink.js); the fingerprint is of the file kept.
+    const stored = await shrinkPhoto(kept.data, kept.mime);
+    const mime = stored.mime;
+    const { key, sha256 } = await storage.save(stored.data, mime);
+    const uploadSha256 = stored.data === kept.data ? null : createHash("sha256").update(kept.data).digest("hex");
     // Where the file came from (AI labels, editing apps, camera), judged on the bytes as uploaded.
     const authenticity = await assessFile(file.buffer, kept).catch(() => null);
-    const receipt = await insertOne("receipts", { user_id: user.id, storage_key: key, mime, size_bytes: kept.data.length, sha256, created_at: nowISO(), authenticity: authenticity ? JSON.stringify(authenticity) : null });
-    const duplicate = await receiptAlreadyUsed(sha256, receipt.id);
+    const receipt = await insertOne("receipts", { user_id: user.id, storage_key: key, mime, size_bytes: stored.data.length, sha256, upload_sha256: uploadSha256, created_at: nowISO(), authenticity: authenticity ? JSON.stringify(authenticity) : null });
+    const duplicate = await receiptAlreadyUsed(receipt, receipt.id);
     res.status(201).json({
         id: receipt.id,
         mime,
@@ -258,7 +262,7 @@ expensesRouter.post("/expenses", async (req, res) => {
         const receipt = await findOne("receipts", { id: receiptId });
         if (receipt?.user_id !== user.id)
             throw badRequest("Receipt not found.");
-        if (await receiptAlreadyUsed(receipt.sha256, receipt.id))
+        if (await receiptAlreadyUsed(receipt, receipt.id))
             throw conflict("This exact bill file was already submitted.");
     }
     const warnings = taxWarnings(body.gstin, body.cgst, body.sgst, body.igst);
