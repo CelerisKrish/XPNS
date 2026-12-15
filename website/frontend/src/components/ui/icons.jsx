@@ -29,8 +29,8 @@ export const UsersIcon = (p) => (<Icon {...p}>
     <path d="M2.75 16.25c.6-2.6 2.4-4 4.75-4s4.15 1.4 4.75 4M13 4.5a2.6 2.6 0 0 1 0 5M14.5 12.5c1.4.5 2.4 1.7 2.75 3.75"/>
   </Icon>);
 export const KeyIcon = (p) => (<Icon {...p}>
-    <circle cx="6.5" cy="13.5" r="3.25"/>
-    <path d="m8.8 11.2 7.45-7.45M13.5 6.5l2 2M11.75 8.25l1.5 1.5"/>
+    <circle cx="7" cy="13" r="3.75"/>
+    <path d="m9.65 10.35 6.6-6.6M14.25 5.75l2 2M12 8l1.6 1.6"/>
   </Icon>);
 export const LogoutIcon = (p) => (<Icon {...p}>
     <path d="M8 3.25H4.75a1 1 0 0 0-1 1v11.5a1 1 0 0 0 1 1H8M12.5 6.5 16 10l-3.5 3.5M16 10H7.5"/>
@@ -81,8 +81,8 @@ export const LockIcon = (p) => (<Icon {...p}>
     <path d="M6.75 8.75V6.5a3.25 3.25 0 0 1 6.5 0v2.25"/>
   </Icon>);
 export const HomeIcon = (p) => (<Icon {...p}>
-    <path d="M3.25 8.75 10 3.25l6.75 5.5"/>
-    <path d="M5 7.5v8.75h3.75V12h2.5v4.25H15V7.5"/>
+    <path d="M2.75 9 10 3l7.25 6"/>
+    <path d="M4.75 7.6v8.15a1 1 0 0 0 1 1h2.75v-4a1.5 1.5 0 0 1 3 0v4h2.75a1 1 0 0 0 1-1V7.6"/>
   </Icon>);
 export const ChevronDownIcon = (p) => (<Icon {...p}>
     <path d="m5.5 8 4.5 4.5L14.5 8"/>
@@ -124,6 +124,11 @@ export const UserIcon = (p) => (<Icon {...p}>
 export const ChartIcon = (p) => (<Icon {...p}>
     <path d="M3.25 3.25v13.5h13.5"/>
     <path d="M6.5 13V9.75M10 13V6.5M13.5 13v-4.5"/>
+  </Icon>);
+/** A ring chart with one slice drawn out: your claim, split by category. */
+export const PieIcon = (p) => (<Icon {...p}>
+    <path d="M9 4a6.5 6.5 0 1 0 7 7H9z"/>
+    <path d="M11.5 2.75a6 6 0 0 1 5.75 5.75H11.5z"/>
   </Icon>);
 export const BellIcon = (p) => (<Icon {...p}>
     <path d="M10 2.75a4.75 4.75 0 0 0-4.75 4.75v2.6c0 .6-.2 1.18-.58 1.64L3.5 13.25h13l-1.17-1.51a2.6 2.6 0 0 1-.58-1.64V7.5A4.75 4.75 0 0 0 10 2.75z"/>

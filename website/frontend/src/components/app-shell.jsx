@@ -7,7 +7,7 @@ import { NotificationBell } from "./notifications";
 import { TopBarTitle } from "./page-title";
 import { Avatar } from "./ui/avatar";
 import { Kbd } from "./ui/button";
-import { ArrowRightIcon, ChartIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, HomeIcon, InboxIcon, KeyIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
+import { ArrowRightIcon, ChartIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, HomeIcon, InboxIcon, KeyIcon, PieIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
 import { useLiveSync } from "@/lib/live-sync";
 import { useApi } from "@/lib/use-api";
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -229,7 +229,7 @@ export function AppShell({ children }) {
     const hideAddButton = pathname.startsWith("/expenses/new");
     const onBill = /^\/expenses\/\d+/.test(pathname);
     const main = [
-        { href: "/", label: "My expenses", icon: ChartIcon, active: pathname === "/" },
+        { href: "/", label: "My expenses", icon: PieIcon, active: pathname === "/" },
         { href: "/bills", label: "Bills", icon: ReceiptIcon, active: pathname === "/bills" || (onBill && !isAdmin) },
         { href: "/expenses/new", label: "Add a bill", icon: PlusIcon, active: pathname === "/expenses/new" },
     ];
