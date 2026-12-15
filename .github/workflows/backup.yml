@@ -1,0 +1,69 @@
+# Daily backup of the live XPNS database (bills, photos, accounts), run by GitHub, not a PC.
+#
+# The backup is encrypted (AES-256) before it leaves the runner: this repository is public, and
+# anyone signed in to GitHub can download a public repository's artifacts. Without the passphrase
+# (secret BACKUP_PASSPHRASE, kept by the founders) the file is unreadable.
+#
+# Secrets: ATLAS_URI (the live database) and BACKUP_PASSPHRASE.
+# Restore: download the artifact, then decrypt and unpack it with
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in xpns-backup.tar.gz.enc -pass file:<passphrase file> | tar -xz
+# and run website/backend/src/cli/restore.js on the folder inside.
+name: Database backup
+
+on:
+  schedule:
+    - cron: "30 21 * * *" # 03:00 IST every day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: website/backend/src/cli/backup.js
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # Only the MongoDB driver: the backup script needs nothing else from the app.
+      - name: Prepare the backup script
+        run: |
+          mkdir -p "$RUNNER_TEMP/backup"
+          cp website/backend/src/cli/backup.js "$RUNNER_TEMP/backup/"
+          cd "$RUNNER_TEMP/backup"
+          echo '{"type":"module","private":true}' > package.json
+          npm install --no-audit --no-fund --silent mongodb@6
+
+      - name: Back up the database
+        env:
+          ATLAS_URI: ${{ secrets.ATLAS_URI }}
+        run: node "$RUNNER_TEMP/backup/backup.js" --out "$RUNNER_TEMP/out" --keep 1
+
+      - name: Encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          test -n "$BACKUP_PASSPHRASE"
+          cd "$RUNNER_TEMP/out"
+          tar -czf - xpns-* | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_PASSPHRASE -out "$RUNNER_TEMP/xpns-backup.tar.gz.enc"
+          rm -rf "$RUNNER_TEMP/out"
+          ls -l "$RUNNER_TEMP/xpns-backup.tar.gz.enc"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xpns-backup-${{ github.run_number }}
+          path: ${{ runner.temp }}/xpns-backup.tar.gz.enc
+          retention-days: 90 # the longest GitHub keeps artifacts of a public repository
+          compression-level: 0
+          if-no-files-found: error
