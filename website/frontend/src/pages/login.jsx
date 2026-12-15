@@ -94,7 +94,14 @@ export default function LoginPage() {
             setBusy(false);
         }
     }
-    return (<main className="grid min-h-screen bg-surface lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+    return (<main className="flex min-h-screen flex-col bg-surface lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      {/* Phones: the brand on navy at the top, the form on a sheet that rises over it. */}
+      <header className="brand-panel px-6 pb-14 pt-10 text-white lg:hidden">
+        <Logo onDark/>
+        <p className="mt-10 max-w-[19rem] font-display text-[23px] font-semibold leading-[1.25] tracking-[-0.015em]">
+          Send a photo of the bill. It comes back as a row in the Celeris expense form.
+        </p>
+      </header>
       <section className="brand-panel relative hidden flex-col justify-between overflow-hidden px-16 pb-10 pt-12 text-white lg:flex">
         <div className="flex items-center gap-2.5">
           <Logo onDark/>
@@ -118,17 +125,14 @@ export default function LoginPage() {
         </div>
       </section>
 
-      <section className="app-canvas relative flex flex-col px-6 py-8 sm:px-10">
-        <div className="flex items-center justify-between lg:justify-end">
-          <span className="flex items-center gap-2.5 lg:hidden">
-            <Logo />
-          </span>
+      <section className="app-canvas relative -mt-6 flex flex-1 flex-col rounded-t-[22px] px-6 py-8 sm:px-10 lg:mt-0 lg:rounded-none">
+        <div className="flex items-center justify-end">
           <span className="text-[13px] text-subtle">
             Need access? <span className="font-medium text-foreground">Ask the founder</span>
           </span>
         </div>
 
-        <div className="flex flex-1 items-center justify-start py-12 sm:pl-4 lg:pl-12">
+        <div className="flex flex-1 items-start justify-start py-6 sm:pl-4 lg:items-center lg:py-12 lg:pl-12">
           <div className="w-full max-w-[380px]">
             <h1 className="text-[28px] font-semibold text-foreground">Sign in</h1>
             <p className="mt-1.5 text-[14px] text-muted">Use the email the founder set up for you.</p>

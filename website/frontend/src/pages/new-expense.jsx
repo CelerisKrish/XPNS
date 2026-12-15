@@ -330,7 +330,7 @@ export default function NewExpensePage() {
                 <UploadIcon width={15} height={15}/>
               </span>
             </div>
-            <p className="text-base font-semibold tracking-[-0.01em]">Drop bills here</p>
+            <p className="text-base font-semibold tracking-[-0.01em]"><span className="md:hidden">Add your bill</span><span className="max-md:hidden">Drop bills here</span></p>
             <p className="mt-1 max-w-md text-sm text-muted">
               Photos (JPG, PNG, WebP, iPhone HEIC), PDFs, Word or Excel files, or a forwarded email (.eml). Up to 10 MB each. Choose several at once and check them one by one.
             </p>

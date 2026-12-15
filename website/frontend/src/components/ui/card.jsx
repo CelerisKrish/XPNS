@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { Link } from "react-router";
+import { useTopBarTitle } from "@/components/page-title";
 import { ChevronLeftIcon } from "@/components/ui/icons";
 export function Card({ children, className = "" }) {
     return <section className={`rounded-xl border border-line bg-surface shadow-card ${className}`}>{children}</section>;
@@ -15,11 +16,13 @@ export function CardHeader({ title, description, action }) {
     </div>);
 }
 export function PageHeader({ title, description, actions, eyebrow, }) {
+    // On phones the top bar already names the screen: the same heading again would only repeat it.
+    const repeated = useTopBarTitle() === title;
     return (<div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pt-1 md:mb-8 md:pt-4">
       <div className="min-w-0">
         {eyebrow ? <p className="mb-1.5 text-[12px] font-semibold text-muted">{eyebrow}</p> : null}
-        <h1 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.015em] md:text-[28px]">{title}</h1>
-        {description ? <p className="mt-1.5 max-w-2xl text-[13.5px] leading-relaxed text-muted md:mt-2 md:text-[14px]">{description}</p> : null}
+        <h1 className={`${repeated ? "max-md:sr-only " : ""}text-[24px] font-semibold leading-[1.2] tracking-[-0.015em] md:text-[28px]`}>{title}</h1>
+        {description ? <p className={`${repeated ? "" : "mt-1.5 "}max-w-2xl md:mt-2 text-[13.5px] leading-relaxed text-muted md:text-[14px]`}>{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>);

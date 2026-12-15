@@ -9,11 +9,11 @@ const arrow = "flex size-9 items-center justify-center text-muted transition-col
 /** Previous / month / next, joined into one control. The future is out of reach. */
 export function MonthPicker({ value, onChange }) {
     const now = currentMonth();
-    return (<div className="flex items-center rounded-lg border border-line-strong/70 bg-surface shadow-card">
+    return (<div className="inline-flex items-center rounded-lg border border-line-strong/70 bg-surface shadow-card">
       <button type="button" aria-label="Previous month" className={`${arrow} rounded-l-lg`} onClick={() => { onChange(shift(value, -1)); }}>
         <ChevronLeftIcon width={16} height={16}/>
       </button>
-      <button type="button" onClick={() => { onChange(now); }} title={value === now ? undefined : "Back to this month"} className="h-9 min-w-36 border-x border-line px-3 text-center text-sm font-medium tabular">
+      <button type="button" onClick={() => { onChange(now); }} title={value === now ? undefined : "Back to this month"} className="h-9 min-w-36 flex-1 border-x border-line px-3 text-center text-sm font-semibold">
         {monthLabel(value)}
       </button>
       <button type="button" aria-label="Next month" disabled={value >= now} className={`${arrow} rounded-r-lg`} onClick={() => { onChange(shift(value, 1)); }}>

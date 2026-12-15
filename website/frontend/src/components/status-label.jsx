@@ -19,9 +19,9 @@ function Progress({ status }) {
       {status === "sent_back" ? <path d="M7.5 4.5H5v2.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/> : null}
     </svg>);
 }
-export function StatusLabel({ status }) {
-    return (<span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-[12.5px] font-semibold ring-1 ring-inset ${color[status]}`}>
+export function StatusLabel({ status, small = false }) {
+    return (<span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md font-semibold ring-1 ring-inset ${small ? "px-1.5 py-0.5 text-[11.5px]" : "px-2 py-1 text-[12.5px]"} ${color[status]}`}>
       <Progress status={status}/>
-      {STATUS_LABEL[status]}
+      {small && status === "submitted" ? <span title={STATUS_LABEL[status]}>Waiting</span> : STATUS_LABEL[status]}
     </span>);
 }

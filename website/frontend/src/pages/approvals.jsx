@@ -78,7 +78,7 @@ function Approvals() {
     const filtered = Boolean(filters.user_id || filters.date_from || filters.date_to);
     const exportParams = { ...scope, status: tab === "all" ? undefined : tab };
     return (<div>
-      <PageHeader title="Approvals" description="Every submitted bill from every person. Bills that match their photo can be approved here; the rest open for a look first."/>
+      <PageHeader title="Approvals" description="Bills waiting for your decision. Ones that match their photo can be approved right here."/>
 
       {/* On a phone the tabs below carry the same counts, so the queue comes first. */}
       <StatRow className="max-sm:hidden">

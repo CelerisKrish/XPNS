@@ -4,6 +4,7 @@ import { useAuth } from "./auth";
 import { Logo, LogoLoader } from "./brand/logo";
 import { CommandMenu, isTyping } from "./command-menu";
 import { NotificationBell } from "./notifications";
+import { TopBarTitle } from "./page-title";
 import { Avatar } from "./ui/avatar";
 import { Kbd } from "./ui/button";
 import { ArrowRightIcon, ChartIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, HomeIcon, InboxIcon, KeyIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
@@ -298,7 +299,7 @@ export function AppShell({ children }) {
 
         <main className={`mx-auto w-full min-w-0 max-w-[1240px] flex-1 px-4 py-5 md:px-8 md:py-10 lg:px-10 ${hideAddButton ? "" : "pb-28 md:pb-12"}`}>
           <div key={pathname}>
-            {children}
+            <TopBarTitle.Provider value={pageTitle(pathname, isAdmin).title}>{children}</TopBarTitle.Provider>
           </div>
         </main>
       </div>

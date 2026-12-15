@@ -9,6 +9,9 @@ import { CATEGORY_GROUPS, CATEGORY_LABEL, formatDate, formatMoney } from "@/lib/
 
 /** One colour per category group, so a column of categories reads at a glance. */
 const GROUP_DOT = { Accommodation: "bg-[#5b6170]", Travel: "bg-signal", Meals: "bg-[#0e9384]", "Office related": "bg-brand-blue" };
+/** The same colours as solid tiles, behind the shop's initial in the phone list. */
+const GROUP_TILE = { Accommodation: "bg-[#5b6170]", Travel: "bg-[#2f6fd0]", Meals: "bg-[#0e9384]", "Office related": "bg-[#14305e]" };
+const TILE_OF = Object.fromEntries(CATEGORY_GROUPS.flatMap((g) => g.items.map((i) => [i.value, GROUP_TILE[g.group] ?? "bg-subtle"])));
 const DOT_OF = Object.fromEntries(CATEGORY_GROUPS.flatMap((g) => g.items.map((i) => [i.value, GROUP_DOT[g.group] ?? "bg-subtle"])));
 
 function Category({ value }) {
@@ -84,34 +87,41 @@ export function ExpenseTable({ expenses: all, showOwner = false, showCheck = fal
     };
     return (<>
       <div ref={top} className="scroll-mt-24" aria-hidden="true"/>
+      {/* Phones: one tappable row per bill, as in a banking app: the shop's initial in its
+          category colour, name and amount on top, who / when / what and the status below. */}
       <ul className="divide-y divide-line lg:hidden">
-        {expenses.map((e) => (<li key={e.id} className="px-5 py-4">
-            <div className="flex items-start justify-between gap-3">
-              <Link to={`/expenses/${String(e.id)}`} className="min-w-0 font-semibold">
-                <span className="block truncate">{e.paid_to}</span>
-                {/* Founders scan this list by person: on a phone the name gets its own line, so a
-                    long trip name can never push it out of sight. */}
-                {showOwner ? <span className="mt-0.5 block truncate text-[13px] font-medium text-foreground">{e.owner_name}</span> : null}
-                <span className="mt-0.5 block truncate text-xs font-normal text-muted">
-                  {formatDate(e.bill_date)} · {CATEGORY_LABEL[e.category]}
-                  {e.trip_name ? ` · ${e.trip_name}` : ""}
+        {expenses.map((e) => {
+            const extra = actions ? actions(e) : null;
+            return (<li key={e.id} className="relative">
+            <Link to={`/expenses/${String(e.id)}`} className="flex gap-3.5 px-4 py-3.5 transition-colors active:bg-sunken">
+              <span aria-hidden="true" className={`mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl text-[15px] font-semibold text-white ${TILE_OF[e.category] ?? "bg-subtle"}`}>
+                {(e.paid_to.trim()[0] ?? "?").toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="truncate text-[15px] font-semibold">{e.paid_to}</span>
+                  <span className="shrink-0 text-[15px] font-semibold tabular">
+                    <Money value={e.amount_inr}/>
+                  </span>
                 </span>
-              </Link>
-              <span className="shrink-0 text-right font-semibold tabular">
-                <Money value={e.amount_inr}/>
-                {e.currency !== "INR" ? (<span className="block text-xs font-normal text-muted">{formatMoney(e.amount_original, e.currency)}</span>) : null}
+                <span className="mt-1 flex items-center justify-between gap-3">
+                  <span className="min-w-0 truncate text-[12.5px] text-muted">
+                    {showOwner ? `${e.owner_name} · ` : ""}{formatDate(e.bill_date)} · {CATEGORY_LABEL[e.category]}
+                  </span>
+                  <StatusLabel status={e.status} small/>
+                </span>
+                {e.currency !== "INR" || !e.bill_available || e.possible_duplicate_of || (showCheck && (e.bill_check || e.bill_authenticity)) ? (<span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+                    {e.currency !== "INR" ? <span className="text-muted tabular">{formatMoney(e.amount_original, e.currency)}</span> : null}
+                    {!e.bill_available ? <span className="rounded px-1.5 py-px font-medium text-muted ring-1 ring-inset ring-line">No bill</span> : null}
+                    {e.possible_duplicate_of ? <span className="rounded bg-danger/[0.07] px-1.5 py-px font-medium text-danger ring-1 ring-inset ring-danger/20">Possible duplicate</span> : null}
+                    {showCheck && e.bill_check ? <BillCheckWord check={e.bill_check}/> : null}
+                    {showCheck && e.bill_authenticity ? (<span className="text-muted">Fake risk <RiskWord risk={e.bill_authenticity}/></span>) : null}
+                  </span>) : null}
               </span>
-            </div>
-            <Flags expense={e}/>
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                <StatusLabel status={e.status}/>
-                {showCheck && e.bill_check ? <BillCheckWord check={e.bill_check}/> : null}
-                {showCheck && e.bill_authenticity ? (<span className="text-[12.5px] text-muted">Fake risk <RiskWord risk={e.bill_authenticity}/></span>) : null}
-              </span>
-              {actions ? actions(e) : null}
-            </div>
-          </li>))}
+            </Link>
+            {extra ? <div className="flex justify-end px-4 pb-3.5 pl-[70px]">{extra}</div> : null}
+          </li>);
+        })}
       </ul>
       <div className="hidden overflow-x-auto lg:block">
         <table className="w-full min-w-[760px] text-sm">

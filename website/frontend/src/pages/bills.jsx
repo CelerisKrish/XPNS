@@ -83,20 +83,20 @@ export default function BillsPage() {
     }
 
     return (<div>
-      <PageHeader title="Bills" description={isAdmin ? "Every bill from every person. Pick a month, a person or a status. JSON downloads exactly what is shown; the Excel form and claim PDF hold one person's approved and paid bills." : "All your bills. Pick a month or a status. JSON downloads exactly what is shown; the Excel form and claim PDF hold your approved and paid bills."} actions={<ButtonLink to="/expenses/new" variant="secondary" className="max-md:hidden!">
-            Add a bill
-          </ButtonLink>}/>
+      <PageHeader title="Bills" description={isAdmin ? "Every bill from every person, by month, person or status." : "All your bills, by month or status."}/>
 
       <Card className="overflow-visible">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-line px-4 py-3 sm:flex sm:flex-wrap">
           {allMonths ? (<Button type="button" variant="secondary" className="h-9" onClick={() => { setFilter({ month: currentMonth() }); }}>
               Pick a month
-            </Button>) : (<MonthPicker value={month} onChange={(m) => { setFilter({ month: m }); }}/>)}
-          <label className="flex h-9 items-center gap-2 rounded-lg border border-line-strong/70 px-3 text-sm">
+            </Button>) : (<div className="min-w-0 *:flex *:w-full sm:*:inline-flex sm:*:w-auto">
+              <MonthPicker value={month} onChange={(m) => { setFilter({ month: m }); }}/>
+            </div>)}
+          <label className="flex h-9 items-center gap-2 whitespace-nowrap rounded-lg border border-line-strong/70 bg-surface px-3 text-sm font-medium">
             <input type="checkbox" checked={allMonths} onChange={(e) => { setFilter({ month: e.target.checked ? "all" : currentMonth() }); }}/>
             All months
           </label>
-          {isAdmin ? (<div className="w-full sm:w-48">
+          {isAdmin ? (<div className="col-span-2 w-full sm:w-48">
               <Select aria-label="Person" value={person} onChange={(e) => { setFilter({ person: e.target.value }); }} className="h-9">
                 <option value="">Everyone</option>
                 {people.map((p) => (<option key={p.id} value={p.id}>
