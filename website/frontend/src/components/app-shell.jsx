@@ -140,7 +140,7 @@ export function AppShell({ children }) {
     const waiting = useApi(isAdmin ? "/expenses" : null).data?.filter((e) => e.status === "submitted").length ?? 0;
     const close = () => { setMenuOpen(false); };
     // Live sync: bills sent, approved or paid elsewhere show up here at once.
-    useLiveSync(user?.onboarded ? user.id : null, user?.role);
+    useLiveSync(user?.onboarded && !user.must_change_password ? user.id : null, user?.role);
     // The founder sees how many bills wait even from another tab.
     useEffect(() => {
         document.title = isAdmin && waiting ? `(${String(waiting)}) XPNS` : "XPNS";
@@ -148,7 +148,7 @@ export function AppShell({ children }) {
     useEffect(() => {
         if (!loading && !user)
             void navigate("/login", { replace: true });
-        else if (user && !user.onboarded)
+        else if (user && (!user.onboarded || user.must_change_password))
             void navigate("/welcome", { replace: true });
     }, [loading, user, navigate]);
     useEffect(() => {
@@ -179,7 +179,7 @@ export function AppShell({ children }) {
             document.removeEventListener("focusout", onFocusOut);
         };
     }, []);
-    if (loading || !user || !user.onboarded)
+    if (loading || !user || !user.onboarded || user.must_change_password)
         return <LogoLoader />;
     const hideAddButton = pathname.startsWith("/expenses/new");
     const onBill = /^\/expenses\/\d+/.test(pathname);

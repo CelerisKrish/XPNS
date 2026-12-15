@@ -143,7 +143,7 @@ function DetailsStep({ user }) {
     </div>);
 }
 /* ---------- Step 3: a password only they know ---------- */
-function PasswordStep({ admin, onDone }) {
+function PasswordStep({ admin, required, onDone }) {
     const toast = useToast();
     const [current, setCurrent] = useState("");
     const [next, setNext] = useState("");
@@ -161,6 +161,7 @@ function PasswordStep({ admin, onDone }) {
         try {
             await api.post("/auth/password", { current_password: current, new_password: next });
             toast("Password changed.");
+            await mutate("/auth/me");
             onDone();
         }
         catch (err) {
@@ -173,10 +174,14 @@ function PasswordStep({ admin, onDone }) {
     return (<div>
       <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] sm:text-[40px]">Make the password yours.</h1>
       <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-muted">
-        {admin
-            ? "If this password was shared while XPNS was being set up, replace it with one only you know."
-            : "The founder set your first password, so they know it. Choose one only you know."}{" "}
-        You can also do this later from your account menu.
+        {required
+            ? "Your first password was set for you and others could guess it. Choose one only you know before you start; XPNS opens once it is saved."
+            : <>
+            {admin
+                ? "If this password was shared while XPNS was being set up, replace it with one only you know."
+                : "The founder set your first password, so they know it. Choose one only you know."}{" "}
+            You can also do this later from your account menu.
+          </>}
       </p>
       <form id="password-step" onSubmit={(e) => void submit(e)} className="mt-10 max-w-sm space-y-5">
         <Field label={admin ? "Current password" : "Password you were given"}>
@@ -354,7 +359,7 @@ export default function WelcomePage() {
             </p>
             {step === 0 ? <WelcomeStep user={user}/> : null}
             {step === 1 ? <DetailsStep user={user}/> : null}
-            {step === 2 ? <PasswordStep admin={admin} onDone={() => {
+            {step === 2 ? <PasswordStep admin={admin} required={user.must_change_password} onDone={() => {
                 setSkipped(false);
                 forward();
             }}/> : null}
@@ -368,7 +373,7 @@ export default function WelcomePage() {
             Back
           </Button>
           <div className="flex gap-2">
-            {step === 2 ? (<Button type="button" variant="secondary" onClick={() => {
+            {step === 2 && !user.must_change_password ? (<Button type="button" variant="secondary" onClick={() => {
                 setSkipped(true);
                 forward();
             }}>

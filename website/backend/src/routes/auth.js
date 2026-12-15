@@ -36,6 +36,7 @@ export function publicUser(user) {
         is_active: Boolean(user.is_active),
         created_at: user.created_at,
         onboarded: Boolean(user.onboarded_at),
+        must_change_password: Boolean(user.must_change_password),
         monthly_budget_inr: minorToString(user.monthly_budget_paise ?? 0),
     };
 }
@@ -78,8 +79,10 @@ authRouter.post("/password", requireUser, async (req, res) => {
     const body = passwordChangeSchema.parse(req.body);
     if (!(await verifyPassword(body.current_password, user.password_hash)))
         throw badRequest("Your current password is incorrect.");
+    if (body.new_password === body.current_password)
+        throw badRequest("Choose a password different from the one you were given.");
     const version = user.token_version + 1;
-    await updateMany("users", { id: user.id }, { password_hash: await hashPassword(body.new_password), token_version: version });
+    await updateMany("users", { id: user.id }, { password_hash: await hashPassword(body.new_password), token_version: version, must_change_password: 0 });
     setSessionCookie(res, await createToken(user.id, version));
     res.status(204).end();
 });

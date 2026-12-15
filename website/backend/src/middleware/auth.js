@@ -20,9 +20,14 @@ export async function requireUser(req, res, next) {
     const user = await findOne("users", { id: session.userId });
     if (!user || !user.is_active || user.token_version !== session.version)
         throw unauthorised;
+    // A first password someone else chose (or one that follows a pattern) must be replaced before
+    // anything else: until then only these few calls work.
+    if (user.must_change_password && !BEFORE_OWN_PASSWORD.has(`${req.method} ${req.originalUrl.split("?")[0]}`))
+        throw new HttpError(403, "Choose your own password first.");
     res.locals.user = user;
     next();
 }
+const BEFORE_OWN_PASSWORD = new Set(["GET /api/auth/me", "POST /api/auth/password", "POST /api/auth/onboarded"]);
 export function requireAdmin(_req, res, next) {
     if (res.locals.user?.role !== "admin")
         throw new HttpError(403, "Only the founder can do this.");

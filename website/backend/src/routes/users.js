@@ -44,6 +44,8 @@ usersRouter.post("/", async (req, res) => {
         token_version: 0,
         created_at: nowISO(),
         onboarded_at: null,
+        // The founder knows this first password, so the person replaces it at first sign-in.
+        must_change_password: 1,
         monthly_budget_paise: body.monthly_budget_inr ?? defaultBudget(body.role),
     });
     res.status(201).json(publicUser(await getUser(id)));
@@ -76,7 +78,7 @@ usersRouter.patch("/:id", async (req, res) => {
 usersRouter.post("/:id/password", async (req, res) => {
     const user = await getUser(idParam.parse(req.params.id));
     const { password } = passwordResetSchema.parse(req.body);
-    await updateMany("users", { id: user.id }, { password_hash: await hashPassword(password), token_version: user.token_version + 1 });
+    await updateMany("users", { id: user.id }, { password_hash: await hashPassword(password), token_version: user.token_version + 1, must_change_password: 1 });
     res.status(204).end();
     endStreams(user.id);
 });
