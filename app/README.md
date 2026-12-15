@@ -33,9 +33,11 @@ Bill reading (OCR and the Gemini fallback) runs on the server, so the app stays 
 
 `server.url` in `capacitor.config.json` is the address the app opens.
 
-- **Office testing:** the LAN address of the PC running XPNS, e.g. `http://10.114.179.85:4000`.
-  The phone must be on the same Wi-Fi, and the PC must stay on.
-- **Production:** the Render address (https). Remove `"cleartext": true` then.
+- **Now:** the hosted server on Render, `https://xpns-1hov.onrender.com` (database on MongoDB Atlas).
+  The app works on any network; no PC needs to be on. On Render's free plan the server sleeps
+  after 15 idle minutes, so the first open after a break takes up to a minute.
+- **Office testing against a local server:** a LAN address such as `http://192.168.x.x:4000`.
+  Add `"cleartext": true` under `server` for plain http, and keep that PC on.
 
 Change it, then run the build below. Also update `SERVER` in `www/error.html` and `www/index.html`.
 

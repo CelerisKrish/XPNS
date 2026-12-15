@@ -33,7 +33,7 @@
 </main>
 <script>
   // The address the app loads, from capacitor.config.json. Kept here so Retry goes straight back to it.
-  var SERVER = "http://10.114.179.85:4000";
+  var SERVER = "https://xpns-1hov.onrender.com";
   var s = document.getElementById("server"); if (s) s.textContent = SERVER;
   var b = document.getElementById("retry"); if (b) b.onclick = function () { b.textContent = "Connecting\u2026"; location.replace(SERVER); };
   location.replace(SERVER);

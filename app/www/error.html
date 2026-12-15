@@ -29,13 +29,13 @@
   <path d="M9.5 9.5l13 13" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
 </svg>
   <h1>Can’t reach XPNS</h1>
-  <p>Check that this phone is on the office Wi-Fi and the XPNS server is running, then try again.</p>
+  <p>Check that this phone is connected to the internet, then try again. After a quiet spell XPNS can take up to a minute to wake up.</p>
   <button id="retry" type="button">Try again</button>
   <small>Server: <span id="server"></span></small>
 </main>
 <script>
   // The address the app loads, from capacitor.config.json. Kept here so Retry goes straight back to it.
-  var SERVER = "http://10.114.179.85:4000";
+  var SERVER = "https://xpns-1hov.onrender.com";
   var s = document.getElementById("server"); if (s) s.textContent = SERVER;
   var b = document.getElementById("retry"); if (b) b.onclick = function () { b.textContent = "Connecting\u2026"; location.replace(SERVER); };
   

@@ -3,8 +3,7 @@
   "appName": "XPNS",
   "webDir": "www",
   "server": {
-    "url": "http://10.114.179.85:4000",
-    "cleartext": true,
+    "url": "https://xpns-1hov.onrender.com",
     "errorPath": "error.html"
   },
   "android": {
