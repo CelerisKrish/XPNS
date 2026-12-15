@@ -64,7 +64,7 @@ export function NotificationBell({ onDark = false }) {
             {unread > 99 ? "99+" : unread}
           </span>) : null}
       </button>
-      {open ? (<div role="dialog" aria-label="Notifications" className="fixed inset-x-3 top-[64px] z-40 overflow-hidden rounded-xl border border-line bg-surface text-foreground shadow-overlay sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[380px]">
+      {open ? (<div role="dialog" aria-label="Notifications" className="fixed inset-x-3 top-[60px] z-40 overflow-hidden rounded-xl border border-line bg-surface text-foreground shadow-overlay sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[380px]">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <p className="text-sm font-semibold">Notifications</p>
             {unread ? (<button type="button" className="text-[13px] font-medium text-accent hover:underline" onClick={() => void markRead(null)}>

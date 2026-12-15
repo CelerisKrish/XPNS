@@ -83,7 +83,7 @@ export default function BillsPage() {
     }
 
     return (<div>
-      <PageHeader title="Bills" description={isAdmin ? "Every bill from every person. Pick a month, a person or a status. JSON downloads exactly what is shown; the Excel form and claim PDF hold one person's approved and paid bills." : "All your bills. Pick a month or a status. JSON downloads exactly what is shown; the Excel form and claim PDF hold your approved and paid bills."} actions={<ButtonLink to="/expenses/new" variant="secondary" className="hidden md:inline-flex">
+      <PageHeader title="Bills" description={isAdmin ? "Every bill from every person. Pick a month, a person or a status. JSON downloads exactly what is shown; the Excel form and claim PDF hold one person's approved and paid bills." : "All your bills. Pick a month or a status. JSON downloads exactly what is shown; the Excel form and claim PDF hold your approved and paid bills."} actions={<ButtonLink to="/expenses/new" variant="secondary" className="max-md:hidden!">
             Add a bill
           </ButtonLink>}/>
 

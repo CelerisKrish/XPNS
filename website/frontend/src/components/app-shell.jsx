@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate, useNavigationType } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "./auth";
 import { Logo, LogoLoader } from "./brand/logo";
@@ -6,7 +6,7 @@ import { CommandMenu, isTyping } from "./command-menu";
 import { NotificationBell } from "./notifications";
 import { Avatar } from "./ui/avatar";
 import { Kbd } from "./ui/button";
-import { ArrowRightIcon, ChartIcon, ChevronDownIcon, ChevronLeftIcon, HelpIcon, HomeIcon, InboxIcon, KeyIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
+import { ArrowRightIcon, ChartIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, HomeIcon, InboxIcon, KeyIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
 import { useLiveSync } from "@/lib/live-sync";
 import { useApi } from "@/lib/use-api";
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -96,6 +96,34 @@ function AccountMenu() {
     </div>);
 }
 /**
+ * Back and forward through the screens already visited in XPNS, as in a browser. Back works on
+ * every screen but Home (up to the parent screen when there is nothing to go back to); forward
+ * shows only after going back.
+ */
+function useHistoryArrows(pathname, isAdmin) {
+    const navigate = useNavigate();
+    const type = useNavigationType();
+    const location = useLocation();
+    const idx = window.history.state?.idx ?? 0;
+    const [seen, setSeen] = useState({ key: location.key, furthest: idx });
+    if (seen.key !== location.key)
+        setSeen({ key: location.key, furthest: type === "PUSH" ? idx : Math.max(seen.furthest, idx) });
+    const furthest = seen.key === location.key ? seen.furthest : type === "PUSH" ? idx : Math.max(seen.furthest, idx);
+    const parent = pageTitle(pathname, isAdmin).back ?? { to: "/", label: "Home" };
+    return {
+        canBack: pathname !== "/",
+        backLabel: idx > 0 ? "Back" : `Back to ${parent.label}`,
+        back: () => {
+            if (idx > 0)
+                void navigate(-1);
+            else
+                void navigate(parent.to);
+        },
+        canForward: idx < furthest,
+        forward: () => { void navigate(1); },
+    };
+}
+/**
  * The page's name for the top bar, and where its back arrow leads. Pages in the sidebar have no
  * back arrow: the sidebar already shows where they are.
  */
@@ -108,21 +136,19 @@ function pageTitle(pathname, isAdmin) {
     const top = { "/": "My expenses", "/bills": "Bills", "/account": "Account", "/admin": "Approvals", "/admin/insights": "Insights", "/admin/people": "People" };
     return { title: top[pathname] ?? "Not found" };
 }
-/** Back arrow and page name, at the left of the top bar. */
-function TopTitle({ pathname, isAdmin }) {
-    const navigate = useNavigate();
+/** Back and forward arrows, then the page's name, at the left of the top bar. */
+function TopTitle({ pathname, isAdmin, arrows }) {
     const { title, back } = pageTitle(pathname, isAdmin);
-    // Back to the page the person came from when it was inside XPNS, else up to the parent page.
-    const goBack = () => {
-        if ((window.history.state?.idx ?? 0) > 0)
-            void navigate(-1);
-        else if (back)
-            void navigate(back.to);
-    };
+    const step = "flex size-9 shrink-0 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:bg-sunken hover:text-foreground disabled:pointer-events-none disabled:opacity-35";
     return (<div className="flex min-w-0 items-center gap-3">
-      {back ? (<button type="button" onClick={goBack} aria-label={`Back to ${back.label}`} title={`Back to ${back.label}`} className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:bg-sunken hover:text-foreground">
-          <ChevronLeftIcon width={18} height={18}/>
-        </button>) : null}
+      {arrows.canBack || arrows.canForward ? (<div className="flex gap-1.5">
+          <button type="button" onClick={arrows.back} disabled={!arrows.canBack} aria-label={arrows.backLabel} title={arrows.backLabel} className={step}>
+            <ChevronLeftIcon width={18} height={18}/>
+          </button>
+          <button type="button" onClick={arrows.forward} disabled={!arrows.canForward} aria-label="Forward" title="Forward" className={step}>
+            <ChevronRightIcon width={18} height={18}/>
+          </button>
+        </div>) : null}
       <div className="min-w-0">
         <p className="truncate font-display text-[17px] font-semibold leading-tight">{title}</p>
         {back ? <p className="truncate text-[12.5px] leading-tight text-muted">{back.label}</p> : null}
@@ -134,6 +160,7 @@ export function AppShell({ children }) {
     const { pathname } = useLocation();
     const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
+    const arrows = useHistoryArrows(pathname, user?.role === "admin");
     const [paletteOpen, setPaletteOpen] = useState(false);
     const isAdmin = user?.role === "admin";
     // Same request as the Approvals page, so the two share one cached answer.
@@ -231,10 +258,10 @@ export function AppShell({ children }) {
 
       <div className="app-canvas flex min-w-0 flex-col">
         {/* Top bar: on phones a navy strip with the menu; from tablets up, white with the trail and the account. */}
-        <PhoneTopBar pathname={pathname} isAdmin={isAdmin} menuOpen={menuOpen} onMenu={openMenu} onSearch={() => { setPaletteOpen(true); }}/>
+        <PhoneTopBar pathname={pathname} isAdmin={isAdmin} arrows={arrows} menuOpen={menuOpen} onMenu={openMenu} onSearch={() => { setPaletteOpen(true); }}/>
 
         <header className="sticky top-0 z-20 hidden h-[76px] items-center justify-between gap-6 border-b border-line bg-surface px-8 md:flex lg:px-10">
-          <TopTitle pathname={pathname} isAdmin={isAdmin}/>
+          <TopTitle pathname={pathname} isAdmin={isAdmin} arrows={arrows}/>
 
           <div className="flex shrink-0 items-center gap-2">
             <button type="button" onClick={() => { setPaletteOpen(true); }} className="hidden h-10 w-60 items-center gap-2.5 rounded-lg border border-line-strong/80 bg-surface px-3 text-sm text-subtle shadow-card transition-colors hover:border-line-strong hover:text-muted lg:flex">
@@ -269,7 +296,7 @@ export function AppShell({ children }) {
           </nav>
         </Drawer>
 
-        <main className={`mx-auto w-full min-w-0 max-w-[1240px] flex-1 px-4 py-7 md:px-8 md:py-10 lg:px-10 ${hideAddButton ? "" : "pb-28 md:pb-12"}`}>
+        <main className={`mx-auto w-full min-w-0 max-w-[1240px] flex-1 px-4 py-5 md:px-8 md:py-10 lg:px-10 ${hideAddButton ? "" : "pb-28 md:pb-12"}`}>
           <div key={pathname}>
             {children}
           </div>
@@ -282,24 +309,21 @@ export function AppShell({ children }) {
       <CommandMenu open={paletteOpen} onClose={() => { setPaletteOpen(false); }}/>
     </div>);
 }
-/** The phone's top bar: menu (or back on an inner page), the page's name, search and alerts. */
-function PhoneTopBar({ pathname, isAdmin, menuOpen, onMenu, onSearch }) {
-    const navigate = useNavigate();
-    const { title, back } = pageTitle(pathname, isAdmin);
-    const goBack = () => {
-        if ((window.history.state?.idx ?? 0) > 0)
-            void navigate(-1);
-        else if (back)
-            void navigate(back.to);
-    };
-    const iconButton = "flex size-11 shrink-0 items-center justify-center rounded-full text-white/90 active:bg-white/[0.12]";
-    return (<header className="nav-surface sticky top-0 z-20 flex h-14 select-none items-center gap-1 px-1.5 md:hidden">
-      {back ? (<button type="button" onClick={goBack} aria-label={`Back to ${back.label}`} className={iconButton}>
+/** The phone's top bar: menu, back, the page's name, forward, search and alerts. */
+function PhoneTopBar({ pathname, isAdmin, arrows, menuOpen, onMenu, onSearch }) {
+    const { title } = pageTitle(pathname, isAdmin);
+    const iconButton = "flex size-10 shrink-0 items-center justify-center rounded-full text-white/90 active:bg-white/[0.14]";
+    return (<header className="nav-surface sticky top-0 z-20 flex h-14 select-none items-center gap-0.5 px-1 md:hidden">
+      <button type="button" aria-expanded={menuOpen} aria-label="Open menu" onClick={onMenu} className={iconButton}>
+        <MenuIcon width={22} height={22}/>
+      </button>
+      {arrows.canBack ? (<button type="button" onClick={arrows.back} aria-label={arrows.backLabel} className={iconButton}>
           <ChevronLeftIcon width={24} height={24}/>
-        </button>) : (<button type="button" aria-expanded={menuOpen} aria-label="Open menu" onClick={onMenu} className={iconButton}>
-          <MenuIcon width={22} height={22}/>
-        </button>)}
-      <p className="min-w-0 flex-1 truncate pl-1 font-display text-[18px] font-semibold text-white">{title}</p>
+        </button>) : null}
+      <p className="min-w-0 flex-1 truncate px-1 font-display text-[17px] font-semibold text-white">{title}</p>
+      {arrows.canForward ? (<button type="button" onClick={arrows.forward} aria-label="Forward" className={iconButton}>
+          <ChevronRightIcon width={24} height={24}/>
+        </button>) : null}
       <button type="button" aria-label="Search" onClick={onSearch} className={iconButton}>
         <SearchIcon width={21} height={21}/>
       </button>

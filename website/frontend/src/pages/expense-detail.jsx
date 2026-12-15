@@ -10,6 +10,7 @@ import { StatusLabel } from "@/components/status-label";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, Detail, Details, FormFooter, PageHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
 import { useToast } from "@/components/ui/toast";
@@ -59,6 +60,7 @@ export default function ExpensePage() {
         }
     }
     return (<div>
+      <BillSteps id={expense.id}/>
       <PageHeader eyebrow={<span>{isAdmin && !mine ? `Sent by ${expense.owner_name}` : "Your bill"}</span>} title={expense.paid_to} description={`${formatDate(expense.bill_date)} · ${CATEGORY_LABEL[expense.category]}${isAdmin && !mine ? ` · ${expense.owner_name}` : ""}`} actions={<div className="flex flex-col items-start gap-1.5 sm:items-end">
             <span className="text-[28px] font-semibold leading-none tracking-[-0.03em]">
               <Money value={expense.amount_inr}/>
@@ -408,4 +410,39 @@ function EditForm({ expense, onDone, onCancel, }) {
         </div>
       </form>
     </Card>);
+}
+
+/**
+ * Previous and next bill, in the same order as the Bills list (newest first), so a founder can
+ * go through bills one after another. Moving between bills replaces the step in the history, so
+ * Back still returns to the list.
+ */
+function BillSteps({ id }) {
+    const list = useApi("/expenses").data;
+    const i = list?.findIndex((e) => e.id === id) ?? -1;
+    if (!list || i < 0 || list.length < 2)
+        return null;
+    const prev = list[i - 1];
+    const next = list[i + 1];
+    const step = "flex h-10 min-w-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-foreground shadow-card transition-colors hover:bg-sunken active:bg-sunken";
+    const off = "pointer-events-none opacity-40";
+    return (<nav aria-label="Bills" className="mb-2 flex items-center justify-between gap-2">
+      {prev ? (<Link to={`/expenses/${String(prev.id)}`} replace className={step} title={prev.paid_to}>
+          <ChevronLeftIcon width={17} height={17} className="shrink-0"/>
+          Previous
+        </Link>) : (<span className={`${step} ${off}`} aria-hidden="true">
+          <ChevronLeftIcon width={17} height={17} className="shrink-0"/>
+          Previous
+        </span>)}
+      <span className="text-[13px] text-muted tabular">
+        {i + 1} of {list.length}
+      </span>
+      {next ? (<Link to={`/expenses/${String(next.id)}`} replace className={step} title={next.paid_to}>
+          Next
+          <ChevronRightIcon width={17} height={17} className="shrink-0"/>
+        </Link>) : (<span className={`${step} ${off}`} aria-hidden="true">
+          Next
+          <ChevronRightIcon width={17} height={17} className="shrink-0"/>
+        </span>)}
+    </nav>);
 }
