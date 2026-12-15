@@ -1,10 +1,10 @@
 /** Fills the company's reimbursement workbook: one per employee per year. */
-import fs from "node:fs/promises";
 import { CATEGORIES, CATEGORY_HEADERS } from "../../categories.js";
 import { MONTH_ABBR, MONTH_NAME, daysInMonth } from "../../lib/dates.js";
 import { istTime } from "../proof-pack.js";
 import { addGallery, finishGalleries, galleryColumn } from "./gallery.js";
 import { addHistorySheet } from "./history-sheet.js";
+import { readTemplate } from "./template.js";
 import { CapacityError, rowsForMonth } from "./rows.js";
 import { cellRef, dateSerial, splitRef, Workbook } from "./xlsx.js";
 export class TemplateError extends Error {
@@ -206,13 +206,9 @@ function historyEntry(month, year, row, line, proof, events) {
  */
 /** onlyMonth (1-12): a one-month claim, so the Consolidated sheet names that month, not the year. */
 export async function buildWorkbook(templatePath, year, header, lines, advancesByMonth, proofs = null, history = null, { onlyMonth = null } = {}) {
-    let data;
-    try {
-        data = await fs.readFile(templatePath);
-    }
-    catch {
+    const data = await readTemplate(templatePath);
+    if (!data)
         throw new TemplateError("The reimbursement template is missing on the server (backend/templates).");
-    }
     const book = await Workbook.load(data);
     const sheets = monthSheets(book);
     await retargetYear(book, sheets, year);
@@ -312,13 +308,9 @@ export async function buildWorkbook(templatePath, year, header, lines, advancesB
 }
 /** Where the form's bill rows start and how many it holds, read from the template itself. */
 export async function formRows(templatePath) {
-    let data;
-    try {
-        data = await fs.readFile(templatePath);
-    }
-    catch {
+    const data = await readTemplate(templatePath);
+    if (!data)
         throw new TemplateError("The reimbursement template is missing on the server (backend/templates).");
-    }
     const sheets = monthSheets(await Workbook.load(data));
     const layout = detectLayout(sheets.get(1));
     return { firstRow: layout.firstRow, capacity: layout.lastRow - layout.firstRow + 1 };
