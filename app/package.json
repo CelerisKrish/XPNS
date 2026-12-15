@@ -1,7 +1,7 @@
 {
   "name": "xpns-app",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "XPNS Android app: a native shell (Capacitor) around the XPNS web app served by website/backend.",
   "scripts": {
     "sync": "cap sync android",

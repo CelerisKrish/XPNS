@@ -1,3 +1,4 @@
+import { PushNotifications } from "@capacitor/push-notifications";
 import { api } from "@/lib/api";
 import { isNativeApp } from "@/lib/native";
 
@@ -18,9 +19,10 @@ let nativePermission = "default";
 let nativeToken = null;
 let nativeListening = false;
 const fromCapacitor = (state) => (state === "granted" ? "granted" : state === "denied" ? "denied" : "default");
-const pushPlugin = async () => (await import("@capacitor/push-notifications")).PushNotifications;
 
-async function listenNative(PushNotifications) {
+// Never return a Capacitor plugin from an async function: it answers to every method name,
+// "then" included, so await would wait on it forever.
+async function listenNative() {
     if (nativeListening)
         return;
     nativeListening = true;
@@ -40,14 +42,13 @@ async function listenNative(PushNotifications) {
 
 /** Signs this phone up with Firebase once allowed; asks the first time when ask is true. */
 async function syncNative(ask) {
-    const PushNotifications = await pushPlugin();
     let state = fromCapacitor((await PushNotifications.checkPermissions()).receive);
     if (state === "default" && ask)
         state = fromCapacitor((await PushNotifications.requestPermissions()).receive);
     nativePermission = state;
     if (state !== "granted")
         return false;
-    await listenNative(PushNotifications);
+    await listenNative();
     await PushNotifications.register();
     return true;
 }
