@@ -7,7 +7,7 @@ import { NotificationBell } from "./notifications";
 import { TopBarTitle } from "./page-title";
 import { Avatar } from "./ui/avatar";
 
-import { ThemeSwitch } from "./theme-switch";
+import { ThemeSwitch, ThemeToggle } from "./theme-switch";
 import { SignOutDialog } from "./sign-out-dialog";
 import { ChartIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, BellIcon, HomeIcon, InboxIcon, KeyIcon, PieIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
 import { useLiveSync } from "@/lib/live-sync";
@@ -347,6 +347,7 @@ function PhoneTopBar({ pathname, isAdmin, arrows, menuOpen, onMenu, onSearch }) 
         {arrows.canForward ? (<button type="button" onClick={arrows.forward} aria-label="Forward" className={iconButton}>
             <ChevronRightIcon width={24} height={24}/>
           </button>) : null}
+        {home ? <ThemeToggle className={iconButton}/> : null}
         <button type="button" aria-label="Search" onClick={onSearch} className={iconButton}>
           <SearchIcon width={21} height={21}/>
         </button>

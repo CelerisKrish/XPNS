@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { savedTheme, setTheme } from "@/lib/theme";
+import { resolvedTheme, savedTheme, setTheme } from "@/lib/theme";
 
 const OPTIONS = [
     { value: "light", label: "Light", icon: (<><circle cx="10" cy="10" r="3.4"/><path d="M10 2.5v1.6M10 15.9v1.6M2.5 10h1.6M15.9 10h1.6M4.7 4.7l1.1 1.1M14.2 14.2l1.1 1.1M4.7 15.3l1.1-1.1M14.2 5.8l1.1-1.1"/></>) },
@@ -28,4 +28,24 @@ export function ThemeSwitch({ onDark = false, className = "" }) {
           </button>);
         })}
     </div>);
+}
+
+/**
+ * One tap between light and dark, for the Home header: a sun in light, a moon in dark, turning
+ * as it changes. It follows the phone too (Auto) until someone taps it; the tap is remembered.
+ */
+export function ThemeToggle({ className = "" }) {
+    const [theme, setLocal] = useState(() => resolvedTheme());
+    useEffect(() => {
+        const sync = () => { setLocal(document.documentElement.dataset.theme === "dark" ? "dark" : "light"); };
+        const watch = new MutationObserver(sync);
+        watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+        return () => { watch.disconnect(); };
+    }, []);
+    const dark = theme === "dark";
+    return (<button type="button" aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} title={dark ? "Light mode" : "Dark mode"} onClick={() => { setTheme(dark ? "light" : "dark"); }} className={className}>
+      <svg viewBox="0 0 20 20" width={21} height={21} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`transition-transform duration-500 ease-out motion-reduce:transition-none ${dark ? "-rotate-[30deg]" : "rotate-0"}`}>
+        {dark ? OPTIONS[1].icon : OPTIONS[0].icon}
+      </svg>
+    </button>);
 }
