@@ -193,7 +193,7 @@ function ClaimCard({ month, loading, amount, expenses, previous, slices, budget,
     const lastName = monthLabel(previousMonth(month)).split(" ")[0]?.slice(0, 3) ?? "";
     const change = previous > 0 ? Math.round(((amount - previous) / previous) * 100) : null;
     const facts = [
-        { label: `vs ${lastName}`, value: change === null ? (amount > 0 ? "New" : "–") : `${change > 0 ? "▲" : change < 0 ? "▼" : ""} ${String(Math.abs(change))}%`, note: previous > 0 ? <Money value={previous}/> : "nothing then" },
+        { label: `vs ${lastName}`, value: change === null ? (amount > 0 ? "First month" : "–") : <><span className={change > 0 ? "text-[#ff5fae]" : change < 0 ? "text-[#3cc8f5]" : ""}>{change > 0 ? "▲" : change < 0 ? "▼" : "="}</span> {String(Math.abs(change))}%</>, note: previous > 0 ? <><Money value={previous}/> in {lastName}</> : `no bills in ${lastName}` },
         { label: "Biggest bill", value: biggest ? <Money value={biggest.amount_inr}/> : "–", note: biggest?.paid_to ?? "" },
         { label: "Per bill", value: expenses.length ? <Money value={average}/> : "–", note: "on average" },
         { label: "Latest", value: latest ? dayMonth(latest.bill_date) : "–", note: latest?.paid_to ?? "" },
@@ -215,7 +215,7 @@ function ClaimCard({ month, loading, amount, expenses, previous, slices, budget,
         }} className={`flip-inner cursor-pointer rounded-2xl outline-offset-4 ${flipped ? "is-flipped" : ""}`}>
         {/* Front */}
         <div className={face} aria-hidden={flipped}>
-          <p className="text-[13px] font-medium text-white/60">Claimed in {monthLabel(month)}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/60">Claimed in {monthLabel(month)}</p>
           <p className="mt-3 text-[40px] font-medium leading-none tracking-[-0.03em] md:text-[48px]">
             {loading ? <Skeleton className="h-10 w-52 bg-white/10"/> : <Money value={amount}/>}
           </p>
@@ -224,14 +224,14 @@ function ClaimCard({ month, loading, amount, expenses, previous, slices, budget,
             {waiting ? <> · <span className="text-white">{waiting} waiting for approval</span></> : null}
           </p>
           {/* Four facts in a ruled row, two by two on phones. */}
-          <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-white/[0.08] sm:grid-cols-4">
-            {facts.map((f) => (<div key={f.label} className="min-w-0 bg-[var(--card-ink)] px-3 py-2.5">
-                <dt className="text-[11px] font-medium text-white/50">{f.label}</dt>
-                <dd className="mt-1 truncate text-[15px] font-medium leading-tight">{loading ? "…" : f.value}</dd>
-                <dd className="mt-0.5 truncate text-[11px] text-white/45">{loading ? "" : f.note}</dd>
+          <dl className="mt-6 grid grid-cols-2 border-t border-white/[0.12] sm:grid-cols-4">
+            {facts.map((f, i) => (<div key={f.label} className={`min-w-0 py-3.5 ${i % 2 ? "border-l border-white/[0.12] pl-4" : "pr-4"} ${i > 1 ? "border-t border-white/[0.12] sm:border-t-0" : ""} sm:border-l sm:pl-4 sm:first:border-l-0 sm:first:pl-0`}>
+                <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/55">{f.label}</dt>
+                <dd className="mt-1.5 truncate text-[17px] font-semibold leading-tight text-white">{loading ? "…" : f.value}</dd>
+                <dd className="mt-1 truncate text-[12px] text-white/65">{loading ? "" : f.note}</dd>
               </div>))}
           </dl>
-          <div className="mt-auto pt-6">
+          <div className="mt-auto border-t border-white/[0.12] pt-4">
             {budget ? (<div title="Drafts and rejected bills don't count towards the budget.">
                 <div className="flex items-baseline justify-between gap-4 text-[13px]">
                   <span className="text-white/60">Budget <span className="font-medium text-white"><Money value={budget.budget_inr}/></span></span>
@@ -249,7 +249,7 @@ function ClaimCard({ month, loading, amount, expenses, previous, slices, budget,
         </div>
         {/* Back */}
         <div className={`${face} flip-back`} aria-hidden={!flipped}>
-          <p className="text-[13px] font-medium text-white/60">Where it went</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/60">Where it went</p>
           {slices.length ? (<>
               <span className="mt-4 flex h-2 gap-[2px] overflow-hidden rounded-full" aria-hidden="true">
                 {slices.map((sl, i) => (<span key={sl.key} className="h-full" style={{ width: `${String((sl.amount / total) * 100)}%`, background: ON_INK[i % ON_INK.length] }}/>))}
@@ -265,13 +265,13 @@ function ClaimCard({ month, loading, amount, expenses, previous, slices, budget,
                       </li>);
                 })}
               </ul>
-              <dl className="mt-auto grid grid-cols-3 gap-px overflow-hidden rounded-xl bg-white/[0.08] text-center">
-                {backFacts.map((f) => (<div key={f.label} className="bg-[var(--card-ink)] px-2 py-2.5">
-                    <dd className="text-[15px] font-medium leading-tight">{f.value}</dd>
-                    <dt className="mt-0.5 text-[11px] text-white/50">{f.label}</dt>
+              <dl className="mt-auto grid grid-cols-3 border-t border-white/[0.12]">
+                {backFacts.map((f, i) => (<div key={f.label} className={`py-3 ${i ? "border-l border-white/[0.12] pl-4" : ""}`}>
+                    <dd className="text-[20px] font-semibold leading-none text-white">{f.value}</dd>
+                    <dt className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/55">{f.label}</dt>
                   </div>))}
               </dl>
-              <div className="mt-4 flex items-baseline justify-between border-t border-white/25 pt-3 text-[14px]">
+              <div className="flex items-baseline justify-between border-t border-white/[0.12] pt-3 text-[14px]">
                 <span className="text-white/60">Total <span className="text-[12px] text-white/35">· tap to go back</span></span>
                 <span className="font-semibold"><Money value={total}/></span>
               </div>
