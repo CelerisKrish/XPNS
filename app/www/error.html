@@ -10,13 +10,16 @@
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
          background: #14305E; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
          padding: 32px 24px calc(32px + env(safe-area-inset-bottom)); }
-  main { max-width: 340px; text-align: center; }
+  main { width: 100%; max-width: 340px; text-align: center; }
   svg { display: block; margin: 0 auto; }
   h1 { font-size: 22px; margin: 24px 0 8px; font-weight: 600; }
   p { margin: 0 0 12px; line-height: 1.5; color: #C9D6EA; font-size: 15px; }
+  .bar { height: 3px; margin: 20px auto 0; width: 160px; border-radius: 3px; background: rgb(255 255 255 / .16); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: #4C8DFF; transition: width 1s linear; }
   button { margin-top: 16px; width: 100%; height: 48px; border: 0; border-radius: 10px; background: #fff;
            color: #14305E; font-size: 16px; font-weight: 600; }
   button:active { opacity: .85; }
+  [hidden] { display: none !important; }
   small { display: block; margin-top: 20px; color: #8FA6C8; font-size: 12px; word-break: break-all; }
 </style>
 </head>
@@ -31,17 +34,82 @@
   <polygon points="19,8.5 24,8.5 13,23.5 8,23.5" fill="#4c8dff" mask="url(#xm)"/>
   <polygon points="8,8.5 13,8.5 24,23.5 19,23.5" fill="#fff"/>
 </svg>
-  <h1>Can’t reach XPNS</h1>
-  <p>Check that this phone is connected to the internet, then try again. After a quiet spell XPNS can take up to a minute to wake up.</p>
-  <button id="retry" type="button">Try again</button>
+  <h1 id="title">Opening XPNS</h1>
+  <p id="text">XPNS rests when nobody has used it for a while. Waking it takes up to a minute; it opens by itself.</p>
+  <div class="bar" id="bar" aria-hidden="true"><i id="fill"></i></div>
+  <button id="retry" type="button" hidden>Try again</button>
   <small>Server: <span id="server"></span></small>
 </main>
 <script>
-  // The address the app loads, from capacitor.config.json. Kept here so Retry goes straight back to it.
-  var SERVER = "https://xpns-1hov.onrender.com";
-  var s = document.getElementById("server"); if (s) s.textContent = SERVER;
-  var b = document.getElementById("retry"); if (b) b.onclick = function () { b.textContent = "Connecting\u2026"; location.replace(SERVER); };
-  
+  // Shown by the app when XPNS could not be loaded: no internet, or the server answered with an
+  // error while it was still waking up (Render's free plan sleeps after 15 quiet minutes). Rather
+  // than give up, keep asking the server's health check and open XPNS the moment it answers.
+  var SERVER = "https://xpns-1hov.onrender.com"; // the address in capacitor.config.json
+  var WAIT_MS = 90000, EVERY_MS = 3000, ASK_MS = 20000;
+  var $ = function (id) { return document.getElementById(id); };
+  var startedAt = 0, timer = 0, running = false;
+  $("server").textContent = SERVER;
+
+  function show(title, text, waiting) {
+    $("title").textContent = title;
+    $("text").textContent = text;
+    $("bar").hidden = !waiting;
+    $("retry").hidden = waiting;
+  }
+  function progress() {
+    var done = Math.min(1, (Date.now() - startedAt) / WAIT_MS);
+    $("fill").style.width = Math.round(8 + done * 92) + "%";
+  }
+  // The server came up, yet loading it keeps failing (a broken page, not a sleeping server): after
+  // three opens within a minute, stop and say so instead of bouncing between here and XPNS.
+  function opensLately() {
+    var now = Date.now(), list = [];
+    try { list = JSON.parse(sessionStorage.getItem("xpnsOpens") || "[]"); } catch (e) { list = []; }
+    return list.filter(function (t) { return now - t < 60000; });
+  }
+  function open() {
+    var list = opensLately(); list.push(Date.now());
+    try { sessionStorage.setItem("xpnsOpens", JSON.stringify(list)); } catch (e) { /* private mode */ }
+    location.replace(SERVER);
+  }
+  function giveUp() {
+    running = false;
+    show("Can\u2019t reach XPNS", navigator.onLine === false
+      ? "This phone is offline. Connect to Wi-Fi or mobile data and XPNS will open by itself."
+      : "XPNS did not answer. Check this phone\u2019s internet, then try again.", false);
+  }
+  function ask() {
+    if (!running) return;
+    if (navigator.onLine === false) { giveUp(); return; }
+    progress();
+    var ctl = typeof AbortController === "function" ? new AbortController() : null;
+    var cut = setTimeout(function () { if (ctl) ctl.abort(); }, ASK_MS);
+    fetch(SERVER + "/api/health", { cache: "no-store", signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (body) {
+        clearTimeout(cut);
+        if (!running) return;
+        if (body && body.ok) { $("fill").style.width = "100%"; open(); return; }
+        if (Date.now() - startedAt >= WAIT_MS) { giveUp(); return; }
+        timer = setTimeout(ask, EVERY_MS);
+      });
+  }
+  function start() {
+    clearTimeout(timer);
+    if (opensLately().length >= 3) {
+      show("XPNS isn\u2019t loading", "The server is up but the app would not open. Try again in a few minutes.", false);
+      try { sessionStorage.removeItem("xpnsOpens"); } catch (e) { /* ignore */ }
+      return;
+    }
+    running = true; startedAt = Date.now();
+    $("fill").style.width = "0";
+    show("Opening XPNS", "XPNS rests when nobody has used it for a while. Waking it takes up to a minute; it opens by itself.", true);
+    ask();
+  }
+  $("retry").onclick = start;
+  window.addEventListener("online", function () { if (!running) start(); });
+  start();
 </script>
 </body>
 </html>
