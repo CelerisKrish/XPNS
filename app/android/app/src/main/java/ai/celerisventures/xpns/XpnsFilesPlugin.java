@@ -1,16 +1,21 @@
 package ai.celerisventures.xpns;
 
+import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.view.Window;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -29,6 +34,24 @@ import java.io.OutputStream;
  */
 @CapacitorPlugin(name = "XpnsFiles")
 public class XpnsFilesPlugin extends Plugin {
+
+    /**
+     * Follows XPNS's light or dark theme: the strip behind the status and navigation bars takes the
+     * page colour, and the bar icons turn dark on light or light on dark.
+     */
+    @PluginMethod
+    public void setBars(PluginCall call) {
+        boolean dark = Boolean.TRUE.equals(call.getBoolean("dark", false));
+        Activity activity = getActivity();
+        activity.runOnUiThread(() -> {
+            Window window = activity.getWindow();
+            window.setBackgroundDrawable(new ColorDrawable(Color.parseColor(dark ? "#141519" : "#E9E9ED")));
+            WindowInsetsControllerCompat bars = new WindowInsetsControllerCompat(window, window.getDecorView());
+            bars.setAppearanceLightStatusBars(!dark);
+            bars.setAppearanceLightNavigationBars(!dark);
+            call.resolve();
+        });
+    }
 
     @PluginMethod
     public void saveAndOpen(PluginCall call) {

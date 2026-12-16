@@ -11,7 +11,7 @@
   },
   "plugins": {
     "SystemBars": {
-      "style": "LIGHT"
+      "style": "DEFAULT"
     },
     "PushNotifications": {
       "presentationOptions": [

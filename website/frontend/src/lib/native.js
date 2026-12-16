@@ -15,6 +15,13 @@ const XpnsFiles = registerPlugin("XpnsFiles");
 /** True inside the XPNS Android (or later iOS) app, false in any browser. */
 export const isNativeApp = () => Capacitor.isNativePlatform();
 
+/** In the Android app, colours the status-bar strip and its icons for light or dark. Apps before 1.0.8 lack it: ignored. */
+export function setNativeBars(dark) {
+    if (!isNativeApp())
+        return;
+    XpnsFiles.setBars({ dark }).catch(() => { });
+}
+
 /** Reads a Blob as base64 without the "data:…;base64," prefix, as the Filesystem plugin wants it. */
 function toBase64(blob) {
     return new Promise((resolve, reject) => {

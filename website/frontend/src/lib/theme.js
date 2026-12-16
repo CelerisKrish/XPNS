@@ -3,6 +3,8 @@
  * index.html applies the saved choice before the first paint, so the page never flashes the wrong
  * theme; this module changes it afterwards, cross-fading every colour instead of flipping at once.
  */
+import { setNativeBars } from "./native";
+
 const KEY = "xpns-theme";
 const BAR = { light: "#e9e9ed", dark: "#141519" };
 const dark = () => window.matchMedia("(prefers-color-scheme: dark)");
@@ -30,6 +32,7 @@ function paint(theme, fade) {
         root.classList.add("theme-fade");
     root.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", BAR[theme]);
+    setNativeBars(theme === "dark");
     if (calm)
         window.setTimeout(() => { root.classList.remove("theme-fade"); }, 700);
 }
@@ -50,6 +53,8 @@ export function setTheme(choice) {
 
 /** Keeps "system" in step when the phone switches between light and dark by itself. */
 export function watchSystemTheme() {
+    // The Android app's status bar follows the theme the page opened in.
+    setNativeBars(resolvedTheme() === "dark");
     const media = dark();
     const onChange = () => {
         if (savedTheme() === "system")

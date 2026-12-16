@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark phones: the strip behind the status bar opens in XPNS's dark page colour. -->
+    <color name="xpns_paper">#141519</color>
+</resources>

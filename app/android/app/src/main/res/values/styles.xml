@@ -15,7 +15,7 @@
         <item name="android:background">@null</item>
         <!-- The strip behind the status bar matches XPNS's light pages, with dark icons on it. -->
         <item name="android:windowBackground">@color/xpns_paper</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightStatusBar">@bool/xpns_light_bars</item>
     </style>
 
 
