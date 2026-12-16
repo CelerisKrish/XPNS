@@ -59,6 +59,8 @@ export function watchSystemTheme() {
     const onChange = () => {
         if (savedTheme() === "system")
             paint(resolvedTheme("system"), true);
+        // Android recolours its bars when the phone switches mode; put back the theme XPNS shows.
+        window.setTimeout(() => { setNativeBars(resolvedTheme() === "dark"); }, 300);
     };
     media.addEventListener("change", onChange);
     return () => { media.removeEventListener("change", onChange); };
