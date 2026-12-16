@@ -167,7 +167,18 @@ const ON_INK = ["#f4f4f6", "#ff5fae", "#3cc8f5", "#b38be3", "#8b8e98"];
  * Back: where it went, as one split bar and a ruled list, like the ledger the claim becomes.
  * Tap, Enter or Space turns it; with reduced motion it swaps sides without the turn.
  */
-function ClaimCard({ month, loading, amount, expenses, slices, budget, budgetError }) {
+/** The month before "YYYY-MM", in the same form. */
+function previousMonth(month) {
+    const [y = 1970, m = 1] = month.split("-").map(Number);
+    const d = new Date(y, m - 2, 1);
+    return `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+/** "15 Dec" from "2026-12-15". */
+function dayMonth(iso) {
+    const [y = 1970, m = 1, d = 1] = iso.slice(0, 10).split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+function ClaimCard({ month, loading, amount, expenses, previous, slices, budget, budgetError }) {
     const [flipped, setFlipped] = useState(false);
     const used = budget?.percent ?? null;
     const over = used !== null && used > 100;
@@ -175,6 +186,25 @@ function ClaimCard({ month, loading, amount, expenses, slices, budget, budgetErr
     const waiting = expenses.filter((e) => e.status === "submitted").length;
     const total = slices.reduce((sum, sl) => sum + sl.amount, 0);
     const flip = () => { setFlipped((f) => !f); };
+    // The month in four facts, from the bills already on screen: no extra requests.
+    const biggest = expenses.reduce((top, e) => (top && Number(top.amount_inr) >= Number(e.amount_inr) ? top : e), null);
+    const latest = expenses.reduce((last, e) => (last && last.bill_date >= e.bill_date ? last : e), null);
+    const average = expenses.length ? Math.round(amount / expenses.length) : 0;
+    const lastName = monthLabel(previousMonth(month)).split(" ")[0]?.slice(0, 3) ?? "";
+    const change = previous > 0 ? Math.round(((amount - previous) / previous) * 100) : null;
+    const facts = [
+        { label: `vs ${lastName}`, value: change === null ? (amount > 0 ? "New" : "–") : `${change > 0 ? "▲" : change < 0 ? "▼" : ""} ${String(Math.abs(change))}%`, note: previous > 0 ? <Money value={previous}/> : "nothing then" },
+        { label: "Biggest bill", value: biggest ? <Money value={biggest.amount_inr}/> : "–", note: biggest?.paid_to ?? "" },
+        { label: "Per bill", value: expenses.length ? <Money value={average}/> : "–", note: "on average" },
+        { label: "Latest", value: latest ? dayMonth(latest.bill_date) : "–", note: latest?.paid_to ?? "" },
+    ];
+    const shops = new Set(expenses.map((e) => (e.paid_to ?? "").trim().toLowerCase()).filter(Boolean)).size;
+    const days = new Set(expenses.map((e) => e.bill_date.slice(0, 10))).size;
+    const backFacts = [
+        { label: slices.length === 1 ? "category" : "categories", value: slices.length },
+        { label: shops === 1 ? "shop" : "shops", value: shops },
+        { label: days === 1 ? "day with bills" : "days with bills", value: days },
+    ];
     const face = "flip-face claim-card relative flex flex-col overflow-hidden rounded-2xl px-5 pb-5 pt-6 text-white md:px-7 md:pb-6 md:pt-7";
     return (<section aria-label={`What you claimed in ${monthLabel(month)}`} className="flip mb-6">
       <div role="button" tabIndex={0} aria-pressed={flipped} aria-label={flipped ? "Show the total" : "Show spending by category"} onClick={flip} onKeyDown={(e) => {
@@ -193,7 +223,15 @@ function ClaimCard({ month, loading, amount, expenses, slices, budget, budgetErr
             {loading ? "…" : `${String(expenses.length)} ${expenses.length === 1 ? "bill" : "bills"}`}
             {waiting ? <> · <span className="text-white">{waiting} waiting for approval</span></> : null}
           </p>
-          <div className="mt-auto pt-7">
+          {/* Four facts in a ruled row, two by two on phones. */}
+          <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-white/[0.08] sm:grid-cols-4">
+            {facts.map((f) => (<div key={f.label} className="min-w-0 bg-[var(--card-ink)] px-3 py-2.5">
+                <dt className="text-[11px] font-medium text-white/50">{f.label}</dt>
+                <dd className="mt-1 truncate text-[15px] font-medium leading-tight">{loading ? "…" : f.value}</dd>
+                <dd className="mt-0.5 truncate text-[11px] text-white/45">{loading ? "" : f.note}</dd>
+              </div>))}
+          </dl>
+          <div className="mt-auto pt-6">
             {budget ? (<div title="Drafts and rejected bills don't count towards the budget.">
                 <div className="flex items-baseline justify-between gap-4 text-[13px]">
                   <span className="text-white/60">Budget <span className="font-medium text-white"><Money value={budget.budget_inr}/></span></span>
@@ -227,7 +265,13 @@ function ClaimCard({ month, loading, amount, expenses, slices, budget, budgetErr
                       </li>);
                 })}
               </ul>
-              <div className="mt-auto flex items-baseline justify-between border-t border-white/25 pt-3 text-[14px]">
+              <dl className="mt-auto grid grid-cols-3 gap-px overflow-hidden rounded-xl bg-white/[0.08] text-center">
+                {backFacts.map((f) => (<div key={f.label} className="bg-[var(--card-ink)] px-2 py-2.5">
+                    <dd className="text-[15px] font-medium leading-tight">{f.value}</dd>
+                    <dt className="mt-0.5 text-[11px] text-white/50">{f.label}</dt>
+                  </div>))}
+              </dl>
+              <div className="mt-4 flex items-baseline justify-between border-t border-white/25 pt-3 text-[14px]">
                 <span className="text-white/60">Total <span className="text-[12px] text-white/35">· tap to go back</span></span>
                 <span className="font-semibold"><Money value={total}/></span>
               </div>
@@ -296,13 +340,15 @@ export default function MyExpensesPage() {
     const monthSentBack = monthWaiting.filter((e) => e.status === "sent_back").length;
     const claimed = (expenses ?? []).filter((e) => CLAIMED.includes(e.status));
     const claimedAmount = claimed.reduce((sum, e) => sum + Number(e.amount_inr), 0);
+    const before = previousMonth(month);
+    const previousClaimed = (allExpenses ?? []).filter((e) => e.bill_date.startsWith(before) && CLAIMED.includes(e.status)).reduce((sum, e) => sum + Number(e.amount_inr), 0);
     const slices = categorySlices(claimed);
     const picked = slices.find((sl) => sl.key === category) ?? null;
     const pickedIndex = picked ? slices.indexOf(picked) : -1;
     return (<div>
       <PageHeader title={`${monthLabel(month)} claim`} actions={<MonthPicker value={month} onChange={changeMonth}/>}/>
 
-      <ClaimCard month={month} loading={loading} amount={claimedAmount} expenses={claimed} slices={slices} budget={budget} budgetError={Boolean(budgets.error)}/>
+      <ClaimCard month={month} loading={loading} amount={claimedAmount} expenses={claimed} previous={previousClaimed} slices={slices} budget={budget} budgetError={Boolean(budgets.error)}/>
 
       {/* The ledger strip runs the full width of the page, edge to edge. */}
       {/* Where the month's bills stand: one tile per stage, then the form's row count. */}
