@@ -67,7 +67,7 @@ function AccountMenu() {
         <span className="hidden min-w-0 lg:block">
           <span className="block max-w-40 truncate font-display text-[14px] font-semibold leading-tight">{user.full_name}</span>
           <span className="block max-w-40 truncate text-[12.5px] leading-tight text-muted">
-            {user.role === "admin" ? "Founder" : user.designation || "Employee"}
+            {user.role === "admin" ? "Founder" : "Employee"}
           </span>
         </span>
         <ChevronDownIcon width={16} height={16} className={`text-subtle transition-transform ${open ? "rotate-180" : ""}`}/>
@@ -245,6 +245,7 @@ export function AppShell({ children }) {
     const settings = [
         { href: "/alerts", label: "Alerts", icon: BellIcon, active: pathname === "/alerts" },
         { href: "/account", label: "Account", icon: UserIcon, active: pathname === "/account" },
+        { href: "/guide", label: "How XPNS works", icon: HelpIcon, active: pathname === "/guide" },
     ];
     const nav = (<nav className="flex flex-col gap-7 py-6" aria-label="Main">
       <NavGroup title="Main" items={main} onNavigate={close}/>
@@ -317,28 +318,49 @@ export function AppShell({ children }) {
       <CommandMenu open={paletteOpen} onClose={() => { setPaletteOpen(false); }}/>
     </div>);
 }
-/** The phone's top bar: menu, back, the page's name, forward, search and alerts. */
+/** Good morning, afternoon or evening, by the phone's own clock. */
+function greeting(now = new Date()) {
+    const h = now.getHours();
+    return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+/**
+ * The phone's top bar: light and see-through over the page, with a hairline and a soft shadow
+ * once the page scrolls under it. Home greets the person; every other screen shows its name.
+ */
 function PhoneTopBar({ pathname, isAdmin, arrows, menuOpen, onMenu, onSearch }) {
+    const { user } = useAuth();
     const { title } = pageTitle(pathname, isAdmin);
-    const iconButton = "flex size-10 shrink-0 items-center justify-center rounded-full text-white/90 active:bg-white/[0.14]";
-    return (<header className="nav-surface sticky top-0 z-20 flex h-14 select-none items-center gap-0.5 px-1 md:hidden">
-      <button type="button" aria-expanded={menuOpen} aria-label="Open menu" onClick={onMenu} className={iconButton}>
-        <MenuIcon width={22} height={22}/>
-      </button>
-      {arrows.canBack ? (<button type="button" onClick={arrows.back} aria-label={arrows.backLabel} className={iconButton}>
-          <ChevronLeftIcon width={24} height={24}/>
-        </button>) : null}
-      <p className="min-w-0 flex-1 truncate px-1 font-display text-[17px] font-semibold text-white">{title}</p>
-      {arrows.canForward ? (<button type="button" onClick={arrows.forward} aria-label="Forward" className={iconButton}>
-          <ChevronRightIcon width={24} height={24}/>
-        </button>) : null}
-      <button type="button" aria-label="Search" onClick={onSearch} className={iconButton}>
-        <SearchIcon width={21} height={21}/>
-      </button>
-      <NotificationBell onDark/>
+    const [scrolled, setScrolled] = useState(false);
+    useEffect(() => {
+        const onScroll = () => { setScrolled(window.scrollY > 4); };
+        onScroll();
+        window.addEventListener("scroll", onScroll, { passive: true });
+        return () => { window.removeEventListener("scroll", onScroll); };
+    }, []);
+    const home = pathname === "/";
+    const iconButton = "flex size-10 shrink-0 items-center justify-center rounded-xl text-foreground/80 transition-colors active:bg-sunken";
+    return (<header style={{ paddingTop: "env(safe-area-inset-top)" }} className={`sticky top-0 z-20 select-none border-b bg-background/80 backdrop-blur-xl backdrop-saturate-150 transition-[border-color,box-shadow] duration-200 md:hidden ${scrolled ? "border-line shadow-[0_6px_20px_-12px_rgb(20_48_94/0.35)]" : "border-transparent"}`}>
+      <div className="flex h-14 items-center gap-0.5 px-2">
+        <button type="button" aria-expanded={menuOpen} aria-label="Open menu" onClick={onMenu} className={iconButton}>
+          <MenuIcon width={22} height={22}/>
+        </button>
+        {arrows.canBack ? (<button type="button" onClick={arrows.back} aria-label={arrows.backLabel} className={iconButton}>
+            <ChevronLeftIcon width={24} height={24}/>
+          </button>) : null}
+        {home && user ? (<div className="min-w-0 flex-1 px-1.5 leading-tight">
+            <p className="truncate text-[12px] font-medium text-muted">{greeting()}</p>
+            <p className="truncate font-display text-[17px] font-semibold">{user.full_name.split(" ")[0]}</p>
+          </div>) : (<p className="min-w-0 flex-1 truncate px-1.5 font-display text-[17px] font-semibold">{title}</p>)}
+        {arrows.canForward ? (<button type="button" onClick={arrows.forward} aria-label="Forward" className={iconButton}>
+            <ChevronRightIcon width={24} height={24}/>
+          </button>) : null}
+        <button type="button" aria-label="Search" onClick={onSearch} className={iconButton}>
+          <SearchIcon width={21} height={21}/>
+        </button>
+        <NotificationBell />
+      </div>
     </header>);
 }
-
 /**
  * The side menu on phones: slides in from the left over a dimmed page, with the person at the
  * top. Closes on a tap outside, a swipe to the left, or Android's Back button.
@@ -398,10 +420,6 @@ function Drawer({ open, onClose, onNavigate, children }) {
         </div>
         <div className="flex-1 overflow-y-auto">{children}</div>
         <div className="border-t border-white/[0.08] py-3">
-          <Link to="/guide" replace onClick={onNavigate} className={row}>
-            <HelpIcon width={19} height={19} className="text-white/60"/>
-            How XPNS works
-          </Link>
           <button type="button" onClick={() => { setAsking(true); }} className={`${row} w-[calc(100%-1.5rem)]`}>
             <LogoutIcon width={19} height={19} className="text-white/60"/>
             Sign out

@@ -3,11 +3,14 @@ import { Link, useSearchParams } from "react-router";
 import { useSWRConfig } from "swr";
 import { useUser } from "@/components/auth";
 import { MonthPicker } from "@/components/month-picker";
-import { Button, ButtonLink } from "@/components/ui/button";
-import { Card, CardHeader, PageHeader, Stat, StatRow } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CategoryGlyph, categoryColour } from "@/components/expense/category-icon";
+import { StatusLabel } from "@/components/status-label";
+import { ChevronRightIcon, ReceiptIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { query } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
@@ -164,39 +167,120 @@ const ON_DARK = {
     yellow: { bar: "#ffc45c", text: "text-[#ffd27f]", word: "Close to the limit" },
     red: { bar: "#ff8a80", text: "text-[#ffa39b]", word: "Over budget" },
 };
-/** The month at a glance: what you claimed, how many bills, and how much of your budget it used. */
-function ClaimCard({ month, loading, amount, bills, budget, budgetError }) {
+/** A category's colour, lifted towards white so it reads on navy. */
+function onNavy(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const mix = (c) => Math.round(c + (255 - c) * 0.5);
+    return `rgb(${String(mix(n >> 16))} ${String(mix((n >> 8) & 255))} ${String(mix(n & 255))})`;
+}
+/** Turns the card over: the curved arrow on its corner. */
+function FlipIcon(props) {
+    return (<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <path d="M15.5 8.5A6 6 0 0 0 4.6 6.2"/>
+      <path d="M4.25 3v3.5h3.5"/>
+      <path d="M4.5 11.5a6 6 0 0 0 10.9 2.3"/>
+      <path d="M15.75 17v-3.5h-3.5"/>
+    </svg>);
+}
+/**
+ * The month at a glance, on a card that turns over. Front: what you claimed and how much of
+ * your budget it used. Back: where the money went, category by category. Tap, Enter or Space
+ * turns it; people who ask for less motion get the other side without the turn.
+ */
+function ClaimCard({ month, loading, amount, expenses, slices, budget, budgetError }) {
+    const [flipped, setFlipped] = useState(false);
+    const [turning, setTurning] = useState(false);
     const look = budget ? ON_DARK[budget.level] ?? ON_DARK.green : null;
     const left = budget ? Number(budget.left_inr) : 0;
     const used = budget ? Math.min(100, Math.max(0, budget.percent ?? 0)) : 0;
-    return (<section aria-label={`What you claimed in ${monthLabel(month)}`} className="claim-card mb-8 overflow-hidden rounded-2xl px-5 py-6 text-white md:px-8 md:py-7">
-      <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-12">
-        <div className="min-w-0">
-          <p className="text-[13px] font-medium text-white/70">Claimed in {monthLabel(month)}</p>
-          <p className="mt-2.5 text-[38px] font-medium leading-none tracking-[-0.02em] md:text-[46px]">
-            {loading ? <Skeleton className="h-10 w-52 bg-white/15"/> : <Money value={amount}/>}
-          </p>
-          <p className="mt-3 text-[13.5px] text-white/70">
-            {loading ? "\u00a0" : `${String(bills)} ${bills === 1 ? "bill" : "bills"} this month`}
-          </p>
+    const waiting = expenses.filter((e) => e.status === "submitted").length;
+    const total = slices.reduce((sum, sl) => sum + sl.amount, 0);
+    const flip = () => {
+        setFlipped((f) => !f);
+        setTurning(false);
+        requestAnimationFrame(() => { setTurning(true); });
+    };
+    const face = "flip-face claim-card relative flex flex-col overflow-hidden rounded-2xl px-5 py-6 text-white md:px-8 md:py-7";
+    return (<section aria-label={`What you claimed in ${monthLabel(month)}`} className="flip mb-6">
+      <div role="button" tabIndex={0} aria-pressed={flipped} aria-label={flipped ? "Show the total" : "Show spending by category"} onClick={flip} onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                flip();
+            }
+        }} onAnimationEnd={(e) => { if (e.animationName === "flip-lift") setTurning(false); }} className={`flip-inner cursor-pointer rounded-2xl outline-offset-4 ${flipped ? "is-flipped" : ""} ${turning ? "is-turning" : ""}`}>
+        {/* Front */}
+        <div className={face} aria-hidden={flipped}>
+          <div className="flex items-start justify-between gap-4">
+            <p className="text-[13px] font-medium text-white/70">Total claimed</p>
+            <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold text-white/85 ring-1 ring-inset ring-white/15">
+              <FlipIcon width={13} height={13}/> By category
+            </span>
+          </div>
+          <div className="mt-2 grid flex-1 grid-rows-[auto_1fr] gap-6 lg:grid-cols-2 lg:grid-rows-1 lg:items-end lg:gap-12">
+            <div className="min-w-0">
+              <p className="text-[38px] font-medium leading-none tracking-[-0.02em] md:text-[46px]">
+                {loading ? <Skeleton className="h-10 w-52 bg-white/15"/> : <Money value={amount}/>}
+              </p>
+              <p className="mt-3.5 flex flex-wrap gap-2 text-[12.5px] font-medium">
+                <span className="rounded-full bg-white/10 px-2.5 py-1">{loading ? "…" : `${String(expenses.length)} ${expenses.length === 1 ? "bill" : "bills"}`}</span>
+                {waiting ? <span className="rounded-full bg-[#ffc45c]/15 px-2.5 py-1 text-[#ffd27f]">{waiting} waiting for approval</span> : null}
+              </p>
+            </div>
+            <div className="flex min-w-0 flex-col justify-end">
+              {budget && look ? (<div title="Drafts and rejected bills don't count towards the budget.">
+                  <div className="flex items-baseline justify-between gap-4 text-[13px]">
+                    <span className="font-medium text-white/80">Monthly budget</span>
+                    <span className={`font-semibold ${look.text}`}>{look.word} · {budget.percent === null ? "–" : `${String(Math.round(budget.percent))}%`}</span>
+                  </div>
+                  <span className="mt-2.5 block h-2 overflow-hidden rounded-full bg-white/15" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)} aria-label="Budget used">
+                    <span className="bar-fill block h-full rounded-full" style={{ width: `${String(used)}%`, background: look.bar }}/>
+                  </span>
+                  <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[13px] text-white/70">
+                    <span><span className="font-semibold text-white"><Money value={budget.spent_inr}/></span> of <Money value={budget.budget_inr}/></span>
+                    <span className={left < 0 ? `font-semibold ${look.text}` : ""}>
+                      {left < 0 ? <><Money value={-left}/> over</> : <><Money value={left}/> left</>}
+                    </span>
+                  </div>
+                </div>) : budgetError ? (<p className="text-[13px] text-white/70">Could not load your budget.</p>) : (<Skeleton className="h-[64px] w-full bg-white/10"/>)}
+              <p className="mt-4 border-t border-white/10 pt-3 text-[12px] text-white/50 lg:hidden">Tap the card to see where it went</p>
+            </div>
+          </div>
         </div>
-        <div className="min-w-0">
-          {budget && look ? (<>
-              <div className="flex items-baseline justify-between gap-4 text-[13px]">
-                <span className="font-medium text-white/80">Monthly budget</span>
-                <span className={`font-semibold ${look.text}`}>{look.word} · {budget.percent === null ? "–" : `${String(Math.round(budget.percent))}%`}</span>
-              </div>
-              <span className="mt-2.5 block h-2 overflow-hidden rounded-full bg-white/15" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)} aria-label="Budget used">
-                <span className="bar-fill block h-full rounded-full" style={{ width: `${String(used)}%`, background: look.bar }}/>
-              </span>
-              <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[13px] text-white/70">
-                <span><span className="font-semibold text-white"><Money value={budget.spent_inr}/></span> of <Money value={budget.budget_inr}/></span>
-                <span className={left < 0 ? `font-semibold ${look.text}` : ""}>
-                  {left < 0 ? <><Money value={-left}/> over</> : <><Money value={left}/> left</>}
-                </span>
-              </div>
-              <p className="mt-2 text-[12px] text-white/50">Drafts and rejected bills don't count.</p>
-            </>) : budgetError ? (<p className="text-[13px] text-white/70">Could not load your budget.</p>) : (<Skeleton className="h-[74px] w-full bg-white/10"/>)}
+        {/* Back */}
+        <div className={`${face} flip-back claim-card-back`} aria-hidden={!flipped}>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-[13px] font-medium text-white/70">Where it went</p>
+              <p className="mt-1 text-[20px] font-semibold"><Money value={total}/></p>
+            </div>
+            <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold text-white/85 ring-1 ring-inset ring-white/15">
+              <FlipIcon width={13} height={13}/> Total
+            </span>
+          </div>
+          {slices.length ? (<ul className="mt-4 grid gap-x-10 gap-y-3 lg:grid-cols-2">
+              {slices.map((sl) => {
+                const colour = onNavy(sl.key === "other" ? "#3f5578" : categoryColour(sl.categories[0] ?? ""));
+                const count = expenses.filter((e) => sl.categories.includes(e.category)).length;
+                const share = total ? sl.amount / total : 0;
+                return (<li key={sl.key} className="flex items-center gap-3">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-inset ring-white/10" style={{ color: colour }}>
+                      <CategoryGlyph category={sl.key === "other" ? "misc" : sl.categories[0] ?? "misc"} size={18}/>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-3 text-[13.5px]">
+                        <span className="min-w-0 truncate font-medium">{sl.label}<span className="font-normal text-white/50"> · {count} {count === 1 ? "bill" : "bills"}</span></span>
+                        <span className="shrink-0 font-semibold"><Money value={sl.amount}/></span>
+                      </span>
+                      <span className="mt-1.5 flex items-center gap-2.5">
+                        <span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                          <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${String(Math.max(3, share * 100))}%`, background: colour }}/>
+                        </span>
+                        <span className="w-9 shrink-0 text-right text-[11.5px] font-semibold text-white/70">{Math.round(share * 100)}%</span>
+                      </span>
+                    </span>
+                  </li>);
+            })}
+            </ul>) : (<p className="mt-6 text-[14px] text-white/70">Nothing claimed in {monthLabel(month)} yet.</p>)}
         </div>
       </div>
     </section>);
@@ -205,10 +289,10 @@ function ClaimCard({ month, loading, amount, bills, budget, budgetError }) {
 const CLAIMED = ["draft", "sent_back", "submitted", "approved", "paid"];
 /** The ledger strip under the month's total: where the claimed money stands. */
 const FIGURES = [
-    { label: "Not sent", sub: "drafts", statuses: ["draft", "sent_back"] },
-    { label: "Waiting", sub: "for approval", statuses: ["submitted"] },
-    { label: "Approved", sub: "to be paid", statuses: ["approved"] },
-    { label: "Paid", sub: "reimbursed", statuses: ["paid"] },
+    { label: "Not sent", sub: "drafts", statuses: ["draft", "sent_back"], glyph: "draft", filter: "draft" },
+    { label: "Waiting", sub: "with the founder", statuses: ["submitted"], glyph: "submitted", filter: "submitted" },
+    { label: "Approved", sub: "to be paid", statuses: ["approved"], glyph: "approved", filter: "approved" },
+    { label: "Paid", sub: "reimbursed", statuses: ["paid"], glyph: "paid", filter: "paid" },
 ];
 export default function MyExpensesPage() {
     const user = useUser();
@@ -265,21 +349,28 @@ export default function MyExpensesPage() {
     const picked = slices.find((sl) => sl.key === category) ?? null;
     const pickedIndex = picked ? slices.indexOf(picked) : -1;
     return (<div>
-      <PageHeader title={`Your ${monthLabel(month)} claim`} actions={<MonthPicker value={month} onChange={changeMonth}/>}/>
+      <PageHeader title={`${monthLabel(month)} claim`} actions={<MonthPicker value={month} onChange={changeMonth}/>}/>
 
-      <ClaimCard month={month} loading={loading} amount={claimedAmount} bills={claimed.length} budget={budget} budgetError={Boolean(budgets.error)}/>
+      <ClaimCard month={month} loading={loading} amount={claimedAmount} expenses={claimed} slices={slices} budget={budget} budgetError={Boolean(budgets.error)}/>
 
       {/* The ledger strip runs the full width of the page, edge to edge. */}
-      <StatRow className="-mx-4 mb-10 md:-mx-8 lg:-mx-10">
+      {/* Where the month's bills stand: one tile per stage, then the form's row count. */}
+      <div className="stagger mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {FIGURES.map((f) => {
             const rows = (expenses ?? []).filter((e) => f.statuses.includes(e.status));
             const amount = rows.reduce((sum, e) => sum + Number(e.amount_inr), 0);
-            return (<Stat key={f.label} label={f.label} sub={f.sub} value={loading ? <Skeleton className="h-7 w-24"/> : <Money value={amount}/>} foot={`${String(rows.length)} ${rows.length === 1 ? "bill" : "bills"}`}/>);
+            return (<Link key={f.label} to={`/bills?month=${month}${f.filter ? `&status=${f.filter}` : ""}`} className="press min-w-0 rounded-xl border border-line bg-surface p-4 shadow-card transition-shadow hover:shadow-raised">
+                <StatusLabel status={f.glyph}/>
+                <span className="mt-2.5 block truncate text-[19px] font-medium leading-none">{loading ? <Skeleton className="h-5 w-20"/> : <Money value={amount}/>}</span>
+                <span className="mt-2 block text-[12px] text-muted">{rows.length} {rows.length === 1 ? "bill" : "bills"} · {f.sub}</span>
+              </Link>);
         })}
-        <Stat label="Excel rows" sub="this month" value={loading ? <Skeleton className="h-7 w-16"/> : `${String(summary?.excel_rows ?? 0)} / ${String(summary?.row_limit ?? 16)}`} foot={summary && summary.excel_rows > summary.row_limit
-            ? "Over; bills combined"
-            : `${String(Math.max(0, (summary?.row_limit ?? 16) - (summary?.excel_rows ?? 0)))} left`}/>
-      </StatRow>
+        <div className="col-span-2 min-w-0 rounded-xl border border-line bg-surface p-4 shadow-card sm:col-span-1">
+          <span className="text-[13px] font-semibold text-muted">Excel rows</span>
+          <span className="mt-2.5 block text-[19px] font-medium leading-none tabular">{loading ? <Skeleton className="h-5 w-16"/> : `${String(summary?.excel_rows ?? 0)} / ${String(summary?.row_limit ?? 16)}`}</span>
+          <span className="mt-2 block text-[12px] text-muted">{summary && summary.excel_rows > summary.row_limit ? "Over the form; bills combined" : `${String(Math.max(0, (summary?.row_limit ?? 16) - (summary?.excel_rows ?? 0)))} rows left this month`}</span>
+        </div>
+      </div>
 
       <div className="stagger mb-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <Card>
@@ -319,13 +410,13 @@ export default function MyExpensesPage() {
           </Notice>) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm">
-        <span className="text-muted">
-          {expenses?.length ? `${String(expenses.length)} ${expenses.length === 1 ? "bill" : "bills"} in ${monthLabel(month)}.` : `No bills in ${monthLabel(month)}.`} Every bill, with filters and downloads, is in Bills.
+      <Link to={`/bills?month=${month}`} className="press group flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 shadow-card transition-shadow hover:shadow-raised">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-brand-blue"><ReceiptIcon width={21} height={21}/></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold">{expenses?.length ? `${String(expenses.length)} ${expenses.length === 1 ? "bill" : "bills"} in ${monthLabel(month)}` : `No bills in ${monthLabel(month)}`}</span>
+          <span className="mt-0.5 block text-[13px] text-muted">See each bill, filter them or download your claim</span>
         </span>
-        <ButtonLink to={`/bills?month=${month}`} variant="secondary" size="sm">
-          Open Bills
-        </ButtonLink>
-      </div>
+        <ChevronRightIcon width={20} height={20} className="shrink-0 text-subtle transition-transform group-hover:translate-x-0.5"/>
+      </Link>
     </div>);
 }

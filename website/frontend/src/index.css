@@ -293,3 +293,43 @@ h3 {
   .press { transition: transform 120ms ease-out, background-color 150ms ease-out; }
   .press:active { transform: scale(0.98); }
 }
+
+/* ------------------------------------------------------------------ */
+/* The claim card that turns over                                      */
+/* ------------------------------------------------------------------ */
+.flip { perspective: 1400px; }
+/* Both faces share one grid cell, so the card is as tall as its taller side. No filter or
+   opacity here: either would flatten the 3D layer and show the front through the back. */
+.flip-inner { display: grid; transform-style: preserve-3d; transition: transform 820ms cubic-bezier(0.25, 0.9, 0.25, 1); }
+.flip-inner.is-flipped { transform: rotateY(180deg); }
+.flip-inner:focus-visible { outline: 2px solid var(--color-brand-blue, #2463d9); }
+.flip-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 1px 2px rgb(11 32 73 / 0.12), 0 14px 30px -12px rgb(11 32 73 / 0.45);
+  transition: box-shadow 820ms ease;
+}
+/* The card lifts while it turns: a deeper shadow at the half-way point, then it settles. */
+.flip-inner.is-turning .flip-face { animation: flip-lift 820ms ease; }
+@keyframes flip-lift {
+  50% { box-shadow: 0 2px 4px rgb(11 32 73 / 0.10), 0 34px 60px -18px rgb(11 32 73 / 0.55); }
+}
+.flip-back { transform: rotateY(180deg); }
+/* A thin sheen that sweeps across the face as it comes round. */
+.flip-face::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.10) 50%, transparent 65%);
+  transform: translateX(-120%);
+}
+.flip-inner.is-turning .flip-face::after { animation: flip-sheen 820ms ease; }
+@keyframes flip-sheen { to { transform: translateX(120%); } }
+.claim-card-back {
+  background:
+    radial-gradient(120% 150% at 0% 0%, rgb(76 141 255 / 0.28) 0%, transparent 55%),
+    linear-gradient(200deg, #1a3d78 0%, #0a1c40 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .flip-inner { transition: none; }
+  .flip-inner.is-turning .flip-face, .flip-inner.is-turning .flip-face::after { animation: none; }
+}

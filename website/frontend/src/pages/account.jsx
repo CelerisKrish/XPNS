@@ -5,10 +5,14 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
+import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PasswordInput, PasswordStrength } from "@/components/ui/password";
 import { useToast } from "@/components/ui/toast";
-import { ApiError, api } from "@/lib/api";
+import { ApiError, api, query } from "@/lib/api";
+import { currentMonth, monthLabel } from "@/lib/format";
+import { useApi } from "@/lib/use-api";
 export default function AccountPage() {
     const user = useUser();
     const toast = useToast();
@@ -39,6 +43,22 @@ export default function AccountPage() {
             setBusy(false);
         }
     }
+    const list = useApi(`/expenses${query({ user_id: user.id })}`);
+    const budgets = useApi(`/budgets${query({ month: currentMonth() })}`);
+    const mine = list.data ?? null;
+    const budget = budgets.data?.find((b) => b.user_id === user.id) ?? null;
+    const sum = (statuses) => (mine ?? []).filter((e) => statuses.includes(e.status)).reduce((t, e) => t + Number(e.amount_inr), 0);
+    const facts = [
+        { label: "Role", value: user.role === "admin" ? "Founder" : "Employee" },
+        { label: "Member since", value: user.created_at ? new Date(user.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "–" },
+        { label: `Budget, ${monthLabel(currentMonth()).split(" ")[0]}`, value: budgets.data ? (budget ? <Money value={budget.budget_inr}/> : "Not set") : null },
+        { label: "Paid back to you", value: mine ? <Money value={sum(["paid"])}/> : null },
+    ];
+    const counts = mine ? {
+        total: mine.length,
+        waiting: mine.filter((e) => e.status === "submitted").length,
+        drafts: mine.filter((e) => e.status === "draft" || e.status === "sent_back").length,
+    } : null;
     return (<div className="max-w-3xl">
       <PageHeader title="Account" description="Your details and your password."/>
 
@@ -52,18 +72,14 @@ export default function AccountPage() {
             </p>
           </div>
         </div>
-        <dl className="grid text-sm sm:grid-cols-2">
-          <div className="border-b border-line px-5 py-3.5 sm:border-b-0 sm:border-r">
-            <dt className="text-xs text-muted">Designation</dt>
-            <dd className="mt-0.5 font-medium">{user.designation || "—"}</dd>
-          </div>
-          <div className="px-5 py-3.5">
-            <dt className="text-xs text-muted">Role</dt>
-            <dd className="mt-0.5 font-medium">{user.role === "admin" ? "Founder (approves bills)" : "Employee"}</dd>
-          </div>
+        <dl className="grid grid-cols-2 text-sm sm:grid-cols-4">
+          {facts.map((f, i) => (<div key={f.label} className={`min-w-0 border-line px-5 py-4 ${i % 2 ? "" : "border-r"} ${i < 2 ? "border-b sm:border-b-0" : ""} sm:border-r sm:last:border-r-0`}>
+              <dt className="text-[12px] text-muted">{f.label}</dt>
+              <dd className="mt-1 truncate text-[15px] font-semibold">{f.value ?? <Skeleton className="h-4 w-20"/>}</dd>
+            </div>))}
         </dl>
-        <p className="border-t border-line bg-sunken/40 px-5 py-3 text-xs text-muted">
-          {user.role === "admin" ? "Change details from People." : "To change these, ask the founder."}
+        <p className="border-t border-line bg-sunken/40 px-5 py-3 text-[12.5px] text-muted">
+          {counts ? `${String(counts.total)} ${counts.total === 1 ? "bill" : "bills"} in XPNS · ${String(counts.waiting)} waiting for approval · ${String(counts.drafts)} not sent yet` : "Loading your bills…"}
         </p>
       </Card>
 
