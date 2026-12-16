@@ -1,7 +1,7 @@
 /** Does the claim match its own bill? The same wording as the Excel and the PDF. */
 const LOOK = {
-    match: { word: "Matches", text: "text-[#1e6b45]", box: "border-[#c5dccd] bg-[#eaf2ec] text-[#1e6b45]" },
-    mismatch: { word: "Differs", text: "text-danger", box: "border-[#e8c4bf] bg-[#f8ecea] text-[#d64545]" },
+    match: { word: "Matches", text: "text-success", box: "border-success/30 bg-t-green-bg text-success" },
+    mismatch: { word: "Differs", text: "text-danger", box: "border-danger/30 bg-t-red-bg text-danger" },
     unchecked: { word: "Not checked", text: "text-subtle", box: "border-line bg-sunken/60 text-muted" },
 };
 
@@ -10,7 +10,7 @@ export function BillCheckWord({ check }) {
     if (!check)
         return <span className="text-subtle">—</span>;
     const look = LOOK[check.state] ?? LOOK.unchecked;
-    return (<span title={check.text} className={`whitespace-nowrap text-[12.5px] font-semibold ${look.text}`}>
+    return (<span title={check.text} className={`whitespace-nowrap text-[13px] font-semibold ${look.text}`}>
       {look.word}
     </span>);
 }

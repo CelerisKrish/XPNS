@@ -128,7 +128,7 @@ export function ReceiptPreview({ src, mime }) {
             {isPdf ? "PDF" : "Photo"}
           </span>
         </span>
-        <FileLink src={src} name={isPdf ? "XPNS-bill.pdf" : "XPNS-bill.jpg"} className="inline-flex items-center gap-1 text-[12.5px] font-medium text-muted transition-colors hover:text-accent">
+        <FileLink src={src} name={isPdf ? "XPNS-bill.pdf" : "XPNS-bill.jpg"} className="inline-flex items-center gap-1 text-[13px] font-medium text-muted transition-colors hover:text-accent">
           Open full size
           <ArrowRightIcon width={13} height={13}/>
         </FileLink>

@@ -26,7 +26,7 @@ export function PageHeader({ title, description, actions, eyebrow, }) {
       <div className="min-w-0">
         {eyebrow ? <p className="mb-1.5 text-[12px] font-semibold text-muted">{eyebrow}</p> : null}
         <h1 className={`${repeated ? "max-md:sr-only " : ""}text-[24px] font-semibold leading-[1.2] tracking-[-0.015em] md:text-[28px]`}>{title}</h1>
-        {description ? <p className={`${repeated ? "" : "mt-1.5 "}max-w-2xl md:mt-2 text-[13.5px] leading-relaxed text-muted md:text-[14px]`}>{description}</p> : null}
+        {description ? <p className={`${repeated ? "" : "mt-1.5 "}max-w-2xl md:mt-2 text-[14px] leading-relaxed text-muted md:text-[14px]`}>{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>);
@@ -134,10 +134,10 @@ export function Tabs({ value, onChange, items, label, }) {
       <nav className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]" aria-label={label}>
         {items.map((t) => {
             const active = t.value === value;
-            return (<button key={t.value} type="button" aria-pressed={active} onClick={() => { onChange(t.value); }} className={`relative flex shrink-0 items-center gap-2 px-3 pb-3 pt-2 text-[13.5px] transition-colors ${active ? "font-semibold text-foreground" : "text-muted hover:text-foreground"}`}>
+            return (<button key={t.value} type="button" aria-pressed={active} onClick={() => { onChange(t.value); }} className={`relative flex shrink-0 items-center gap-2 px-3 pb-3 pt-2 text-[14px] transition-colors ${active ? "font-semibold text-foreground" : "text-muted hover:text-foreground"}`}>
               {active ? <span aria-hidden="true" className="bg-brand-blue absolute inset-x-2 bottom-0 h-[3px]"/> : null}
               {t.label}
-              {t.count === undefined ? null : (<span className={`min-w-5 rounded px-1.5 py-px text-center text-[11.5px] tabular ${active ? "bg-accent text-white" : "bg-sunken text-muted"}`}>
+              {t.count === undefined ? null : (<span className={`min-w-5 rounded px-1.5 py-px text-center text-[12px] tabular ${active ? "bg-accent text-on-accent" : "bg-sunken text-muted"}`}>
                   {t.count ?? "–"}
                 </span>)}
             </button>);
@@ -170,7 +170,7 @@ export function FormSection({ title, description, children }) {
     return (<div className="border-b border-line px-5 py-5">
       <div className="mb-4">
         <h3 className="text-[14px] font-semibold">{title}</h3>
-        {description ? <p className="mt-0.5 text-[12.5px] text-muted">{description}</p> : null}
+        {description ? <p className="mt-0.5 text-[13px] text-muted">{description}</p> : null}
       </div>
       {children}
     </div>);

@@ -44,6 +44,90 @@
   --shadow-raised: 0 2px 4px rgb(17 18 22 / 0.06), 0 8px 20px -6px rgb(17 18 22 / 0.12);
   --shadow-overlay: 0 0 0 1px rgb(22 25 31 / 0.08), 0 8px 24px -8px rgb(22 25 31 / 0.18);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Status tones: text colour and its soft background, for labels, alerts and timelines. */
+  --t-amber: #a35c00;
+  --t-amber-bg: #fff4e0;
+  --t-orange: #c2410c;
+  --t-orange-bg: #fdf0e6;
+  --t-cyan: #0a7fb0;
+  --t-cyan-bg: #e3f4fb;
+  --t-green: #15803d;
+  --t-green-bg: #e7f6ec;
+  --t-red-bg: #fdecec;
+  --cat-warm: #b25e1f;
+  --cat-teal: #0e8a7c;
+  --cat-slate: #6b6e78;
+  /* Chart series, in order: ink, Celeris magenta, cyan, violet, grey. */
+  --chart-1: #15161b;
+  --chart-2: #d1166f;
+  --chart-3: #0a7fb0;
+  --chart-4: #8048a8;
+  --chart-5: #b8bac2;
+  /* The month's claim card, text on the main button, and the dimmed backdrop behind dialogs. */
+  --card-ink: #1c1d23;
+  --on-accent: #ffffff;
+  --scrim: rgb(12 13 16 / 0.5);
+  color-scheme: light;
+}
+
+/*
+ * Dark: warm charcoal, never pure black, with off-white text rather than bright white, so long
+ * sessions are easy on the eyes. Contrast stays at reading level (AA) for text, and every colour
+ * keeps its meaning from the light theme. The main button flips to light on dark.
+ */
+html[data-theme="dark"] {
+  --background: #141519;
+  --surface: #1b1c21;
+  --surface-sunken: #23242a;
+  --foreground: #e4e4e8;
+  --muted: #a4a6af;
+  --subtle: #8f929b;
+  --line: #2c2d34;
+  --line-strong: #3a3b43;
+  --accent: #e4e4e8;
+  --accent-strong: #f4f4f6;
+  --accent-soft: rgb(240 86 156 / 0.14);
+  --brand-blue: #f0569c;
+  --signal: #ff7fb9;
+  --danger: #ef6b6b;
+  --warning: #e3a440;
+  --success: #4cc485;
+  --nav: #101114;
+  --nav-2: #0b0c0e;
+  --brand-ink: #e4e4e8;
+  --brand-paper: #1b1c21;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.03);
+  --shadow-raised: 0 2px 4px rgb(0 0 0 / 0.35), 0 8px 20px -6px rgb(0 0 0 / 0.5);
+  --shadow-overlay: 0 0 0 1px rgb(255 255 255 / 0.08), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+  --t-amber: #e6a547;
+  --t-amber-bg: rgb(230 165 71 / 0.13);
+  --t-orange: #f08a5d;
+  --t-orange-bg: rgb(240 138 93 / 0.13);
+  --t-cyan: #4fbfe8;
+  --t-cyan-bg: rgb(79 191 232 / 0.13);
+  --t-green: #5cc98a;
+  --t-green-bg: rgb(92 201 138 / 0.13);
+  --t-red-bg: rgb(239 107 107 / 0.13);
+  --cat-warm: #e39a5f;
+  --cat-teal: #4cc3b3;
+  --cat-slate: #9da0aa;
+  --chart-1: #e4e4e8;
+  --chart-2: #f0569c;
+  --chart-3: #4fbfe8;
+  --chart-4: #b38be3;
+  --chart-5: #6b6e78;
+  --card-ink: #22232a;
+  --on-accent: #141519;
+  --scrim: rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+/* Switching theme cross-fades every colour over a third of a second instead of flashing. */
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition: background-color 380ms ease, color 380ms ease, border-color 380ms ease, fill 380ms ease, stroke 380ms ease, box-shadow 380ms ease !important;
 }
 
 @theme inline {
@@ -68,6 +152,16 @@
   --color-ink-2: var(--brand-ink-2);
   --color-ink: var(--brand-ink);
   --color-paper: var(--brand-paper);
+  --color-t-amber: var(--t-amber);
+  --color-t-amber-bg: var(--t-amber-bg);
+  --color-t-orange: var(--t-orange);
+  --color-t-orange-bg: var(--t-orange-bg);
+  --color-t-cyan: var(--t-cyan);
+  --color-t-cyan-bg: var(--t-cyan-bg);
+  --color-t-green: var(--t-green);
+  --color-t-green-bg: var(--t-green-bg);
+  --color-t-red-bg: var(--t-red-bg);
+  --color-on-accent: var(--on-accent);
   --shadow-card: var(--shadow-card);
   --shadow-raised: var(--shadow-raised);
   --shadow-overlay: var(--shadow-overlay);
@@ -210,14 +304,14 @@ h3 {
 
 /* The main action: solid navy, a shade darker under the pointer. */
 .btn-primary {
-  color: #fff;
+  color: var(--on-accent);
   background-color: var(--accent);
 }
 .btn-primary:hover {
   background-color: var(--accent-strong);
 }
 .btn-primary:disabled {
-  background-color: rgb(17 18 22 / 0.45);
+  background-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 /* The torn edge of a paper bill. */
@@ -251,10 +345,10 @@ h3 {
 }
 
 /* ------------------------------------------------------------------ */
-/* The month's claim: a navy card, lit from the top right             */
+/* The month's claim: an ink card with the Celeris stroke             */
 /* ------------------------------------------------------------------ */
 .claim-card {
-  background-color: #15161b;
+  background-color: var(--card-ink);
   box-shadow: 0 1px 2px rgb(17 18 22 / 0.2), 0 16px 32px -16px rgb(17 18 22 / 0.5);
 }
 /* The Celeris stroke, from the logo: one thin line along the top of the card. */
@@ -320,4 +414,22 @@ body::before {
   content: ""; position: fixed; inset: 0 0 auto; z-index: 60; pointer-events: none;
   height: env(safe-area-inset-top, 0px);
   background: var(--background);
+}
+
+/* In dark, the claim card sits a step above the page with a hairline edge instead of a shadow. */
+html[data-theme="dark"] .claim-card {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 12px 28px -14px rgb(0 0 0 / 0.7);
+}
+
+/* The splash: the Celeris stroke runs along a hairline track while XPNS starts. */
+.splash-run { background: linear-gradient(90deg, #e82088, #8048a8 50%, #00b0e8); transform: translateX(-100%); }
+@media (prefers-reduced-motion: no-preference) {
+  .splash-run { animation: xpns-splash 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-run { transform: none; width: 100%; }
+}
+@keyframes xpns-splash {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(200%); }
 }

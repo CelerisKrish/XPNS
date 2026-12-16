@@ -39,13 +39,13 @@ function CheckArt() {
         ["Amount", "₹357.00"],
     ];
     return (<Panel>
-      {rows.map(([k, v]) => (<div key={k} className="flex items-center justify-between gap-3 border-b border-line px-1 py-2 text-[12.5px]">
+      {rows.map(([k, v]) => (<div key={k} className="flex items-center justify-between gap-3 border-b border-line px-1 py-2 text-[13px]">
           <span className="text-subtle">{k}</span>
           <span className="font-medium tabular">{v}</span>
         </div>))}
-      <div className="flex items-center justify-between gap-3 px-1 py-2 text-[12.5px]">
+      <div className="flex items-center justify-between gap-3 px-1 py-2 text-[13px]">
         <span className="text-subtle">Category</span>
-        <span className="flex items-center gap-1.5 font-medium" style={{ color: "#b25e1f" }}><CategoryGlyph category="travel_meals" size={14}/><span className="text-foreground">Travel meals</span></span>
+        <span className="flex items-center gap-1.5 font-medium" style={{ color: "var(--cat-warm)" }}><CategoryGlyph category="travel_meals" size={14}/><span className="text-foreground">Travel meals</span></span>
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <span className="flex h-8 items-center justify-center rounded-lg border border-line text-[12px] font-semibold">Save draft</span>
@@ -82,7 +82,7 @@ function SentBackArt() {
         </div>
         <span className="text-[13px] font-semibold tabular">₹2,688.00</span>
       </div>
-      <div className="mt-3 rounded-lg bg-[#fdf0e6] px-3 py-2 text-[12px] leading-snug text-[#7c2d12]">
+      <div className="mt-3 rounded-lg bg-t-orange-bg px-3 py-2 text-[12px] leading-snug text-t-orange">
         <span className="font-semibold">Founder:</span> Please add the GST invoice, not the card slip.
       </div>
     </Panel>);
@@ -90,14 +90,14 @@ function SentBackArt() {
 
 function AlertArt() {
     const notes = [
-        { Icon: WalletIcon, tile: "bg-[#e7f6ec] text-[#15803d]", title: "Bill paid", body: "Hotel Sai Palace · ₹2,688.00", time: "2 min ago" },
-        { Icon: CheckCircleIcon, tile: "bg-[#e3f4fb] text-[#0a7fb0]", title: "Bill approved", body: "Demo Cabs · ₹450.00", time: "1 h ago" },
+        { Icon: WalletIcon, tile: "bg-t-green-bg text-t-green", title: "Bill paid", body: "Hotel Sai Palace · ₹2,688.00", time: "2 min ago" },
+        { Icon: CheckCircleIcon, tile: "bg-t-cyan-bg text-t-cyan", title: "Bill approved", body: "Demo Cabs · ₹450.00", time: "1 h ago" },
     ];
     return (<Panel className="p-1.5">
       {notes.map(({ Icon, tile, title, body, time }) => (<div key={title} className="flex items-start gap-3 rounded-lg px-2.5 py-2.5">
           <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${tile}`}><Icon width={16} height={16}/></span>
           <span className="min-w-0 flex-1">
-            <span className="flex justify-between gap-2 text-[12.5px] font-semibold">{title}<span className="font-normal text-subtle">{time}</span></span>
+            <span className="flex justify-between gap-2 text-[13px] font-semibold">{title}<span className="font-normal text-subtle">{time}</span></span>
             <span className="block truncate text-[12px] text-muted">{body}</span>
           </span>
         </div>))}
@@ -106,9 +106,9 @@ function AlertArt() {
 
 function MonthArt() {
     return (<div className="claim-card relative w-full max-w-[280px] overflow-hidden rounded-xl p-4 text-white">
-      <p className="text-[11.5px] text-white/60">Claimed in December 2026</p>
+      <p className="text-[12px] text-white/60">Claimed in December 2026</p>
       <p className="mt-2 text-[26px] font-medium leading-none tabular">₹3,140.00</p>
-      <div className="mt-4 flex justify-between text-[11.5px]"><span className="text-white/60">Budget ₹5,000.00</span><span className="font-semibold">63% used</span></div>
+      <div className="mt-4 flex justify-between text-[12px]"><span className="text-white/60">Budget ₹5,000.00</span><span className="font-semibold">63% used</span></div>
       <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/15"><span className="bar-fill block h-full w-[63%] rounded-full bg-white"/></span>
     </div>);
 }
@@ -123,8 +123,8 @@ function DownloadArt() {
       {files.map(({ Icon, label, ext, note }) => (<div key={label} className="flex items-center gap-3 rounded-lg px-2.5 py-2">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-muted"><Icon width={16} height={16}/></span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[12.5px] font-semibold">{label}</span>
-            <span className="block truncate text-[11.5px] text-muted">{note}</span>
+            <span className="block text-[13px] font-semibold">{label}</span>
+            <span className="block truncate text-[12px] text-muted">{note}</span>
           </span>
           <span className="font-mono text-[11px] text-subtle">{ext}</span>
         </div>))}
@@ -158,11 +158,11 @@ function WaitingArt() {
       {bills.map(([category, shop, who, amount]) => (<div key={shop} className="flex items-center gap-3 rounded-lg px-2.5 py-2.5">
           <CategoryTile category={category} size={34}/>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[12.5px] font-semibold">{shop}</span>
-            <span className="block text-[11.5px] text-muted">{who}</span>
+            <span className="block truncate text-[13px] font-semibold">{shop}</span>
+            <span className="block text-[12px] text-muted">{who}</span>
           </span>
           <span className="text-right">
-            <span className="block text-[12.5px] font-semibold tabular">{amount}</span>
+            <span className="block text-[13px] font-semibold tabular">{amount}</span>
             <StatusLabel status="submitted" small/>
           </span>
         </div>))}
@@ -172,7 +172,7 @@ function WaitingArt() {
 function PaidArt() {
     return (<Panel className="p-4">
       <p className="text-[12px] text-subtle">Payment reference (UTR)</p>
-      <p className="mt-1 rounded-lg border border-line px-3 py-2 font-mono text-[12.5px]">UTR 4021 7781 0093</p>
+      <p className="mt-1 rounded-lg border border-line px-3 py-2 font-mono text-[13px]">UTR 4021 7781 0093</p>
       <div className="mt-3 flex items-center justify-between">
         <StatusLabel status="paid"/>
         <span className="text-[12px] text-muted">Asha is told at once</span>
@@ -187,7 +187,7 @@ function PeopleArt() {
     ];
     return (<Panel className="p-4">
       {people.map(([name, pct, colour]) => (<div key={name} className="py-1.5">
-          <div className="flex justify-between text-[12.5px]"><span className="font-medium">{name}</span><span className="tabular text-muted">{pct}%</span></div>
+          <div className="flex justify-between text-[13px]"><span className="font-medium">{name}</span><span className="tabular text-muted">{pct}%</span></div>
           <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-sunken"><span className="bar-fill block h-full rounded-full" style={{ width: `${String(pct)}%`, background: colour }}/></span>
         </div>))}
       <div className="mt-2 flex items-center gap-2 text-[12px] font-semibold text-brand-blue"><UsersIcon width={15} height={15}/> Add a person</div>
@@ -244,8 +244,8 @@ export default function GuidePage() {
       <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <ol className="hidden space-y-1 lg:block" aria-label="Steps">
           {steps.map((s, i) => (<li key={s.title}>
-              <button type="button" onClick={() => { go(i); }} aria-current={i === at ? "step" : undefined} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors ${i === at ? "bg-accent-soft font-semibold text-brand-blue" : "text-muted hover:bg-sunken hover:text-foreground"}`}>
-                <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[11.5px] tabular ${i < at ? "bg-brand-blue text-white" : i === at ? "border border-brand-blue" : "border border-line-strong"}`}>{i + 1}</span>
+              <button type="button" onClick={() => { go(i); }} aria-current={i === at ? "step" : undefined} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[14px] transition-colors ${i === at ? "bg-accent-soft font-semibold text-brand-blue" : "text-muted hover:bg-sunken hover:text-foreground"}`}>
+                <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] tabular ${i < at ? "bg-brand-blue text-white" : i === at ? "border border-brand-blue" : "border border-line-strong"}`}>{i + 1}</span>
                 {s.title}
               </button>
             </li>))}
@@ -266,15 +266,15 @@ export default function GuidePage() {
           </div>
           {/* Every step sits in the same grid cell and only the current one shows, so the card
               is always as tall as its tallest step and the buttons below never move. */}
-          <div className="grid">
-            {steps.map((st, i) => (<div key={st.title} aria-hidden={i !== at} className={`[grid-area:1/1] ${i === at ? "guide-in" : "invisible"}`}>
-                <div className="mx-5 mt-5 flex h-[236px] items-center justify-center overflow-hidden rounded-xl bg-[linear-gradient(180deg,#f6f6f8,#ececf0)] px-5">
+          <div className="grid grid-cols-[minmax(0,1fr)]">
+            {steps.map((st, i) => (<div key={st.title} aria-hidden={i !== at} className={`min-w-0 [grid-area:1/1] ${i === at ? "guide-in" : "invisible"}`}>
+                <div className="mx-5 mt-5 flex h-[236px] items-center justify-center overflow-hidden rounded-xl bg-sunken px-5">
                   {st.art}
                 </div>
                 <div className="px-5 pt-5 md:px-6">
-                  <p className="text-[12.5px] font-semibold text-brand-blue">Step {i + 1} of {steps.length}</p>
-                  <h2 className="mt-1 text-[21px] font-semibold tracking-[-0.01em]">{st.title}</h2>
-                  <p className="mt-2 text-[14.5px] leading-relaxed text-foreground/85">{st.text}</p>
+                  <p className="text-[13px] font-semibold text-brand-blue">Step {i + 1} of {steps.length}</p>
+                  <h2 className="mt-1 text-[20px] font-semibold tracking-[-0.01em]">{st.title}</h2>
+                  <p className="mt-2 text-[15px] leading-relaxed text-foreground/85">{st.text}</p>
                   <p className="mt-3 rounded-lg bg-sunken/70 px-3.5 py-2.5 text-[13px] leading-relaxed text-muted">{st.tip}</p>
                 </div>
               </div>))}

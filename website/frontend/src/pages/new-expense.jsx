@@ -58,7 +58,7 @@ function FlowSteps({ step }) {
     return (<ol className="flex items-center gap-2 text-[13px]" aria-label="Progress">
       {FLOW.map((f, i) => (<li key={f.key} className="flex items-center gap-2" aria-current={i === at ? "step" : undefined}>
           {i > 0 ? <span aria-hidden="true" className={`h-px w-5 ${i <= at ? "bg-accent" : "bg-line-strong"}`}/> : null}
-          <span className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular transition-colors ${i < at ? "bg-accent text-white" : i === at ? "bg-signal/15 text-accent ring-1 ring-signal/60" : "border border-line-strong text-subtle"}`}>
+          <span className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular transition-colors ${i < at ? "bg-accent text-on-accent" : i === at ? "bg-signal/15 text-accent ring-1 ring-signal/60" : "border border-line-strong text-subtle"}`}>
             {i < at ? "✓" : i + 1}
           </span>
           <span className={i === at ? "font-medium" : "text-muted"}>{f.label}</span>
@@ -326,7 +326,7 @@ export default function NewExpensePage() {
                 <span className="h-[3px] w-3/5 rounded bg-ink/15"/>
                 <span className="mt-2 h-[3px] w-full rounded bg-accent/60"/>
               </div>
-              <span className="absolute -bottom-1 -right-1 flex size-8 items-center justify-center rounded-full bg-accent text-white shadow-raised ring-4 ring-surface">
+              <span className="absolute -bottom-1 -right-1 flex size-8 items-center justify-center rounded-full bg-accent text-on-accent shadow-raised ring-4 ring-surface">
                 <UploadIcon width={15} height={15}/>
               </span>
             </div>

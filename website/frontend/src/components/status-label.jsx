@@ -5,11 +5,11 @@ import { STATUS_LABEL } from "@/lib/format";
  */
 const TONE = {
     draft: "text-muted",
-    submitted: "text-[#a35c00]",
-    sent_back: "text-[#c2410c]",
-    approved: "text-[#0a7fb0]",
+    submitted: "text-t-amber",
+    sent_back: "text-t-orange",
+    approved: "text-t-cyan",
     rejected: "text-danger",
-    paid: "text-[#15803d]",
+    paid: "text-t-green",
 };
 /** Empty (draft), half (waiting), full (approved), full with a tick (paid); a cross or a turn-back arrow. */
 function Progress({ status, size }) {

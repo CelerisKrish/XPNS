@@ -10,7 +10,7 @@ import { CATEGORY_LABEL, formatDate, formatMoney } from "@/lib/format";
 
 
 function Category({ value }) {
-    return (<span className="inline-flex max-w-full items-center gap-2 whitespace-nowrap rounded-md bg-sunken/80 px-2 py-1 text-[12.5px] font-medium text-foreground/85 ring-1 ring-inset ring-line">
+    return (<span className="inline-flex max-w-full items-center gap-2 whitespace-nowrap rounded-md bg-sunken/80 px-2 py-1 text-[13px] font-medium text-foreground/85 ring-1 ring-inset ring-line">
       <CategoryGlyph category={value} size={14} className="shrink-0" style={{ color: categoryColour(value) }}/>
       <span className="truncate">{CATEGORY_LABEL[value]}</span>
     </span>);
@@ -97,7 +97,7 @@ export function ExpenseTable({ expenses: all, showOwner = false, showCheck = fal
                   </span>
                 </span>
                 <span className="mt-1 flex items-center justify-between gap-3">
-                  <span className="min-w-0 truncate text-[12.5px] text-muted">
+                  <span className="min-w-0 truncate text-[13px] text-muted">
                     {showOwner ? `${e.owner_name} · ` : ""}{formatDate(e.bill_date)} · {CATEGORY_LABEL[e.category]}
                   </span>
                   <StatusLabel status={e.status} small/>
@@ -132,7 +132,7 @@ export function ExpenseTable({ expenses: all, showOwner = false, showCheck = fal
             </tr>
           </thead>
           <tbody>
-            {expenses.map((e) => (<tr key={e.id} className="group relative border-b border-line transition-colors duration-200 last:border-0 hover:bg-[#f0f0f3]">
+            {expenses.map((e) => (<tr key={e.id} className="group relative border-b border-line transition-colors duration-200 last:border-0 hover:bg-sunken/60">
                 <td className="relative whitespace-nowrap py-4 pl-5 pr-4 text-muted tabular">
                   {formatDate(e.bill_date)}
                 </td>

@@ -12,20 +12,20 @@ const UPDATED = "16 December 2026";
 function Section({ title, children }) {
     return (<section className="border-t border-line pt-6">
       <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
-      <div className="mt-3 space-y-3 text-[14.5px] leading-relaxed text-foreground/85 [&_li]:pl-1 [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5">{children}</div>
+      <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-foreground/85 [&_li]:pl-1 [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5">{children}</div>
     </section>);
 }
 
 function LegalLayout({ title, intro, children }) {
     const { pathname } = useLocation();
-    const tab = (to, label) => (<Link to={to} replace aria-current={pathname === to ? "page" : undefined} className={`rounded-lg px-3 py-1.5 text-[13.5px] font-semibold transition-colors ${pathname === to ? "bg-accent-soft text-brand-blue" : "text-muted hover:text-foreground"}`}>
+    const tab = (to, label) => (<Link to={to} replace aria-current={pathname === to ? "page" : undefined} className={`rounded-lg px-3 py-1.5 text-[14px] font-semibold transition-colors ${pathname === to ? "bg-accent-soft text-brand-blue" : "text-muted hover:text-foreground"}`}>
         {label}
       </Link>);
     return (<div className="min-h-screen bg-background">
       <header className="nav-surface">
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-5">
           <Link to="/" aria-label="Open XPNS"><Logo onDark/></Link>
-          <Link to="/" className="text-[13.5px] font-medium text-white/80 hover:text-white">Open XPNS</Link>
+          <Link to="/" className="text-[14px] font-medium text-white/80 hover:text-white">Open XPNS</Link>
         </div>
       </header>
       <main className="page-enter mx-auto max-w-3xl px-5 pb-16 pt-8">
@@ -37,7 +37,7 @@ function LegalLayout({ title, intro, children }) {
         <p className="mt-1 text-[13px] text-subtle">Last updated {UPDATED}</p>
         <p className="mt-4 text-[15px] leading-relaxed text-foreground/85">{intro}</p>
         <div className="mt-8 space-y-8">{children}</div>
-        <p className="mt-10 rounded-xl border border-line bg-surface px-5 py-4 text-[13.5px] leading-relaxed text-muted">
+        <p className="mt-10 rounded-xl border border-line bg-surface px-5 py-4 text-[14px] leading-relaxed text-muted">
           Questions about these terms or your data: ask a founder of Celeris Venture Systems. Where Celeris's own employment terms or
           expense policy say something different, they apply.
         </p>

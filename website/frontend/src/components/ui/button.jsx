@@ -8,7 +8,7 @@ const styles = {
 const sizes = {
     sm: "h-8 rounded-lg px-3 text-[13px]",
     md: "h-10 rounded-lg px-4 text-sm",
-    lg: "h-11 rounded-lg px-5 text-[14.5px]",
+    lg: "h-11 rounded-lg px-5 text-[15px]",
 };
 const BASE = "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 export function Button({ variant = "primary", size = "md", busy = false, className = "", children, disabled, ...rest }) {

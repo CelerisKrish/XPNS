@@ -6,22 +6,22 @@ import { CommandMenu, isTyping } from "./command-menu";
 import { NotificationBell } from "./notifications";
 import { TopBarTitle } from "./page-title";
 import { Avatar } from "./ui/avatar";
-import { Kbd } from "./ui/button";
+
+import { ThemeSwitch } from "./theme-switch";
 import { SignOutDialog } from "./sign-out-dialog";
 import { ChartIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, BellIcon, HomeIcon, InboxIcon, KeyIcon, PieIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
 import { useLiveSync } from "@/lib/live-sync";
 import { useApi } from "@/lib/use-api";
 import { loginUrl } from "@/lib/next";
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
 function NavLink({ item, onNavigate, replace = false }) {
     const Icon = item.icon;
-    return (<Link to={item.href} replace={replace} onClick={onNavigate} aria-current={item.active ? "page" : undefined} className={`group relative mx-3 flex h-11 items-center gap-3.5 rounded-lg px-3.5 text-[14.5px] ${item.active
+    return (<Link to={item.href} replace={replace} onClick={onNavigate} aria-current={item.active ? "page" : undefined} className={`group relative mx-3 flex h-11 items-center gap-3.5 rounded-lg px-3.5 text-[15px] ${item.active
             ? "bg-white/[0.08] font-semibold text-white"
             : "font-medium text-white/70 hover:bg-white/[0.05] hover:text-white"}`}>
       {item.active ? (<span className="absolute -left-3 inset-y-1.5 w-[3px] bg-signal" aria-hidden="true"/>) : null}
       <Icon width={19} height={19} className={item.active ? "text-signal" : "text-white/60 group-hover:text-white/85"}/>
       <span className="flex-1">{item.label}</span>
-      {item.count ? (<span className="min-w-6 rounded bg-signal/15 px-2 py-0.5 text-center text-[11.5px] font-semibold text-signal tabular" aria-label={`${String(item.count)} waiting`}>
+      {item.count ? (<span className="min-w-6 rounded bg-signal/15 px-2 py-0.5 text-center text-[12px] font-semibold text-signal tabular" aria-label={`${String(item.count)} waiting`}>
           {item.count}
         </span>) : null}
     </Link>);
@@ -66,7 +66,7 @@ function AccountMenu() {
         <Avatar name={user.full_name} size={36} solid/>
         <span className="hidden min-w-0 lg:block">
           <span className="block max-w-40 truncate font-display text-[14px] font-semibold leading-tight">{user.full_name}</span>
-          <span className="block max-w-40 truncate text-[12.5px] leading-tight text-muted">
+          <span className="block max-w-40 truncate text-[13px] leading-tight text-muted">
             {user.role === "admin" ? "Founder" : "Employee"}
           </span>
         </span>
@@ -92,6 +92,7 @@ function AccountMenu() {
             </Link>
           </div>
           <div className="my-1.5 border-t border-line"/>
+          <ThemeSwitch className="mx-1.5 mb-1.5"/>
           <button role="menuitem" type="button" onClick={() => { setOpen(false); setAsking(true); }} className={item}>
             <LogoutIcon className="text-subtle"/>
             Sign out
@@ -156,7 +157,7 @@ function TopTitle({ pathname, isAdmin, arrows }) {
         </div>) : null}
       <div className="min-w-0">
         <p className="truncate font-display text-[17px] font-semibold leading-tight">{title}</p>
-        {back ? <p className="truncate text-[12.5px] leading-tight text-muted">{back.label}</p> : null}
+        {back ? <p className="truncate text-[13px] leading-tight text-muted">{back.label}</p> : null}
       </div>
     </div>);
 }
@@ -206,14 +207,10 @@ export function AppShell({ children }) {
                 event.preventDefault();
                 setPaletteOpen((open) => !open);
             }
-            else if (event.key.toLowerCase() === "n" && !event.metaKey && !event.ctrlKey && !event.altKey && !isTyping(event.target)) {
-                event.preventDefault();
-                void navigate("/expenses/new");
-            }
         };
         window.addEventListener("keydown", onKey);
         return () => { window.removeEventListener("keydown", onKey); };
-    }, [navigate]);
+    }, []);
     // On a phone the floating "Add a bill" button rides up with the keyboard and covers the
     // field being typed in, so it steps aside while a text field has focus.
     const [typing, setTyping] = useState(false);
@@ -261,7 +258,7 @@ export function AppShell({ children }) {
         <a href="https://celerisventures.ai" target="_blank" rel="noreferrer" title="Celeris Venture Systems" className="group flex items-center gap-3 border-t border-white/[0.08] px-6 py-[18px] transition-colors hover:bg-white/[0.03]">
           <img src="/celeris-logo-white.png" alt="Celeris Venture Systems" width={52} height={20} className="h-5 w-auto opacity-90 transition-opacity group-hover:opacity-100"/>
           <span aria-hidden="true" className="h-4 w-px bg-white/15"/>
-          <span className="font-display text-[12.5px] font-semibold tracking-[-0.005em] text-white/70 transition-colors group-hover:text-white">Velocity is Value.</span>
+          <span className="font-display text-[13px] font-semibold tracking-[-0.005em] text-white/70 transition-colors group-hover:text-white">Velocity is Value.</span>
         </a>
       </aside>
 
@@ -276,10 +273,6 @@ export function AppShell({ children }) {
             <button type="button" onClick={() => { setPaletteOpen(true); }} className="hidden h-10 w-60 items-center gap-2.5 rounded-lg border border-line-strong/80 bg-surface px-3 text-sm text-subtle shadow-card transition-colors hover:border-line-strong hover:text-muted lg:flex">
               <SearchIcon width={16} height={16}/>
               <span className="flex-1 text-left">Search bills</span>
-              <span className="flex gap-0.5">
-                <Kbd>{isMac ? "⌘" : "Ctrl"}</Kbd>
-                <Kbd>K</Kbd>
-              </span>
             </button>
             <button type="button" aria-label="Search" onClick={() => { setPaletteOpen(true); }} className="flex size-10 items-center justify-center rounded-lg text-muted hover:bg-sunken hover:text-foreground lg:hidden">
               <SearchIcon />
@@ -297,7 +290,7 @@ export function AppShell({ children }) {
           </div>
         </header>
 
-        <Drawer open={menuOpen} onClose={closeMenu} onNavigate={close}>
+        <Drawer open={menuOpen} onClose={closeMenu}>
           <nav className="flex flex-col gap-6 py-5" aria-label="Main">
             <NavGroup title="Main" items={main} onNavigate={close} replace/>
             {isAdmin ? <NavGroup title="Founder" items={founder} onNavigate={close} replace/> : null}
@@ -348,8 +341,8 @@ function PhoneTopBar({ pathname, isAdmin, arrows, menuOpen, onMenu, onSearch }) 
             <ChevronLeftIcon width={24} height={24}/>
           </button>) : null}
         {home && user ? (<div className="min-w-0 flex-1 px-1.5 leading-tight">
-            <p className="truncate text-[13.5px] text-muted">{greeting()},</p>
-            <p className="truncate font-display text-[23px] font-semibold leading-[1.15] tracking-[-0.02em]">{user.full_name.split(" ")[0]}</p>
+            <p className="truncate text-[14px] text-muted">{greeting()},</p>
+            <p className="truncate font-display text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">{user.full_name.split(" ")[0]}</p>
           </div>) : (<p className="min-w-0 flex-1 truncate px-1 font-display text-[20px] font-semibold tracking-[-0.02em]">{title}</p>)}
         {arrows.canForward ? (<button type="button" onClick={arrows.forward} aria-label="Forward" className={iconButton}>
             <ChevronRightIcon width={24} height={24}/>
@@ -366,11 +359,10 @@ function PhoneTopBar({ pathname, isAdmin, arrows, menuOpen, onMenu, onSearch }) 
  * top. Closes on a tap outside, a swipe to the left, or Android's Back button.
  */
 /**
- * onClose steps back out of the menu's history step (Back, a tap outside, a swipe). A link in the
- * menu instead replaces that step with its page and calls onNavigate: stepping back as well would
- * undo the link and land on the page the menu was opened from.
+ * onClose steps back out of the menu's history step (Back, a tap outside, a swipe). Links in the
+ * menu replace that step with their page instead (NavGroup with replace), so Back still works.
  */
-function Drawer({ open, onClose, onNavigate, children }) {
+function Drawer({ open, onClose, children }) {
     const { user } = useAuth();
     const [asking, setAsking] = useState(false);
     const [drag, setDrag] = useState(0);
@@ -404,9 +396,9 @@ function Drawer({ open, onClose, onNavigate, children }) {
         startX.current = null;
         setDrag(0);
     };
-    const row = "mx-3 flex h-11 items-center gap-3.5 rounded-lg px-3.5 text-[14.5px] font-medium text-white/75 active:bg-white/[0.08]";
+    const row = "mx-3 flex h-11 items-center gap-3.5 rounded-lg px-3.5 text-[15px] font-medium text-white/75 active:bg-white/[0.08]";
     return (<div className={`fixed inset-0 z-40 md:hidden ${open ? "" : "pointer-events-none"}`} aria-hidden={!open}>
-      <div onClick={onClose} className={`absolute inset-0 bg-[#0c0d10]/55 transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0"}`}/>
+      <div onClick={onClose} className={`absolute inset-0 bg-[var(--scrim)] transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0"}`}/>
       <aside role="dialog" aria-modal="true" aria-label="Menu" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} style={drag ? { transform: `translateX(${String(drag)}px)`, transition: "none" } : undefined} className={`nav-surface absolute inset-y-0 left-0 flex w-[84%] max-w-[320px] select-none flex-col transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${open ? "translate-x-0 shadow-[8px_0_32px_rgb(6_15_34/0.35)]" : "-translate-x-full shadow-none"}`}>
         <div className="border-b border-white/[0.08] px-6 pb-5 pt-6 text-white">
           <Logo onDark/>
@@ -414,30 +406,23 @@ function Drawer({ open, onClose, onNavigate, children }) {
             <Avatar name={user.full_name} size={44} onDark/>
             <span className="min-w-0">
               <span className="block truncate font-display text-[15px] font-semibold">{user.full_name}</span>
-              <span className="block truncate text-[12.5px] text-white/60">{user.email}</span>
+              <span className="block truncate text-[13px] text-white/60">{user.email}</span>
             </span>
           </div>
         </div>
         <div className="flex-1 overflow-y-auto">{children}</div>
         <div className="border-t border-white/[0.08] py-3">
+          <p className="mx-6 mb-2 text-[12px] font-semibold text-white/45">Appearance</p>
+          <ThemeSwitch onDark className="mx-3 mb-2"/>
           <button type="button" onClick={() => { setAsking(true); }} className={`${row} w-[calc(100%-1.5rem)]`}>
             <LogoutIcon width={19} height={19} className="text-white/60"/>
             Sign out
           </button>
         </div>
-        {/* Company line, then the policies on their own row, both on the same left edge, above the
-            phone's home bar. */}
-        <div style={{ paddingBottom: "max(16px, env(safe-area-inset-bottom))" }} className="border-t border-white/[0.08] px-6 pt-4">
-          <div className="flex items-center gap-3">
-            <img src="/celeris-logo-white.png" alt="Celeris Venture Systems" width={52} height={20} className="h-5 w-auto opacity-80"/>
-            <span aria-hidden="true" className="h-4 w-px bg-white/15"/>
-            <span className="font-display text-[12.5px] font-semibold text-white/60">Velocity is Value.</span>
-          </div>
-          <nav aria-label="Policies" className="mt-3 flex items-center gap-2 text-[12.5px] text-white/50">
-            <Link to="/terms" replace onClick={onNavigate} className="py-1 hover:text-white">Terms of use</Link>
-            <span aria-hidden="true">·</span>
-            <Link to="/privacy" replace onClick={onNavigate} className="py-1 hover:text-white">Privacy</Link>
-          </nav>
+        <div style={{ paddingBottom: "max(16px, env(safe-area-inset-bottom))" }} className="flex items-center gap-3 border-t border-white/[0.08] px-6 pt-4">
+          <img src="/celeris-logo-white.png" alt="Celeris Venture Systems" width={52} height={20} className="h-5 w-auto opacity-80"/>
+          <span aria-hidden="true" className="h-4 w-px bg-white/15"/>
+          <span className="font-display text-[13px] font-semibold text-white/60">Velocity is Value.</span>
         </div>
       </aside>
       {asking ? <SignOutDialog onClose={() => { setAsking(false); }}/> : null}
@@ -477,7 +462,7 @@ function BottomTabs({ pathname, isAdmin, waiting }) {
               <Icon width={21} height={21}/>
             </span>
             <span className="max-w-full truncate px-0.5">{tab.label}</span>
-            {tab.count ? (<span className="absolute right-[calc(50%-24px)] top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-[10.5px] font-semibold leading-[18px] text-white tabular">
+            {tab.count ? (<span className="absolute right-[calc(50%-24px)] top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-[11px] font-semibold leading-[18px] text-white tabular">
                 {tab.count}
               </span>) : null}
           </Link>);

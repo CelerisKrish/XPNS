@@ -109,7 +109,7 @@ export default function LoginPage() {
       {/* Phones: the brand on navy at the top, the form on a sheet that rises over it. */}
       <header className="brand-panel px-6 pb-14 pt-10 text-white lg:hidden">
         <Logo onDark/>
-        <p className="mt-10 max-w-[19rem] font-display text-[23px] font-semibold leading-[1.25] tracking-[-0.015em]">
+        <p className="mt-10 max-w-[19rem] font-display text-[24px] font-semibold leading-[1.25] tracking-[-0.015em]">
           Send a photo of the bill. It comes back as a row in the Celeris expense form.
         </p>
       </header>

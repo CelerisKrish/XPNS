@@ -21,12 +21,12 @@ class Boundary extends Component {
         <div className="page-enter w-full max-w-sm text-center">
           <div className="flex justify-center"><Logo /></div>
           <h1 className="mt-8 text-[22px] font-semibold tracking-[-0.01em]">This screen didn't load</h1>
-          <p className="mt-2 text-[14.5px] leading-relaxed text-muted">Something went wrong while showing it. Your bills are safe: nothing was lost or sent.</p>
+          <p className="mt-2 text-[15px] leading-relaxed text-muted">Something went wrong while showing it. Your bills are safe: nothing was lost or sent.</p>
           <div className="mt-7 grid gap-2.5">
             <button type="button" onClick={() => { window.location.reload(); }} className="btn-primary press h-11 rounded-lg text-[15px] font-semibold">Try again</button>
             <a href="/" className="press flex h-11 items-center justify-center rounded-lg border border-line bg-surface text-[15px] font-semibold">Go to Home</a>
           </div>
-          <p className="mt-6 text-[12.5px] text-subtle">If it keeps happening, tell a founder which screen it was.</p>
+          <p className="mt-6 text-[13px] text-subtle">If it keeps happening, tell a founder which screen it was.</p>
         </div>
       </main>);
     }

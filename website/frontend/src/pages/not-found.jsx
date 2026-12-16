@@ -13,7 +13,7 @@ export default function NotFoundPage({ what = "page" }) {
         <span className="mx-auto flex size-12 items-center justify-center rounded-xl bg-accent-soft text-brand-blue"><ReceiptIcon width={22} height={22}/></span>
         <h1 className="mt-5 text-[20px] font-semibold tracking-[-0.01em]">{what === "bill" ? "This bill isn't available" : "There's no page here"}</h1>
         <p className="mt-2 text-[14px] leading-relaxed text-muted">
-          {what === "bill" ? "It may have been a draft that was deleted, or it belongs to someone else." : (<><span className="break-all font-mono text-[12.5px] text-foreground/80">{pathname}</span> isn't a page in XPNS. The link may be old or mistyped.</>)}
+          {what === "bill" ? "It may have been a draft that was deleted, or it belongs to someone else." : (<><span className="break-all font-mono text-[13px] text-foreground/80">{pathname}</span> isn't a page in XPNS. The link may be old or mistyped.</>)}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <ButtonLink to={admin ? "/admin" : "/"}>{admin ? "Open approvals" : "Go to Home"}</ButtonLink>

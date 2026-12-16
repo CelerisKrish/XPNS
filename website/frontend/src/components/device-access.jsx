@@ -56,7 +56,7 @@ export function DeviceAccess() {
 }
 
 function Status({ tone, children }) {
-    return (<p className={`mt-3 flex gap-2 text-[13px] ${tone === "ok" ? "text-success" : "text-[#9a5b00]"}`}>
+    return (<p className={`mt-3 flex gap-2 text-[13px] ${tone === "ok" ? "text-success" : "text-warning"}`}>
       {tone === "ok" ? <CheckCircleIcon width={16} height={16} className="mt-px shrink-0"/> : null}
       <span>{children}</span>
     </p>);

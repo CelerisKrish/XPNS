@@ -41,10 +41,20 @@ export function Logo({ className = "", onDark = false, tagline }) {
         </span>) : (word)}
     </span>);
 }
-/** The whole-screen wait while XPNS checks who is signed in: the mark alone, breathing. */
+/**
+ * The splash while XPNS checks who is signed in: the mark and wordmark, a thin Celeris stroke
+ * sweeping beneath them, and the company line at the foot. Follows light and dark.
+ */
 export function LogoLoader() {
-    return (<div className="flex min-h-screen items-center justify-center bg-background" role="status">
-      <LogoMark size={40}/>
+    return (<div className="flex min-h-screen flex-col items-center justify-center bg-background px-6" role="status">
+      <div className="flex flex-1 flex-col items-center justify-center">
+        <LogoMark size={64}/>
+        <span className="mt-5 text-[22px] font-semibold leading-none tracking-[0.14em] text-foreground">XPNS</span>
+        <span aria-hidden="true" className="splash-track mt-6 block h-[3px] w-28 overflow-hidden rounded-full bg-line">
+          <span className="splash-run block h-full w-1/2 rounded-full"/>
+        </span>
+      </div>
+      <p className="pb-[max(28px,env(safe-area-inset-bottom))] text-[12px] font-medium tracking-[0.04em] text-subtle">Celeris Venture Systems</p>
       <span className="sr-only">Loading XPNS</span>
     </div>);
 }

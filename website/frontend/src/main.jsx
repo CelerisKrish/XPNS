@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { watchSystemTheme } from "@/lib/theme";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router";
 import { AppShell } from "@/components/app-shell";
 import { AuthProvider } from "@/components/auth";
@@ -53,6 +54,7 @@ function WithAuth() {
 const root = document.getElementById("root");
 if (!root)
     throw new Error("#root is missing");
+watchSystemTheme();
 createRoot(root).render(<StrictMode>
     <BrowserRouter>
       <ToastProvider>

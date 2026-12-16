@@ -73,9 +73,9 @@ const PATHS = {
     </>),
 };
 
-/** Group colours: warm for stays, Celeris cyan for travel, teal for meals, slate for office. */
-const GROUP_COLOUR = { hotel: "#b25e1f", travel_meals: "#b25e1f", food_on_job: "#0e8a7c", client_staff_meetings: "#0e8a7c", travel_domestic: "#0a7fb0", travel_international: "#0a7fb0", work_allowance: "#0a7fb0", airfare: "#0a7fb0" };
-export const categoryColour = (category) => GROUP_COLOUR[category] ?? "#6b6e78";
+/** Group colours, from the theme: warm for stays, Celeris cyan for travel, teal for meals, slate for office. */
+const GROUP_COLOUR = { hotel: "var(--cat-warm)", travel_meals: "var(--cat-warm)", food_on_job: "var(--cat-teal)", client_staff_meetings: "var(--cat-teal)", travel_domestic: "var(--t-cyan)", travel_international: "var(--t-cyan)", work_allowance: "var(--t-cyan)", airfare: "var(--t-cyan)" };
+export const categoryColour = (category) => GROUP_COLOUR[category] ?? "var(--cat-slate)";
 
 export function CategoryGlyph({ category, size = 20, className = "", style }) {
     return (<svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className} style={style}>
@@ -86,7 +86,7 @@ export function CategoryGlyph({ category, size = 20, className = "", style }) {
 /** The icon on its tinted tile: 40px in lists, smaller beside a label. */
 export function CategoryTile({ category, size = 40 }) {
     const colour = categoryColour(category);
-    return (<span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-xl" style={{ width: size, height: size, color: colour, backgroundColor: `${colour}14`, boxShadow: `inset 0 0 0 1px ${colour}24` }}>
+    return (<span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-xl" style={{ width: size, height: size, color: colour, backgroundColor: `color-mix(in srgb, ${colour} 9%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${colour} 16%, transparent)` }}>
       <CategoryGlyph category={category} size={Math.round(size * 0.5)}/>
     </span>);
 }

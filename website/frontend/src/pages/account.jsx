@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useUser } from "@/components/auth";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
@@ -64,7 +65,7 @@ export default function AccountPage() {
 
       <Card className="mb-6 overflow-hidden">
         <div className="brand-panel flex items-center gap-4 px-5 py-6 text-white">
-          <Avatar name={user.full_name} size={52} onDark/>
+          <Avatar name={user.full_name} size={60} onDark/>
           <div className="min-w-0">
             <p className="truncate text-[17px] font-semibold tracking-[-0.01em]">{user.full_name}</p>
             <p className="truncate text-sm text-white/60">
@@ -78,9 +79,16 @@ export default function AccountPage() {
               <dd className="mt-1 truncate text-[15px] font-semibold">{f.value ?? <Skeleton className="h-4 w-20"/>}</dd>
             </div>))}
         </dl>
-        <p className="border-t border-line bg-sunken/40 px-5 py-3 text-[12.5px] text-muted">
+        <p className="border-t border-line bg-sunken/40 px-5 py-3 text-[13px] text-muted">
           {counts ? `${String(counts.total)} ${counts.total === 1 ? "bill" : "bills"} in XPNS · ${String(counts.waiting)} waiting for approval · ${String(counts.drafts)} not sent yet` : "Loading your bills…"}
         </p>
+      </Card>
+
+      <Card className="mb-6">
+        <CardHeader title="Appearance" description="Light, dark, or follow your phone. Saved on this device."/>
+        <div className="p-5">
+          <ThemeSwitch className="max-w-sm"/>
+        </div>
       </Card>
 
       <Card className="mb-6">
@@ -106,7 +114,7 @@ export default function AccountPage() {
           </div>
         </form>
       </Card>
-      <nav aria-label="Policies" className="flex flex-wrap gap-x-5 gap-y-2 px-1 text-[13.5px] font-medium">
+      <nav aria-label="Policies" className="flex flex-wrap gap-x-5 gap-y-2 px-1 text-[14px] font-medium">
         <Link to="/guide" className="text-brand-blue underline-offset-4 hover:underline">How XPNS works</Link>
         <Link to="/terms" className="text-brand-blue underline-offset-4 hover:underline">Terms of use</Link>
         <Link to="/privacy" className="text-brand-blue underline-offset-4 hover:underline">Privacy</Link>

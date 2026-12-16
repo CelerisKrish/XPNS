@@ -58,7 +58,7 @@ export function NotificationBell({ onDark = false }) {
             setOpen((v) => !v);
         }}>
         <BellIcon width={20} height={20}/>
-        {unread ? (<span className="absolute right-1 top-1 flex min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[10.5px] font-semibold leading-[18px] text-white tabular ring-2 ring-white">
+        {unread ? (<span className="absolute right-1 top-1 flex min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold leading-[18px] text-white tabular ring-2 ring-white">
             {unread > 99 ? "99+" : unread}
           </span>) : null}
       </button>
@@ -72,15 +72,15 @@ export function NotificationBell({ onDark = false }) {
 function kindOf(n) {
     const t = (n.title ?? "").toLowerCase();
     if (t.includes("paid"))
-        return { Icon: WalletIcon, tile: "bg-[#e7f6ec] text-[#15803d]" };
+        return { Icon: WalletIcon, tile: "bg-t-green-bg text-t-green" };
     if (t.includes("approved"))
-        return { Icon: CheckCircleIcon, tile: "bg-[#e3f4fb] text-[#0a7fb0]" };
+        return { Icon: CheckCircleIcon, tile: "bg-t-cyan-bg text-t-cyan" };
     if (t.includes("sent back"))
-        return { Icon: ArrowBackIcon, tile: "bg-[#fdf0e6] text-[#c2410c]" };
+        return { Icon: ArrowBackIcon, tile: "bg-t-orange-bg text-t-orange" };
     if (t.includes("rejected") || n.tone === "error")
-        return { Icon: AlertIcon, tile: "bg-[#fdecec] text-danger" };
+        return { Icon: AlertIcon, tile: "bg-t-red-bg text-danger" };
     if (t.includes("sent") || t.includes("new bill") || t.includes("waiting"))
-        return { Icon: SendIcon, tile: "bg-[#fff4e0] text-[#a35c00]" };
+        return { Icon: SendIcon, tile: "bg-t-amber-bg text-t-amber" };
     return { Icon: ReceiptIcon, tile: "bg-sunken text-muted" };
 }
 /** Today, Yesterday, then Earlier: the order a person scans their notes in. */
@@ -110,13 +110,13 @@ function NotificationFeed({ data, alerts, setAlerts, markRead, openNote, full = 
     <div className="flex h-12 items-center justify-between gap-3 border-b border-line px-4">
       <p className="flex items-center gap-2 text-[14px] font-semibold">
         Notifications
-        {unread ? <span className="rounded-full bg-brand-blue px-2 text-[11.5px] font-semibold leading-5 text-white tabular">{unread} new</span> : null}
+        {unread ? <span className="rounded-full bg-brand-blue px-2 text-[12px] font-semibold leading-5 text-white tabular">{unread} new</span> : null}
       </p>
       {unread ? (<button type="button" className="text-[13px] font-medium text-brand-blue hover:underline" onClick={() => void markRead(null)}>
           Mark all read
         </button>) : null}
     </div>
-    {appNeedsUpdate() ? (<p className="border-b border-line px-4 py-3 text-[12.5px] leading-relaxed text-muted">
+    {appNeedsUpdate() ? (<p className="border-b border-line px-4 py-3 text-[13px] leading-relaxed text-muted">
         Install the latest XPNS app to get these on this phone even when XPNS is closed.
       </p>) : alerts === "default" ? (<div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
         <span className="text-[13px] leading-snug text-muted">Get these on this device even when XPNS is closed.</span>
@@ -125,7 +125,7 @@ function NotificationFeed({ data, alerts, setAlerts, markRead, openNote, full = 
           }}>
           Turn on
         </button>
-      </div>) : alerts === "denied" ? (<p className="border-b border-line px-4 py-3 text-[12.5px] leading-relaxed text-muted">
+      </div>) : alerts === "denied" ? (<p className="border-b border-line px-4 py-3 text-[13px] leading-relaxed text-muted">
         {isNativeApp()
           ? "Alerts are off for XPNS. Turn them on in the phone's Settings, Apps, XPNS, Notifications."
           : "Alerts are blocked for this site. Allow notifications in the browser's site settings."}

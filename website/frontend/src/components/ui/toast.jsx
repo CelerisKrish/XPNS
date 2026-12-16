@@ -6,8 +6,8 @@ const mark = {
     info: <path d="M8 7.5v4M8 4.75v.01" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/>,
 };
 const markColor = {
-    success: "bg-[#1e6b45] text-white",
-    error: "bg-[#d64545] text-white",
+    success: "bg-success text-white",
+    error: "bg-danger text-white",
     info: "bg-white/15 text-white",
 };
 /** Short confirmations that slide up from the bottom and leave by themselves. */

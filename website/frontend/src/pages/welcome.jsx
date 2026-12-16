@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { mutate } from "swr";
 import { useAuth } from "@/components/auth";
 import { Logo, LogoLoader } from "@/components/brand/logo";
-import { Button, Kbd } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { DeviceAccess } from "@/components/device-access";
 import { CheckIcon } from "@/components/ui/icons";
@@ -20,7 +20,7 @@ const STEPS = [
 ];
 /* ---------- Step 1: the three movements of a bill ---------- */
 function FlowBill() {
-    return (<div className="torn-edge rounded-t-md bg-paper px-4 pb-6 pt-3.5 font-mono text-[10.5px] text-ink/75 shadow-raised ring-1 ring-ink/5">
+    return (<div className="torn-edge rounded-t-md bg-paper px-4 pb-6 pt-3.5 font-mono text-[11px] text-ink/75 shadow-raised ring-1 ring-ink/5">
       <p className="text-center font-sans text-[11px] font-semibold tracking-[0.1em] text-ink">CAFE MADRAS</p>
       <div className="my-2.5 border-t border-dashed border-ink/25"/>
       {[
@@ -47,7 +47,7 @@ function FlowReading() {
     ];
     return (<div className="relative overflow-hidden rounded-lg border border-line bg-surface p-3.5 shadow-raised">
       <span aria-hidden="true" className="scan-line absolute inset-x-0 h-px bg-signal/70"/>
-      {rows.map(([k, v]) => (<div key={k} className="flex items-center justify-between gap-3 border-b border-line py-1.5 text-[11.5px] last:border-0">
+      {rows.map(([k, v]) => (<div key={k} className="flex items-center justify-between gap-3 border-b border-line py-1.5 text-[12px] last:border-0">
           <span className="shrink-0 whitespace-nowrap text-subtle">{k}</span>
           <span className="truncate font-medium">
             {v}
@@ -56,7 +56,7 @@ function FlowReading() {
     </div>);
 }
 function FlowSheet() {
-    return (<div className="overflow-hidden rounded-lg border border-line bg-surface text-[10.5px] shadow-raised">
+    return (<div className="overflow-hidden rounded-lg border border-line bg-surface text-[11px] shadow-raised">
       <div className="flex items-center gap-1.5 border-b border-line bg-sunken/60 px-3 py-1.5 text-[10px] text-muted">
         <span className="size-2 rounded-sm bg-success/70" aria-hidden="true"/>
         Reimbursement Form · Dec
@@ -252,7 +252,7 @@ function AccessStep() {
       </div>
     </div>);
 }
-function ReadyStep({ user }) {
+function ReadyStep() {
     return (<div>
       <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] sm:text-[40px]">You're set.</h1>
       <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-muted">
@@ -267,15 +267,6 @@ function ReadyStep({ user }) {
             </div>
           </li>))}
       </ul>
-      <div className="mt-10 hidden max-w-2xl items-center gap-6 rounded-xl border border-line bg-surface px-5 py-4 text-sm text-muted md:flex">
-        <span className="flex items-center gap-2">
-          <Kbd className="text-foreground">N</Kbd> adds a bill
-        </span>
-        <span className="flex items-center gap-2">
-          <Kbd className="text-foreground">Ctrl</Kbd>
-          <Kbd className="text-foreground">K</Kbd> jumps anywhere{user.role === "admin" ? " or finds any bill" : ""}
-        </span>
-      </div>
     </div>);
 }
 /* ---------- The frame ---------- */
@@ -315,7 +306,7 @@ export default function WelcomePage() {
             return (<li key={s.title}>
                 <button type="button" disabled={i > step} onClick={() => { setStep(i); }} className="relative flex w-full items-center gap-4 rounded-lg py-3 text-left disabled:cursor-default">
                   <span className={`relative z-10 flex size-[31px] shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular transition-colors duration-300 ${current
-                    ? "border-signal bg-[#15161b] text-white"
+                    ? "border-signal bg-nav text-white"
                     : done
                         ? "border-white/40 bg-ink text-white"
                         : "border-white/[0.15] bg-ink text-white/40"}`}>
@@ -367,7 +358,7 @@ export default function WelcomePage() {
                 forward();
             }}/> : null}
             {step === 3 ? <AccessStep /> : null}
-            {step === 4 ? <ReadyStep user={user}/> : null}
+            {step === 4 ? <ReadyStep /> : null}
           </div>
         </main>
 

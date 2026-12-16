@@ -84,10 +84,10 @@ export function ConfirmForm({ prefill, onCancel, onNext = null, waiting = 0, }) 
     const totalDiffers = readTotal !== null && totalCents !== readTotal && lines.length > 1;
     // What the bill itself says, shown under a field the person changed, so a slip is caught here.
     const billSaysAmount = readTotal !== null && lines.length === 1 && toCents(lines[0]?.amount) !== readTotal
-        ? <span className="font-medium text-[#9a5b00]">Bill says {formatMoney(readTotal / 100, currency)}</span>
+        ? <span className="font-medium text-warning">Bill says {formatMoney(readTotal / 100, currency)}</span>
         : undefined;
     const billSaysDate = x.bill_date && billDate !== x.bill_date
-        ? <span className="font-medium text-[#9a5b00]">Bill says {formatDate(x.bill_date)}</span>
+        ? <span className="font-medium text-warning">Bill says {formatDate(x.bill_date)}</span>
         : undefined;
     const inrTotal = currency === "INR" ? totalCents / 100 : (totalCents / 100) * Number(fxRate || 0);
     const gstinProblem = gstin && !gstinIsValid(gstin) ? "This GSTIN does not pass its check digit. Compare it with the bill." : null;
@@ -211,7 +211,7 @@ export function ConfirmForm({ prefill, onCancel, onNext = null, waiting = 0, }) 
         {prefill.gate ? (<details className="group rounded-xl border border-line bg-surface text-sm shadow-card" open={!prefill.gate.passed}>
             <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 font-medium [&::-webkit-details-marker]:hidden">
               What XPNS checked
-              <span className="text-[12.5px] font-normal text-muted tabular">
+              <span className="text-[13px] font-normal text-muted tabular">
                 {prefill.gate.checks.filter((c) => c.ok).length} of {prefill.gate.checks.length} passed
               </span>
             </summary>

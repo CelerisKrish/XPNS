@@ -20,7 +20,7 @@ import { ApiError, api } from "@/lib/api";
 import { CATEGORY_LABEL, CURRENCIES, formatDate, formatINR, formatMoney, todayISO } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 const STEP_LABEL = { submitted: "Submitted", approved: "Approved", paid: "Paid", sent_back: "Sent back", rejected: "Rejected", reopened: "Reopened", draft: "Draft" };
-const STEP_DOT = { approved: "border-[#15161b] bg-[#15161b]", paid: "border-[#1e6b45] bg-[#1e6b45]", rejected: "border-danger bg-danger", sent_back: "border-[#9a5b00] bg-[#9a5b00]", reopened: "border-[#9a5b00] bg-surface" };
+const STEP_DOT = { approved: "border-foreground bg-foreground", paid: "border-success bg-success", rejected: "border-danger bg-danger", sent_back: "border-warning bg-warning", reopened: "border-warning bg-surface" };
 const PAYMENT_LABEL = { upi: "UPI", cash: "Cash", card: "Card", bank_transfer: "Bank transfer", other: "Other" };
 export default function ExpensePage() {
     const { id } = useParams();
