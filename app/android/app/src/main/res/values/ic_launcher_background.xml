@@ -3,5 +3,5 @@
     <color name="ic_launcher_background">#0C0D10</color>
     <color name="xpns_navy">#15161B</color>
     <!-- Behind the phone's status bar when Android keeps XPNS below it: the app's light page colour. -->
-    <color name="xpns_paper">#F4F4F6</color>
+    <color name="xpns_paper">#E9E9ED</color>
 </resources>

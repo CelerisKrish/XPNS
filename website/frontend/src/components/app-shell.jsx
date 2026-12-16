@@ -312,9 +312,32 @@ export function AppShell({ children }) {
     </div>);
 }
 /** Good morning, afternoon or evening, by the phone's own clock. */
-function greeting(now = new Date()) {
+export function greeting(now = new Date()) {
     const h = now.getHours();
-    return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+    return h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 17 ? "Good afternoon" : "Good evening";
+}
+/**
+ * The greeting, kept in step with the clock while XPNS stays open: checked every 30 seconds and
+ * whenever the app comes back to the front, so it turns from morning to afternoon by itself.
+ */
+function useGreeting() {
+    const [text, setText] = useState(() => greeting());
+    useEffect(() => {
+        const tick = () => { setText(greeting()); };
+        const timer = window.setInterval(tick, 30_000);
+        const onShow = () => {
+            if (document.visibilityState === "visible")
+                tick();
+        };
+        document.addEventListener("visibilitychange", onShow);
+        window.addEventListener("focus", tick);
+        return () => {
+            window.clearInterval(timer);
+            document.removeEventListener("visibilitychange", onShow);
+            window.removeEventListener("focus", tick);
+        };
+    }, []);
+    return text;
 }
 /**
  * The phone's top bar: light and see-through over the page, with a hairline and a soft shadow
@@ -323,6 +346,7 @@ function greeting(now = new Date()) {
 function PhoneTopBar({ pathname, isAdmin, arrows, menuOpen, onMenu, onSearch }) {
     const { user } = useAuth();
     const { title } = pageTitle(pathname, isAdmin);
+    const hello = useGreeting();
     const [scrolled, setScrolled] = useState(false);
     useEffect(() => {
         const onScroll = () => { setScrolled(window.scrollY > 4); };
@@ -341,7 +365,7 @@ function PhoneTopBar({ pathname, isAdmin, arrows, menuOpen, onMenu, onSearch }) 
             <ChevronLeftIcon width={24} height={24}/>
           </button>) : null}
         {home && user ? (<div className="min-w-0 flex-1 px-1.5 leading-tight">
-            <p className="truncate text-[14px] text-muted">{greeting()},</p>
+            <p className="truncate text-[14px] text-muted">{hello},</p>
             <p className="truncate font-display text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">{user.full_name.split(" ")[0]}</p>
           </div>) : (<p className="min-w-0 flex-1 truncate px-1 font-display text-[20px] font-semibold tracking-[-0.02em]">{title}</p>)}
         {arrows.canForward ? (<button type="button" onClick={arrows.forward} aria-label="Forward" className={iconButton}>

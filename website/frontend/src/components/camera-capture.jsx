@@ -75,7 +75,7 @@ export function CameraCapture({ onCapture, onClose, onFallback }) {
       <div className="relative flex min-h-0 flex-1 items-center justify-center">
         <video ref={video} playsInline muted className="max-h-full max-w-full object-contain"/>
         {ready ? (<div aria-hidden="true" className="pointer-events-none absolute inset-[8%] rounded-lg border-2 border-white/50"/>) : null}
-        {error ? (<div className="absolute inset-x-6 top-1/3 rounded-xl bg-white p-5 text-sm text-foreground">
+        {error ? (<div className="absolute inset-x-6 top-1/3 rounded-xl bg-surface p-5 text-sm text-foreground">
             <p>{error}</p>
             <button type="button" onClick={onFallback} className="btn-primary mt-4 inline-flex h-10 items-center rounded-lg px-4 font-semibold">
               Open the camera app

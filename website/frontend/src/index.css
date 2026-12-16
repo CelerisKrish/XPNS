@@ -16,14 +16,16 @@
  * fill, dialogs settle. All of it is switched off for people who ask their phone for less motion.
  */
 :root {
-  --background: #f4f4f6;
-  --surface: #ffffff;
-  --surface-sunken: #ececf0;
-  --foreground: #111216;
+  /* Paper grey, not white: cards a step lighter than the page, never pure #fff, so light mode
+     stays easy on the eyes and the jump from dark is gentle. */
+  --background: #e9e9ed;
+  --surface: #f7f7f9;
+  --surface-sunken: #e1e1e6;
+  --foreground: #16171c;
   --muted: #5c5f6a;
   --subtle: #6b6e78;
-  --line: #e2e2e8;
-  --line-strong: #cfcfd8;
+  --line: #d9d9e0;
+  --line-strong: #c5c5cf;
   --accent: #15161b;
   --accent-strong: #0c0d10;
   --accent-soft: #fde8f2;
@@ -38,7 +40,7 @@
   --nav-2: #0c0d10;
   --brand-ink: #16191f;
   --brand-ink-2: #15161b;
-  --brand-paper: #fafafb;
+  --brand-paper: #f7f7f9;
   /* A whisper of depth under cards and raised controls, never a floating glow. */
   --shadow-card: 0 1px 2px rgb(17 18 22 / 0.05), 0 2px 8px -2px rgb(17 18 22 / 0.06);
   --shadow-raised: 0 2px 4px rgb(17 18 22 / 0.06), 0 8px 20px -6px rgb(17 18 22 / 0.12);
@@ -122,12 +124,12 @@ html[data-theme="dark"] {
   color-scheme: dark;
 }
 
-/* Switching theme cross-fades every colour over a third of a second instead of flashing. */
+/* Switching theme cross-fades every colour over about two-thirds of a second instead of flashing. */
 html.theme-fade,
 html.theme-fade *,
 html.theme-fade *::before,
 html.theme-fade *::after {
-  transition: background-color 380ms ease, color 380ms ease, border-color 380ms ease, fill 380ms ease, stroke 380ms ease, box-shadow 380ms ease !important;
+  transition: background-color 650ms cubic-bezier(0.4, 0, 0.2, 1), color 650ms cubic-bezier(0.4, 0, 0.2, 1), border-color 650ms cubic-bezier(0.4, 0, 0.2, 1), fill 650ms ease, stroke 650ms ease, box-shadow 650ms ease !important;
 }
 
 @theme inline {

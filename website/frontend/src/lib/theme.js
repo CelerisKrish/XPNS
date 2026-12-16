@@ -4,7 +4,7 @@
  * theme; this module changes it afterwards, cross-fading every colour instead of flipping at once.
  */
 const KEY = "xpns-theme";
-const BAR = { light: "#f4f4f6", dark: "#141519" };
+const BAR = { light: "#e9e9ed", dark: "#141519" };
 const dark = () => window.matchMedia("(prefers-color-scheme: dark)");
 
 export function savedTheme() {
@@ -31,7 +31,7 @@ function paint(theme, fade) {
     root.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", BAR[theme]);
     if (calm)
-        window.setTimeout(() => { root.classList.remove("theme-fade"); }, 420);
+        window.setTimeout(() => { root.classList.remove("theme-fade"); }, 700);
 }
 
 export function setTheme(choice) {
