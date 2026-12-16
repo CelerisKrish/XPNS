@@ -60,6 +60,11 @@ export function createApp() {
     const api = express.Router();
     api.use(sameOrigin);
     api.get("/health", (_req, res) => {
+        // The Android app's offline page (served from the phone, not this site) asks this while the
+        // server wakes up, so any origin may read it. It says nothing but "up".
+        res.set("Access-Control-Allow-Origin", "*");
+        res.set("Cross-Origin-Resource-Policy", "cross-origin");
+        res.set("Cache-Control", "no-store");
         res.json({ ok: true });
     });
     // The fake-bill risk score is for the founder only: an employee never sees how their bill scored.

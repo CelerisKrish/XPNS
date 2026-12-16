@@ -25,6 +25,16 @@ async function create(agent, overrides = {}) {
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     return res.body;
 }
+describe("health", () => {
+    it("can be read by the Android app's offline page, which is on another origin", async () => {
+        const res = await request(getApp()).get("/api/health").set("Origin", "https://localhost");
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ ok: true });
+        expect(res.headers["access-control-allow-origin"]).toBe("*");
+        expect(res.headers["cross-origin-resource-policy"]).toBe("cross-origin");
+        expect(res.headers["cache-control"]).toBe("no-store");
+    });
+});
 describe("sign in", () => {
     it("rejects wrong passwords and throttles", async () => {
         const anon = request(getApp());
