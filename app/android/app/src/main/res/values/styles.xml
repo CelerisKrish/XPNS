@@ -13,10 +13,13 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- The strip behind the status bar matches XPNS's light pages, with dark icons on it. -->
+        <item name="android:windowBackground">@color/xpns_paper</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
 
-    <!-- Launch screen: the XPNS icon on the brand navy, as Android 12+ shows it for every app. -->
+    <!-- Launch screen: the XPNS icon on the brand ink, as Android 12+ shows it for every app. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
         <item name="windowSplashScreenBackground">@color/xpns_navy</item>

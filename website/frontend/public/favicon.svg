@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <defs>
     <linearGradient id="t" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1a3d78"/>
-      <stop offset="1" stop-color="#0b2049"/>
+      <stop offset="0" stop-color="#2a2c34"/>
+      <stop offset="1" stop-color="#0c0d10"/>
     </linearGradient>
     <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
       <rect width="32" height="32" fill="#fff"/>
@@ -10,6 +10,6 @@
     </mask>
   </defs>
   <rect width="32" height="32" rx="8" fill="url(#t)"/>
-  <polygon points="19,8.5 24,8.5 13,23.5 8,23.5" fill="#4c8dff" mask="url(#m)"/>
+  <polygon points="19,8.5 24,8.5 13,23.5 8,23.5" fill="#e82088" mask="url(#m)"/>
   <polygon points="8,8.5 13,8.5 24,23.5 19,23.5" fill="#fff"/>
 </svg>

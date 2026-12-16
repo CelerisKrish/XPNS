@@ -2,8 +2,8 @@ import { useId } from "react";
 
 /*
  * The XPNS mark: a typographic X of two slanted bars with flat-cut ends. The white bar passes over
- * the blue one with a clean gap at the crossing, the way a bill passes through XPNS on its way to
- * the sheet. Navy tile, a shade lighter at the top. On dark surfaces it gains a hairline edge.
+ * the Celeris magenta one with a clean gap at the crossing, the way a bill passes through XPNS on its way to
+ * the sheet. Ink tile, a shade lighter at the top. On dark surfaces it gains a hairline edge.
  * Same drawing (32-unit grid) as public/favicon.svg and the Android launcher icon; keep them in step.
  */
 const FRONT = "8,8.5 13,8.5 24,23.5 19,23.5";
@@ -23,7 +23,7 @@ export function LogoMark({ size = 28, className = "", onDark = false }) {
       </defs>
       <rect width="32" height="32" rx="8" fill={`url(#${id}t)`}/>
       {onDark ? <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="#ffffff" strokeOpacity="0.18"/> : null}
-      <polygon points={BACK} fill="#4c8dff" mask={`url(#${id}m)`}/>
+      <polygon points={BACK} fill="#e82088" mask={`url(#${id}m)`}/>
       <polygon points={FRONT} fill="#ffffff"/>
     </svg>);
 }

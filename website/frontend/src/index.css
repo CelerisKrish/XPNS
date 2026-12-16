@@ -313,3 +313,11 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   .flip-inner { transition: none; }
 }
+
+/* Phones that draw XPNS behind the status bar: keep that strip the light page colour, so the dark
+   status-bar icons stay readable over every screen, dark sign-in panel included. Zero elsewhere. */
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; z-index: 60; pointer-events: none;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--background);
+}
