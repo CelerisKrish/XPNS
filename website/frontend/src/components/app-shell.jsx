@@ -7,7 +7,8 @@ import { NotificationBell } from "./notifications";
 import { TopBarTitle } from "./page-title";
 import { Avatar } from "./ui/avatar";
 import { Kbd } from "./ui/button";
-import { ArrowRightIcon, ChartIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, BellIcon, HomeIcon, InboxIcon, KeyIcon, PieIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
+import { SignOutDialog } from "./sign-out-dialog";
+import { ChartIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, BellIcon, HomeIcon, InboxIcon, KeyIcon, PieIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
 import { useLiveSync } from "@/lib/live-sync";
 import { useApi } from "@/lib/use-api";
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -51,8 +52,9 @@ function useDismiss(open, close) {
 }
 /** The signed-in person at the right of the top bar, with their account actions below. */
 function AccountMenu() {
-    const { user, signOut } = useAuth();
+    const { user } = useAuth();
     const [open, setOpen] = useState(false);
+    const [asking, setAsking] = useState(false);
     const box = useDismiss(open, () => { setOpen(false); });
     if (!user)
         return null;
@@ -83,17 +85,18 @@ function AccountMenu() {
               <KeyIcon className="text-subtle"/>
               Change password
             </Link>
-            <Link role="menuitem" to="/welcome" onClick={pick} className={item}>
-              <ArrowRightIcon className="text-subtle"/>
-              Show the welcome again
+            <Link role="menuitem" to="/guide" onClick={pick} className={item}>
+              <HelpIcon className="text-subtle"/>
+              How XPNS works
             </Link>
           </div>
           <div className="my-1.5 border-t border-line"/>
-          <button role="menuitem" type="button" onClick={() => void signOut()} className={item}>
+          <button role="menuitem" type="button" onClick={() => { setOpen(false); setAsking(true); }} className={item}>
             <LogoutIcon className="text-subtle"/>
             Sign out
           </button>
         </div>) : null}
+      {asking ? <SignOutDialog onClose={() => { setAsking(false); }}/> : null}
     </div>);
 }
 /**
@@ -134,7 +137,7 @@ function pageTitle(pathname, isAdmin) {
         return { title: "Add a bill", back: { to: "/bills", label: "Bills" } };
     if (/^\/expenses\/\d+/.test(pathname))
         return { title: "Bill", back: toBills };
-    const top = { "/": "My expenses", "/bills": "Bills", "/alerts": "Alerts", "/account": "Account", "/admin": "Approvals", "/admin/insights": "Insights", "/admin/people": "People" };
+    const top = { "/": "My expenses", "/bills": "Bills", "/alerts": "Alerts", "/account": "Account", "/guide": "How XPNS works", "/admin": "Approvals", "/admin/insights": "Insights", "/admin/people": "People" };
     return { title: top[pathname] ?? "Not found" };
 }
 /** Back and forward arrows, then the page's name, at the left of the top bar. */
@@ -280,7 +283,7 @@ export function AppShell({ children }) {
               <SearchIcon />
             </button>
             <NotificationBell />
-            <Link to="/welcome" aria-label="How XPNS works" title="How XPNS works" className="flex size-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-sunken hover:text-foreground">
+            <Link to="/guide" aria-label="How XPNS works" title="How XPNS works" className="flex size-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-sunken hover:text-foreground">
               <HelpIcon width={20} height={20}/>
             </Link>
             {hideAddButton ? null : (<Link to="/expenses/new" className="btn-primary ml-1 flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold transition-shadow">
@@ -301,7 +304,7 @@ export function AppShell({ children }) {
         </Drawer>
 
         <main className={`mx-auto w-full min-w-0 max-w-[1240px] flex-1 px-4 py-5 md:px-8 md:py-10 lg:px-10 ${hideAddButton ? "" : "pb-28 md:pb-12"}`}>
-          <div key={pathname}>
+          <div key={pathname} className="page-enter">
             <TopBarTitle.Provider value={pageTitle(pathname, isAdmin).title}>{children}</TopBarTitle.Provider>
           </div>
         </main>
@@ -340,7 +343,8 @@ function PhoneTopBar({ pathname, isAdmin, arrows, menuOpen, onMenu, onSearch }) 
  * top. Closes on a tap outside, a swipe to the left, or Android's Back button.
  */
 function Drawer({ open, onClose, children }) {
-    const { user, signOut } = useAuth();
+    const { user } = useAuth();
+    const [asking, setAsking] = useState(false);
     const [drag, setDrag] = useState(0);
     const startX = useRef(null);
     // The page behind stays still while the menu is open.
@@ -388,11 +392,11 @@ function Drawer({ open, onClose, children }) {
         </div>
         <div className="flex-1 overflow-y-auto">{children}</div>
         <div className="border-t border-white/[0.08] py-3">
-          <Link to="/welcome" replace onClick={onClose} className={row}>
+          <Link to="/guide" replace onClick={onClose} className={row}>
             <HelpIcon width={19} height={19} className="text-white/60"/>
             How XPNS works
           </Link>
-          <button type="button" onClick={() => void signOut()} className={`${row} w-[calc(100%-1.5rem)]`}>
+          <button type="button" onClick={() => { setAsking(true); }} className={`${row} w-[calc(100%-1.5rem)]`}>
             <LogoutIcon width={19} height={19} className="text-white/60"/>
             Sign out
           </button>
@@ -403,6 +407,7 @@ function Drawer({ open, onClose, children }) {
           <span className="font-display text-[12px] font-semibold text-white/60">Velocity is Value.</span>
         </div>
       </aside>
+      {asking ? <SignOutDialog onClose={() => { setAsking(false); }}/> : null}
     </div>);
 }
 
@@ -424,20 +429,21 @@ function BottomTabs({ pathname, isAdmin, waiting }) {
             : { href: "/alerts", label: "Alerts", icon: BellIcon, active: pathname === "/alerts", count: unread },
         { href: "/account", label: "Account", icon: UserIcon, active: pathname === "/account" },
     ].filter(Boolean);
-    return (<nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-30 flex select-none border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(22_25_31/0.06)] md:hidden">
+    // Padding follows the phone's own safe areas: rounded corners, the home bar and side notches.
+    return (<nav aria-label="Tabs" style={{ paddingLeft: "max(6px, env(safe-area-inset-left))", paddingRight: "max(6px, env(safe-area-inset-right))", paddingBottom: "env(safe-area-inset-bottom)" }} className="fixed inset-x-0 bottom-0 z-30 grid select-none grid-cols-5 border-t border-line bg-surface/95 shadow-[0_-4px_16px_rgb(22_25_31/0.06)] backdrop-blur md:hidden">
       {tabs.map((tab) => {
             const Icon = tab.icon;
             if (tab.main)
-                return (<Link key={tab.href} to={tab.href} aria-label="Add a bill" aria-current={tab.active ? "page" : undefined} className="flex flex-1 flex-col items-center justify-center py-1.5">
-              <span className="btn-primary flex size-12 -translate-y-3 items-center justify-center rounded-full shadow-[0_6px_16px_rgb(20_48_94/0.35)] active:scale-95">
+                return (<Link key={tab.href} to={tab.href} aria-label="Add a bill" aria-current={tab.active ? "page" : undefined} className="flex min-w-0 flex-col items-center justify-center">
+              <span className="btn-primary flex size-[52px] -translate-y-3 items-center justify-center rounded-full shadow-[0_8px_20px_-4px_rgb(20_48_94/0.45)] ring-4 ring-background transition-transform active:scale-95">
                 <Icon width={24} height={24}/>
               </span>
             </Link>);
-            return (<Link key={tab.href} to={tab.href} aria-current={tab.active ? "page" : undefined} className={`relative flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[11.5px] font-medium active:bg-sunken ${tab.active ? "text-accent" : "text-muted"}`}>
-            <span className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${tab.active ? "bg-accent-soft" : ""}`}>
+            return (<Link key={tab.href} to={tab.href} aria-current={tab.active ? "page" : undefined} className={`relative flex h-16 min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${tab.active ? "text-brand-blue" : "text-muted"}`}>
+            <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-[background-color,transform] duration-200 active:scale-90 ${tab.active ? "bg-accent-soft" : ""}`}>
               <Icon width={21} height={21}/>
             </span>
-            {tab.label}
+            <span className="max-w-full truncate px-0.5">{tab.label}</span>
             {tab.count ? (<span className="absolute right-[calc(50%-24px)] top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-[10.5px] font-semibold leading-[18px] text-white tabular">
                 {tab.count}
               </span>) : null}

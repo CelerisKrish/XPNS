@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router";
 import { useUser } from "@/components/auth";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -40,7 +39,7 @@ export default function AccountPage() {
         }
     }
     return (<div className="max-w-3xl">
-      <PageHeader title="Account" description="Your details on the reimbursement form, and your password."/>
+      <PageHeader title="Account" description="Your details and your password."/>
 
       <Card className="mb-6 overflow-hidden">
         <div className="brand-panel flex items-center gap-4 px-5 py-6 text-white">
@@ -48,14 +47,14 @@ export default function AccountPage() {
           <div className="min-w-0">
             <p className="truncate text-[17px] font-semibold tracking-[-0.01em]">{user.full_name}</p>
             <p className="truncate text-sm text-white/60">
-              {[user.designation, user.email].filter(Boolean).join(" · ")}
+              {user.email}
             </p>
           </div>
         </div>
         <dl className="grid text-sm sm:grid-cols-2">
           <div className="border-b border-line px-5 py-3.5 sm:border-b-0 sm:border-r">
-            <dt className="text-xs text-muted">Reporting manager</dt>
-            <dd className="mt-0.5 font-medium">{user.reporting_manager || "—"}</dd>
+            <dt className="text-xs text-muted">Designation</dt>
+            <dd className="mt-0.5 font-medium">{user.designation || "—"}</dd>
           </div>
           <div className="px-5 py-3.5">
             <dt className="text-xs text-muted">Role</dt>
@@ -63,10 +62,7 @@ export default function AccountPage() {
           </div>
         </dl>
         <p className="border-t border-line bg-sunken/40 px-5 py-3 text-xs text-muted">
-          {user.role === "admin" ? "Change details from People." : "To change these, ask the founder."}{" "}
-          <Link to="/welcome" className="font-medium text-accent underline-offset-4 hover:underline">
-            Show the welcome again
-          </Link>
+          {user.role === "admin" ? "Change details from People." : "To change these, ask the founder."}
         </p>
       </Card>
 

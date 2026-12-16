@@ -15,8 +15,8 @@ function percentText(row) {
 function Track({ row, height = 8 }) {
     const look = BUDGET_LOOK[row.level] ?? BUDGET_LOOK.green;
     const width = Math.min(100, Math.max(0, row.percent ?? 0));
-    return (<span className="block w-full overflow-hidden bg-sunken" style={{ height }} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(row.percent ?? 0)} aria-label={`Budget used: ${percentText(row)}`}>
-      <span className="block h-full" style={{ width: `${String(width)}%`, background: look.bar }}/>
+    return (<span className="block w-full overflow-hidden rounded-full bg-sunken" style={{ height }} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(row.percent ?? 0)} aria-label={`Budget used: ${percentText(row)}`}>
+      <span className="bar-fill block h-full rounded-full" style={{ width: `${String(width)}%`, background: look.bar }}/>
     </span>);
 }
 

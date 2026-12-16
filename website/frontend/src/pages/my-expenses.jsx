@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSWRConfig } from "swr";
 import { useUser } from "@/components/auth";
-import { BudgetMeter } from "@/components/budget-meter";
 import { MonthPicker } from "@/components/month-picker";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader, Stat, StatRow } from "@/components/ui/card";
@@ -159,6 +158,49 @@ function compactINR(n) {
         return `₹${String(Math.round(n / 100) / 10)}k`;
     return `₹${String(Math.round(n))}`;
 }
+/** The budget bar on the navy card: lighter colours, so they read on dark. */
+const ON_DARK = {
+    green: { bar: "#5fd49a", text: "text-[#7fe0ad]", word: "Within budget" },
+    yellow: { bar: "#ffc45c", text: "text-[#ffd27f]", word: "Close to the limit" },
+    red: { bar: "#ff8a80", text: "text-[#ffa39b]", word: "Over budget" },
+};
+/** The month at a glance: what you claimed, how many bills, and how much of your budget it used. */
+function ClaimCard({ month, loading, amount, bills, budget, budgetError }) {
+    const look = budget ? ON_DARK[budget.level] ?? ON_DARK.green : null;
+    const left = budget ? Number(budget.left_inr) : 0;
+    const used = budget ? Math.min(100, Math.max(0, budget.percent ?? 0)) : 0;
+    return (<section aria-label={`What you claimed in ${monthLabel(month)}`} className="claim-card mb-8 overflow-hidden rounded-2xl px-5 py-6 text-white md:px-8 md:py-7">
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-12">
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-white/70">Claimed in {monthLabel(month)}</p>
+          <p className="mt-2.5 text-[38px] font-medium leading-none tracking-[-0.02em] md:text-[46px]">
+            {loading ? <Skeleton className="h-10 w-52 bg-white/15"/> : <Money value={amount}/>}
+          </p>
+          <p className="mt-3 text-[13.5px] text-white/70">
+            {loading ? "\u00a0" : `${String(bills)} ${bills === 1 ? "bill" : "bills"} this month`}
+          </p>
+        </div>
+        <div className="min-w-0">
+          {budget && look ? (<>
+              <div className="flex items-baseline justify-between gap-4 text-[13px]">
+                <span className="font-medium text-white/80">Monthly budget</span>
+                <span className={`font-semibold ${look.text}`}>{look.word} · {budget.percent === null ? "–" : `${String(Math.round(budget.percent))}%`}</span>
+              </div>
+              <span className="mt-2.5 block h-2 overflow-hidden rounded-full bg-white/15" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)} aria-label="Budget used">
+                <span className="bar-fill block h-full rounded-full" style={{ width: `${String(used)}%`, background: look.bar }}/>
+              </span>
+              <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[13px] text-white/70">
+                <span><span className="font-semibold text-white"><Money value={budget.spent_inr}/></span> of <Money value={budget.budget_inr}/></span>
+                <span className={left < 0 ? `font-semibold ${look.text}` : ""}>
+                  {left < 0 ? <><Money value={-left}/> over</> : <><Money value={left}/> left</>}
+                </span>
+              </div>
+              <p className="mt-2 text-[12px] text-white/50">Drafts and rejected bills don't count.</p>
+            </>) : budgetError ? (<p className="text-[13px] text-white/70">Could not load your budget.</p>) : (<Skeleton className="h-[74px] w-full bg-white/10"/>)}
+        </div>
+      </div>
+    </section>);
+}
 /** Everything claimed in the month: every bill except rejected ones. */
 const CLAIMED = ["draft", "sent_back", "submitted", "approved", "paid"];
 /** The ledger strip under the month's total: where the claimed money stands. */
@@ -222,36 +264,10 @@ export default function MyExpensesPage() {
     const slices = categorySlices(claimed);
     const picked = slices.find((sl) => sl.key === category) ?? null;
     const pickedIndex = picked ? slices.indexOf(picked) : -1;
-    const left = budget ? Number(budget.left_inr) : null;
     return (<div>
       <PageHeader title={`Your ${monthLabel(month)} claim`} actions={<MonthPicker value={month} onChange={changeMonth}/>}/>
 
-      <section aria-label={`What you claimed in ${monthLabel(month)}`} className="mb-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-end">
-        <div>
-          <p className="text-[12px] font-semibold text-muted">Claimed in {monthLabel(month)}</p>
-          <p className="mt-3 text-[44px] font-medium leading-none text-foreground">
-            {loading ? <Skeleton className="h-11 w-56"/> : (<span className="ledger-total inline-block tabular">
-                <Money value={claimedAmount}/>
-              </span>)}
-          </p>
-          <p className="mt-4 text-[14px] text-foreground">
-            {loading ? "…" : `${String(claimed.length)} ${claimed.length === 1 ? "bill" : "bills"}`}
-            {budget && left !== null ? (<span className={left < 0 ? "text-danger" : "text-muted"}>
-                {" · "}
-                {left < 0 ? <><Money value={-left}/> over</> : <><Money value={left}/> left of</>} your <Money value={budget.budget_inr}/> budget
-              </span>) : null}
-          </p>
-          <p className="mt-1 text-[13px] text-muted">
-            Approved bills go into the Excel form. The founder marks each one paid once the money reaches you.
-          </p>
-        </div>
-        <div className="lg:border-l lg:border-line lg:pl-8">
-          {budget ? (<BudgetMeter row={budget} title={`Budget for ${monthLabel(month)}`}/>) : budgets.error ? (<p className="text-sm text-muted">Could not load your budget.</p>) : (<Skeleton className="h-[74px] w-full"/>)}
-          <p className="mt-3 text-[12px] text-muted">
-            Drafts and rejected bills don't count.
-          </p>
-        </div>
-      </section>
+      <ClaimCard month={month} loading={loading} amount={claimedAmount} bills={claimed.length} budget={budget} budgetError={Boolean(budgets.error)}/>
 
       {/* The ledger strip runs the full width of the page, edge to edge. */}
       <StatRow className="-mx-4 mb-10 md:-mx-8 lg:-mx-10">
@@ -265,7 +281,7 @@ export default function MyExpensesPage() {
             : `${String(Math.max(0, (summary?.row_limit ?? 16) - (summary?.excel_rows ?? 0)))} left`}/>
       </StatRow>
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      <div className="stagger mb-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader title={picked ? `Spending by day · ${picked.label}` : "Spending by day"} description={picked ? `Only ${picked.label.toLowerCase()} bills in ${monthLabel(month)}. Pick it again in By category to see everything.` : `Bill dates in ${monthLabel(month)}`}/>
           <div className="p-5">

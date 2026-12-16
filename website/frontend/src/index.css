@@ -10,8 +10,8 @@
  * XPNS turns paper bills into the company's Excel form, so it looks like the documents it handles:
  * bill paper, ink, ruled lines, Celeris navy for actions and blue for what is selected or totalled.
  * IBM Plex Sans for everything you read, IBM Plex Mono for every figure (the claim PDF uses Plex too).
- * One corner radius (6px), no shadows except on menus and dialogs, and one animation: the scan line
- * while a bill is being read.
+ * Soft corners, a whisper of shadow under cards, and short, quiet motion: screens rise in, bars
+ * fill, dialogs settle. All of it is switched off for people who ask their phone for less motion.
  */
 :root {
   --background: #eef3fa;
@@ -24,7 +24,7 @@
   --line-strong: #b9c8dd;
   --accent: #14305e;
   --accent-strong: #0b2049;
-  --accent-soft: #e8ebf1;
+  --accent-soft: #e6eefc;
   /* Highlight blue: the selected row, the current page, focus, and the double rule under totals. */
   --brand-blue: #1f6feb;
   /* Light blue, for the same job on the navy sidebar and sign-in panel. */
@@ -246,4 +246,50 @@ h3 {
   .scan-line {
     animation: xpns-scan 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* The month's claim: a navy card, lit from the top right             */
+/* ------------------------------------------------------------------ */
+.claim-card {
+  background:
+    radial-gradient(120% 150% at 100% 0%, rgb(76 141 255 / 0.32) 0%, transparent 52%),
+    linear-gradient(160deg, #1a3d78 0%, #0b2049 100%);
+  box-shadow: 0 1px 2px rgb(11 32 73 / 0.2), 0 12px 32px -12px rgb(11 32 73 / 0.45);
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion                                                              */
+/* ------------------------------------------------------------------ */
+@keyframes xpns-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes xpns-fill {
+  from { transform: scaleX(0); }
+  to { transform: none; }
+}
+@keyframes xpns-settle {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes xpns-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* A new screen rises in; the transform ends at none so fixed children stay put afterwards. */
+  .page-enter { animation: xpns-rise 260ms var(--ease-out) both; }
+  /* Lists and cards arrive one after another, 40 ms apart. */
+  .stagger > * { animation: xpns-rise 320ms var(--ease-out) both; }
+  .stagger > :nth-child(2) { animation-delay: 40ms; }
+  .stagger > :nth-child(3) { animation-delay: 80ms; }
+  .stagger > :nth-child(4) { animation-delay: 120ms; }
+  .stagger > :nth-child(5) { animation-delay: 160ms; }
+  .stagger > :nth-child(n + 6) { animation-delay: 200ms; }
+  .bar-fill { transform-origin: left center; animation: xpns-fill 700ms var(--ease-out) both; }
+  dialog[open] { animation: xpns-settle 220ms var(--ease-out); }
+  dialog[open]::backdrop { animation: xpns-fade 220ms ease-out; }
+  .press { transition: transform 120ms ease-out, background-color 150ms ease-out; }
+  .press:active { transform: scale(0.98); }
 }

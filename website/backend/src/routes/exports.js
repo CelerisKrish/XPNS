@@ -18,6 +18,7 @@ import { buildProofPdf } from "../services/proof-pdf.js";
 import { loadHistory, loadProofs } from "../services/proof-pack.js";
 export const exportsRouter = Router();
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const filenamePart = (text) => text.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "employee";
 /** A year's claim, or one month of it (month: YYYY-MM, its year implied). */
 const claimQuery = z
@@ -39,6 +40,12 @@ async function loadClaim(user, query) {
     if (!owner)
         throw notFound("Person not found.");
     const rows = await findAll("expenses", { user_id: owner.id, status: { $in: [...IN_EXCEL] }, bill_date: { $gte: from, $lte: to } }, { sort: { id: 1 } });
+    // An empty company form looks like a broken download: say why there is nothing in it instead.
+    if (!rows.length) {
+        const when = month ? `${MONTH_NAMES[month - 1] ?? ""} ${String(year)}` : String(year);
+        const whose = owner.id === user.id ? "You have" : `${owner.full_name} has`;
+        throw new HttpError(404, `${whose} no approved or paid bills in ${when}. The Excel form and the claim PDF hold only bills a founder has approved. JSON lists every bill.`);
+    }
     const advances = new Map();
     for (const a of await findAll("cash_advances", { user_id: owner.id, given_on: { $gte: from, $lte: to } }, { fields: ["given_on", "amount_paise"] })) {
         const month = Number(a.given_on.slice(5, 7));

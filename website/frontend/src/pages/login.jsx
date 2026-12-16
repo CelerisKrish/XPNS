@@ -126,12 +126,6 @@ export default function LoginPage() {
       </section>
 
       <section className="app-canvas relative -mt-6 flex flex-1 flex-col rounded-t-[22px] px-6 py-8 sm:px-10 lg:mt-0 lg:rounded-none">
-        <div className="flex items-center justify-end">
-          <span className="text-[13px] text-subtle">
-            Need access? <span className="font-medium text-foreground">Ask the founder</span>
-          </span>
-        </div>
-
         <div className="flex flex-1 items-start justify-start py-6 sm:pl-4 lg:items-center lg:py-12 lg:pl-12">
           <div className="w-full max-w-[380px]">
             <h1 className="text-[28px] font-semibold text-foreground">Sign in</h1>

@@ -427,10 +427,16 @@ describe("the Bills page", () => {
 
     it("downloads one month of the company form", async () => {
         const month = TODAY.slice(0, 7);
+        const sent = await create(asha, { paid_to: "Asha Month Cafe", submit: true });
+        expect((await founder.post(`/api/expenses/${String(sent.expenses[0].id)}/review`).send({ action: "approve" })).status).toBe(200);
         const excel = await asha.get(`/api/exports/excel?month=${month}`).buffer(true).parse(binary);
         expect(excel.status).toBe(200);
         expect(excel.headers["content-disposition"]).toMatch(/Reimbursement-Asha-Verma-[A-Z][a-z]{2}-\d{4}\.xlsx/);
         expect((await asha.get("/api/exports/excel?month=2026-13")).status).toBe(422);
+        // A month with no approved bills says so rather than sending an empty form.
+        const empty = await asha.get("/api/exports/pdf?month=2001-02");
+        expect(empty.status).toBe(404);
+        expect(empty.body.detail).toMatch(/no approved or paid bills in February 2001/);
         expect((await asha.get(`/api/exports/excel?year=1999&month=${month}`)).status).toBe(422);
     });
 });

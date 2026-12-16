@@ -2,8 +2,12 @@ import { useLayoutEffect, useRef } from "react";
 import { Link } from "react-router";
 import { useTopBarTitle } from "@/components/page-title";
 import { ChevronLeftIcon } from "@/components/ui/icons";
+/**
+ * min-w-0: inside a grid or flex row a card may shrink to the screen, never push the page wider
+ * (a chart's natural width once pushed the Home cards against the phone's right edge).
+ */
 export function Card({ children, className = "" }) {
-    return <section className={`rounded-xl border border-line bg-surface shadow-card ${className}`}>{children}</section>;
+    return <section className={`min-w-0 rounded-xl border border-line bg-surface shadow-card ${className}`}>{children}</section>;
 }
 /** A card's own heading row: a title on the left, an optional action on the right, a hairline below. */
 export function CardHeader({ title, description, action }) {
