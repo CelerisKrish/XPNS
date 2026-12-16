@@ -1,8 +1,9 @@
+import { Navigate } from "react-router";
 import { useUser } from "./auth";
-import { Notice } from "./ui/notice";
+/** Founder pages: anyone else opening one (an old link, a typed address) lands on their Home. */
 export function AdminOnly({ children }) {
     const user = useUser();
     if (user.role !== "admin")
-        return <Notice tone="error">Only the founder can open this page.</Notice>;
+        return <Navigate to="/" replace/>;
     return <>{children}</>;
 }

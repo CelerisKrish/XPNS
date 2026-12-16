@@ -1,5 +1,6 @@
 /** Thin client for the XPNS API. All calls go through the same-origin /api rewrite. */
 import { isNativeApp, shareFile } from "@/lib/native";
+import { loginUrl } from "@/lib/next";
 export class ApiError extends Error {
     status;
     constructor(status, message) {
@@ -27,7 +28,7 @@ async function request(path, init = {}) {
     const response = await fetch(`/api${path}`, { ...init, headers, credentials: "same-origin" });
     if (response.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/")) {
         // Outside React: a hard redirect also clears any cached data from the expired session.
-        window.location.assign("/login");
+        window.location.assign(loginUrl());
     }
     if (!response.ok) {
         const body = await response.json().catch(() => null);

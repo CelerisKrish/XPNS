@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
@@ -8,6 +8,7 @@ import { PasswordInput } from "@/components/ui/password";
 import { ApiError, api } from "@/lib/api";
 import { announceAccount } from "@/lib/account-channel";
 import { needsDeviceSetup } from "@/lib/device-access";
+import { afterSignIn } from "@/lib/next";
 /* ------------------------------------------------------------------ */
 /* The brand panel: one bill and the row of the company form it        */
 /* became. A still picture, no animation. Synthetic demo figures.      */
@@ -70,6 +71,16 @@ function Exhibit() {
 }
 /* ------------------------------------------------------------------ */
 export default function LoginPage() {
+    const nextParam = new URLSearchParams(window.location.search).get("next");
+    // Already signed in (a bookmark of this page, the Back button): go straight in.
+    useEffect(() => {
+        let gone = false;
+        void api.get("/auth/me").then((me) => {
+            if (!gone && me?.id && me.onboarded && !me.must_change_password)
+                window.location.replace(afterSignIn(me, nextParam));
+        }, () => undefined);
+        return () => { gone = true; };
+    }, [nextParam]);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState(null);
@@ -83,7 +94,7 @@ export default function LoginPage() {
             const { user } = await api.post("/auth/login", { email, password });
             // Other open XPNS tabs now belong to this person; they switch over instead of mixing two people.
             announceAccount(user.id);
-            const home = user.role === "admin" ? "/admin" : "/";
+            const home = afterSignIn(user, nextParam);
             // New to XPNS: the welcome (it includes camera and photos). New to this phone or
             // browser: the camera and photos step first, then home.
             const next = !user.onboarded ? "/welcome" : (await needsDeviceSetup()) ? `/device?next=${encodeURIComponent(home)}` : home;
@@ -161,7 +172,11 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <p className="text-center text-[12px] text-muted lg:text-left">Celeris Venture Systems · internal tool</p>
+        <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[12px] text-muted lg:justify-start">
+          <span>Celeris Venture Systems · internal tool</span>
+          <a href="/terms" className="font-medium text-foreground/80 underline-offset-4 hover:underline">Terms</a>
+          <a href="/privacy" className="font-medium text-foreground/80 underline-offset-4 hover:underline">Privacy</a>
+        </p>
       </section>
     </main>);
 }

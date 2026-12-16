@@ -1,3 +1,4 @@
+import NotFoundPage from "@/pages/not-found";
 import { Link, useNavigate, useParams } from "react-router";
 import { useState } from "react";
 import { useUser } from "@/components/auth";
@@ -36,7 +37,10 @@ export default function ExpensePage() {
         await Promise.all([expenseQuery.mutate(), historyQuery.mutate()]);
     };
     if (expenseQuery.error && !expense) {
-        return <Notice tone="error">{expenseQuery.error instanceof ApiError ? expenseQuery.error.message : "Could not load this expense."}</Notice>;
+        // A bill that was deleted, or is someone else's, gets the same screen as any missing page.
+        if (expenseQuery.error instanceof ApiError && expenseQuery.error.status === 404)
+            return <NotFoundPage what="bill"/>;
+        return <Notice tone="error">{expenseQuery.error instanceof ApiError ? expenseQuery.error.message : "Could not load this bill. Check your connection and try again."}</Notice>;
     }
     if (!expense)
         return <Card><ListSkeleton rows={5}/></Card>;

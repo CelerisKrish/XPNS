@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { useUser } from "@/components/auth";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -66,7 +67,7 @@ export default function AccountPage() {
         </p>
       </Card>
 
-      <Card>
+      <Card className="mb-6">
         <CardHeader title="Change password" description="Changing it signs you out on every other device."/>
         <form onSubmit={(e) => void submit(e)} className="p-5">
           <div className="max-w-sm space-y-5">
@@ -89,5 +90,10 @@ export default function AccountPage() {
           </div>
         </form>
       </Card>
+      <nav aria-label="Policies" className="flex flex-wrap gap-x-5 gap-y-2 px-1 text-[13.5px] font-medium">
+        <Link to="/guide" className="text-brand-blue underline-offset-4 hover:underline">How XPNS works</Link>
+        <Link to="/terms" className="text-brand-blue underline-offset-4 hover:underline">Terms of use</Link>
+        <Link to="/privacy" className="text-brand-blue underline-offset-4 hover:underline">Privacy</Link>
+      </nav>
     </div>);
 }

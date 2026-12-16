@@ -4,6 +4,7 @@ import { useAuth } from "@/components/auth";
 import { Logo, LogoLoader } from "@/components/brand/logo";
 import { DeviceAccess } from "@/components/device-access";
 import { Button } from "@/components/ui/button";
+import { afterSignIn, loginUrl } from "@/lib/next";
 
 /**
  * Shown right after signing in on a phone or browser that has not been set up yet: the camera
@@ -13,10 +14,9 @@ export default function DevicePage() {
     const { user, loading } = useAuth();
     const navigate = useNavigate();
     const [params] = useSearchParams();
-    const next = params.get("next")?.startsWith("/") ? params.get("next") : "/";
     useEffect(() => {
         if (!loading && !user)
-            void navigate("/login", { replace: true });
+            void navigate(loginUrl(window.location), { replace: true });
     }, [loading, user, navigate]);
     if (!user)
         return <LogoLoader />;
@@ -31,7 +31,7 @@ export default function DevicePage() {
           <DeviceAccess />
         </div>
         <div className="mt-8 flex justify-end">
-          <Button type="button" size="lg" onClick={() => { void navigate(next, { replace: true }); }}>
+          <Button type="button" size="lg" onClick={() => { void navigate(afterSignIn(user, params.get("next")), { replace: true }); }}>
             Continue
           </Button>
         </div>

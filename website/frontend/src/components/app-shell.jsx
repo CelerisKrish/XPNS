@@ -11,6 +11,7 @@ import { SignOutDialog } from "./sign-out-dialog";
 import { ChartIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, BellIcon, HomeIcon, InboxIcon, KeyIcon, PieIcon, LogoutIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, UserIcon, UsersIcon, } from "./ui/icons";
 import { useLiveSync } from "@/lib/live-sync";
 import { useApi } from "@/lib/use-api";
+import { loginUrl } from "@/lib/next";
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
 function NavLink({ item, onNavigate, replace = false }) {
     const Icon = item.icon;
@@ -195,7 +196,7 @@ export function AppShell({ children }) {
     }, [isAdmin, waiting]);
     useEffect(() => {
         if (!loading && !user)
-            void navigate("/login", { replace: true });
+            void navigate(loginUrl(window.location), { replace: true });
         else if (user && (!user.onboarded || user.must_change_password))
             void navigate("/welcome", { replace: true });
     }, [loading, user, navigate]);
@@ -295,7 +296,7 @@ export function AppShell({ children }) {
           </div>
         </header>
 
-        <Drawer open={menuOpen} onClose={closeMenu}>
+        <Drawer open={menuOpen} onClose={closeMenu} onNavigate={close}>
           <nav className="flex flex-col gap-6 py-5" aria-label="Main">
             <NavGroup title="Main" items={main} onNavigate={close} replace/>
             {isAdmin ? <NavGroup title="Founder" items={founder} onNavigate={close} replace/> : null}
@@ -342,7 +343,12 @@ function PhoneTopBar({ pathname, isAdmin, arrows, menuOpen, onMenu, onSearch }) 
  * The side menu on phones: slides in from the left over a dimmed page, with the person at the
  * top. Closes on a tap outside, a swipe to the left, or Android's Back button.
  */
-function Drawer({ open, onClose, children }) {
+/**
+ * onClose steps back out of the menu's history step (Back, a tap outside, a swipe). A link in the
+ * menu instead replaces that step with its page and calls onNavigate: stepping back as well would
+ * undo the link and land on the page the menu was opened from.
+ */
+function Drawer({ open, onClose, onNavigate, children }) {
     const { user } = useAuth();
     const [asking, setAsking] = useState(false);
     const [drag, setDrag] = useState(0);
@@ -392,7 +398,7 @@ function Drawer({ open, onClose, children }) {
         </div>
         <div className="flex-1 overflow-y-auto">{children}</div>
         <div className="border-t border-white/[0.08] py-3">
-          <Link to="/guide" replace onClick={onClose} className={row}>
+          <Link to="/guide" replace onClick={onNavigate} className={row}>
             <HelpIcon width={19} height={19} className="text-white/60"/>
             How XPNS works
           </Link>
@@ -405,6 +411,10 @@ function Drawer({ open, onClose, children }) {
           <img src="/celeris-logo-white.png" alt="Celeris Venture Systems" width={52} height={20} className="h-5 w-auto opacity-80"/>
           <span aria-hidden="true" className="h-4 w-px bg-white/15"/>
           <span className="font-display text-[12px] font-semibold text-white/60">Velocity is Value.</span>
+          <span className="ml-auto flex gap-3 text-[11.5px] text-white/50">
+            <Link to="/terms" replace onClick={onNavigate} className="hover:text-white">Terms</Link>
+            <Link to="/privacy" replace onClick={onNavigate} className="hover:text-white">Privacy</Link>
+          </span>
         </div>
       </aside>
       {asking ? <SignOutDialog onClose={() => { setAsking(false); }}/> : null}
