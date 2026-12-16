@@ -13,8 +13,8 @@ export function LogoMark({ size = 28, className = "", onDark = false }) {
     return (<svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className={`shrink-0 ${className}`}>
       <defs>
         <linearGradient id={`${id}t`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#1a3d78"/>
-          <stop offset="1" stopColor="#0b2049"/>
+          <stop offset="0" stopColor="#2a2c34"/>
+          <stop offset="1" stopColor="#0c0d10"/>
         </linearGradient>
         <mask id={`${id}m`} maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
           <rect width="32" height="32" fill="#fff"/>

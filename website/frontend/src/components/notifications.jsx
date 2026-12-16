@@ -74,7 +74,7 @@ function kindOf(n) {
     if (t.includes("paid"))
         return { Icon: WalletIcon, tile: "bg-[#e7f6ec] text-[#15803d]" };
     if (t.includes("approved"))
-        return { Icon: CheckCircleIcon, tile: "bg-[#e6eefc] text-[#1f5fd1]" };
+        return { Icon: CheckCircleIcon, tile: "bg-[#e3f4fb] text-[#0a7fb0]" };
     if (t.includes("sent back"))
         return { Icon: ArrowBackIcon, tile: "bg-[#fdf0e6] text-[#c2410c]" };
     if (t.includes("rejected") || n.tone === "error")

@@ -132,7 +132,7 @@ export function ExpenseTable({ expenses: all, showOwner = false, showCheck = fal
             </tr>
           </thead>
           <tbody>
-            {expenses.map((e) => (<tr key={e.id} className="group relative border-b border-line transition-colors duration-200 last:border-0 hover:bg-[#e3eaf5]">
+            {expenses.map((e) => (<tr key={e.id} className="group relative border-b border-line transition-colors duration-200 last:border-0 hover:bg-[#f0f0f3]">
                 <td className="relative whitespace-nowrap py-4 pl-5 pr-4 text-muted tabular">
                   {formatDate(e.bill_date)}
                 </td>

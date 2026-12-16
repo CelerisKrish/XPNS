@@ -315,7 +315,7 @@ export default function WelcomePage() {
             return (<li key={s.title}>
                 <button type="button" disabled={i > step} onClick={() => { setStep(i); }} className="relative flex w-full items-center gap-4 rounded-lg py-3 text-left disabled:cursor-default">
                   <span className={`relative z-10 flex size-[31px] shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular transition-colors duration-300 ${current
-                    ? "border-signal bg-[#14305e] text-white"
+                    ? "border-signal bg-[#15161b] text-white"
                     : done
                         ? "border-white/40 bg-ink text-white"
                         : "border-white/[0.15] bg-ink text-white/40"}`}>

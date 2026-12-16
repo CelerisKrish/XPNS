@@ -73,9 +73,9 @@ const PATHS = {
     </>),
 };
 
-/** Group colours: warm for stays, blue for travel, teal for meals, slate navy for office. */
-const GROUP_COLOUR = { hotel: "#b25e1f", travel_meals: "#b25e1f", food_on_job: "#0e8a7c", client_staff_meetings: "#0e8a7c", travel_domestic: "#2463d9", travel_international: "#2463d9", work_allowance: "#2463d9", airfare: "#2463d9" };
-export const categoryColour = (category) => GROUP_COLOUR[category] ?? "#3f5578";
+/** Group colours: warm for stays, Celeris cyan for travel, teal for meals, slate for office. */
+const GROUP_COLOUR = { hotel: "#b25e1f", travel_meals: "#b25e1f", food_on_job: "#0e8a7c", client_staff_meetings: "#0e8a7c", travel_domestic: "#0a7fb0", travel_international: "#0a7fb0", work_allowance: "#0a7fb0", airfare: "#0a7fb0" };
+export const categoryColour = (category) => GROUP_COLOUR[category] ?? "#6b6e78";
 
 export function CategoryGlyph({ category, size = 20, className = "", style }) {
     return (<svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className} style={style}>

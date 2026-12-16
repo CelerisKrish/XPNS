@@ -91,7 +91,7 @@ function SentBackArt() {
 function AlertArt() {
     const notes = [
         { Icon: WalletIcon, tile: "bg-[#e7f6ec] text-[#15803d]", title: "Bill paid", body: "Hotel Sai Palace · ₹2,688.00", time: "2 min ago" },
-        { Icon: CheckCircleIcon, tile: "bg-[#e6eefc] text-[#1f5fd1]", title: "Bill approved", body: "Demo Cabs · ₹450.00", time: "1 h ago" },
+        { Icon: CheckCircleIcon, tile: "bg-[#e3f4fb] text-[#0a7fb0]", title: "Bill approved", body: "Demo Cabs · ₹450.00", time: "1 h ago" },
     ];
     return (<Panel className="p-1.5">
       {notes.map(({ Icon, tile, title, body, time }) => (<div key={title} className="flex items-start gap-3 rounded-lg px-2.5 py-2.5">
@@ -105,11 +105,11 @@ function AlertArt() {
 }
 
 function MonthArt() {
-    return (<div className="claim-card w-full max-w-[280px] rounded-xl p-4 text-white">
-      <p className="text-[11.5px] text-white/70">Claimed in December 2026</p>
-      <p className="mt-1.5 text-[26px] font-medium leading-none tabular">₹3,140.00</p>
-      <div className="mt-4 flex justify-between text-[11.5px]"><span className="text-white/75">Monthly budget</span><span className="font-semibold text-[#7fe0ad]">Within budget · 63%</span></div>
-      <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/15"><span className="bar-fill block h-full w-[63%] rounded-full bg-[#5fd49a]"/></span>
+    return (<div className="claim-card relative w-full max-w-[280px] overflow-hidden rounded-xl p-4 text-white">
+      <p className="text-[11.5px] text-white/60">Claimed in December 2026</p>
+      <p className="mt-2 text-[26px] font-medium leading-none tabular">₹3,140.00</p>
+      <div className="mt-4 flex justify-between text-[11.5px]"><span className="text-white/60">Budget ₹5,000.00</span><span className="font-semibold">63% used</span></div>
+      <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/15"><span className="bar-fill block h-full w-[63%] rounded-full bg-white"/></span>
     </div>);
 }
 
@@ -221,7 +221,6 @@ export default function GuidePage() {
     const steps = admin ? FOUNDER : EMPLOYEE;
     const [at, setAt] = useState(0);
     const startX = useRef(null);
-    const step = steps[at] ?? steps[0];
     const last = at === steps.length - 1;
     const go = (i) => { setAt(Math.max(0, Math.min(steps.length - 1, i))); };
     useEffect(() => {
@@ -265,22 +264,26 @@ export default function GuidePage() {
           <div className="flex gap-1.5 px-5 pt-5" aria-hidden="true">
             {steps.map((s, i) => (<span key={s.title} className={`h-1 flex-1 rounded-full transition-colors duration-300 ${i <= at ? "bg-brand-blue" : "bg-line"}`}/>))}
           </div>
-          <div key={at} className="page-enter">
-            <div className="mx-5 mt-5 flex min-h-[220px] items-center justify-center rounded-xl bg-[linear-gradient(180deg,#eef3fa,#e3ebf7)] px-5 py-7">
-              {step.art}
-            </div>
-            <div className="px-5 pb-2 pt-5 md:px-6">
-              <p className="text-[12.5px] font-semibold text-brand-blue">Step {at + 1} of {steps.length}</p>
-              <h2 className="mt-1 text-[21px] font-semibold tracking-[-0.01em]">{step.title}</h2>
-              <p className="mt-2 text-[14.5px] leading-relaxed text-foreground/85">{step.text}</p>
-              <p className="mt-3 rounded-lg bg-sunken/70 px-3.5 py-2.5 text-[13px] leading-relaxed text-muted">{step.tip}</p>
-            </div>
+          {/* Every step sits in the same grid cell and only the current one shows, so the card
+              is always as tall as its tallest step and the buttons below never move. */}
+          <div className="grid">
+            {steps.map((st, i) => (<div key={st.title} aria-hidden={i !== at} className={`[grid-area:1/1] ${i === at ? "guide-in" : "invisible"}`}>
+                <div className="mx-5 mt-5 flex h-[236px] items-center justify-center overflow-hidden rounded-xl bg-[linear-gradient(180deg,#f6f6f8,#ececf0)] px-5">
+                  {st.art}
+                </div>
+                <div className="px-5 pt-5 md:px-6">
+                  <p className="text-[12.5px] font-semibold text-brand-blue">Step {i + 1} of {steps.length}</p>
+                  <h2 className="mt-1 text-[21px] font-semibold tracking-[-0.01em]">{st.title}</h2>
+                  <p className="mt-2 text-[14.5px] leading-relaxed text-foreground/85">{st.text}</p>
+                  <p className="mt-3 rounded-lg bg-sunken/70 px-3.5 py-2.5 text-[13px] leading-relaxed text-muted">{st.tip}</p>
+                </div>
+              </div>))}
           </div>
-          <div className="mt-4 flex items-center justify-between gap-3 border-t border-line px-5 py-4">
-            <Button type="button" variant="ghost" onClick={() => { go(at - 1); }} className={at === 0 ? "invisible" : ""}>
+          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-line px-5 py-4">
+            <Button type="button" variant="secondary" onClick={() => { go(at - 1); }} disabled={at === 0} className="w-full">
               Back
             </Button>
-            {last ? (<ButtonLink to={admin ? "/admin" : "/expenses/new"}>{admin ? "Open approvals" : "Add a bill"}</ButtonLink>) : (<Button type="button" onClick={() => { go(at + 1); }}>
+            {last ? (<ButtonLink to={admin ? "/admin" : "/expenses/new"} className="w-full">{admin ? "Open approvals" : "Add a bill"}</ButtonLink>) : (<Button type="button" onClick={() => { go(at + 1); }} className="w-full">
                 Next
               </Button>)}
           </div>

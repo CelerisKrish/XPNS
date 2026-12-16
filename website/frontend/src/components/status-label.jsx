@@ -7,7 +7,7 @@ const TONE = {
     draft: "text-muted",
     submitted: "text-[#a35c00]",
     sent_back: "text-[#c2410c]",
-    approved: "text-[#1f5fd1]",
+    approved: "text-[#0a7fb0]",
     rejected: "text-danger",
     paid: "text-[#15803d]",
 };

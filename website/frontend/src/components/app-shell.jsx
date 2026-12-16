@@ -338,19 +338,19 @@ function PhoneTopBar({ pathname, isAdmin, arrows, menuOpen, onMenu, onSearch }) 
         return () => { window.removeEventListener("scroll", onScroll); };
     }, []);
     const home = pathname === "/";
-    const iconButton = "flex size-10 shrink-0 items-center justify-center rounded-xl text-foreground/80 transition-colors active:bg-sunken";
+    const iconButton = "flex size-11 shrink-0 items-center justify-center rounded-xl text-foreground transition-colors active:bg-sunken";
     return (<header style={{ paddingTop: "env(safe-area-inset-top)" }} className={`sticky top-0 z-20 select-none border-b bg-background/80 backdrop-blur-xl backdrop-saturate-150 transition-[border-color,box-shadow] duration-200 md:hidden ${scrolled ? "border-line shadow-[0_6px_20px_-12px_rgb(20_48_94/0.35)]" : "border-transparent"}`}>
-      <div className="flex h-14 items-center gap-0.5 px-2">
+      <div className="flex h-[68px] items-center gap-1 px-2.5">
         <button type="button" aria-expanded={menuOpen} aria-label="Open menu" onClick={onMenu} className={iconButton}>
-          <MenuIcon width={22} height={22}/>
+          <MenuIcon width={24} height={24}/>
         </button>
         {arrows.canBack ? (<button type="button" onClick={arrows.back} aria-label={arrows.backLabel} className={iconButton}>
             <ChevronLeftIcon width={24} height={24}/>
           </button>) : null}
         {home && user ? (<div className="min-w-0 flex-1 px-1.5 leading-tight">
-            <p className="truncate text-[12px] font-medium text-muted">{greeting()}</p>
-            <p className="truncate font-display text-[17px] font-semibold">{user.full_name.split(" ")[0]}</p>
-          </div>) : (<p className="min-w-0 flex-1 truncate px-1.5 font-display text-[17px] font-semibold">{title}</p>)}
+            <p className="truncate text-[13.5px] text-muted">{greeting()},</p>
+            <p className="truncate font-display text-[23px] font-semibold leading-[1.15] tracking-[-0.02em]">{user.full_name.split(" ")[0]}</p>
+          </div>) : (<p className="min-w-0 flex-1 truncate px-1 font-display text-[20px] font-semibold tracking-[-0.02em]">{title}</p>)}
         {arrows.canForward ? (<button type="button" onClick={arrows.forward} aria-label="Forward" className={iconButton}>
             <ChevronRightIcon width={24} height={24}/>
           </button>) : null}
@@ -406,7 +406,7 @@ function Drawer({ open, onClose, onNavigate, children }) {
     };
     const row = "mx-3 flex h-11 items-center gap-3.5 rounded-lg px-3.5 text-[14.5px] font-medium text-white/75 active:bg-white/[0.08]";
     return (<div className={`fixed inset-0 z-40 md:hidden ${open ? "" : "pointer-events-none"}`} aria-hidden={!open}>
-      <div onClick={onClose} className={`absolute inset-0 bg-[#060f22]/55 transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0"}`}/>
+      <div onClick={onClose} className={`absolute inset-0 bg-[#0c0d10]/55 transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0"}`}/>
       <aside role="dialog" aria-modal="true" aria-label="Menu" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} style={drag ? { transform: `translateX(${String(drag)}px)`, transition: "none" } : undefined} className={`nav-surface absolute inset-y-0 left-0 flex w-[84%] max-w-[320px] select-none flex-col transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${open ? "translate-x-0 shadow-[8px_0_32px_rgb(6_15_34/0.35)]" : "-translate-x-full shadow-none"}`}>
         <div className="border-b border-white/[0.08] px-6 pb-5 pt-6 text-white">
           <Logo onDark/>
@@ -425,14 +425,19 @@ function Drawer({ open, onClose, onNavigate, children }) {
             Sign out
           </button>
         </div>
-        <div className="flex items-center gap-3 border-t border-white/[0.08] px-6 py-4">
-          <img src="/celeris-logo-white.png" alt="Celeris Venture Systems" width={52} height={20} className="h-5 w-auto opacity-80"/>
-          <span aria-hidden="true" className="h-4 w-px bg-white/15"/>
-          <span className="font-display text-[12px] font-semibold text-white/60">Velocity is Value.</span>
-          <span className="ml-auto flex gap-3 text-[11.5px] text-white/50">
-            <Link to="/terms" replace onClick={onNavigate} className="hover:text-white">Terms</Link>
-            <Link to="/privacy" replace onClick={onNavigate} className="hover:text-white">Privacy</Link>
-          </span>
+        {/* Company line, then the policies on their own row, both on the same left edge, above the
+            phone's home bar. */}
+        <div style={{ paddingBottom: "max(16px, env(safe-area-inset-bottom))" }} className="border-t border-white/[0.08] px-6 pt-4">
+          <div className="flex items-center gap-3">
+            <img src="/celeris-logo-white.png" alt="Celeris Venture Systems" width={52} height={20} className="h-5 w-auto opacity-80"/>
+            <span aria-hidden="true" className="h-4 w-px bg-white/15"/>
+            <span className="font-display text-[12.5px] font-semibold text-white/60">Velocity is Value.</span>
+          </div>
+          <nav aria-label="Policies" className="mt-3 flex items-center gap-2 text-[12.5px] text-white/50">
+            <Link to="/terms" replace onClick={onNavigate} className="py-1 hover:text-white">Terms of use</Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/privacy" replace onClick={onNavigate} className="py-1 hover:text-white">Privacy</Link>
+          </nav>
         </div>
       </aside>
       {asking ? <SignOutDialog onClose={() => { setAsking(false); }}/> : null}
@@ -462,8 +467,8 @@ function BottomTabs({ pathname, isAdmin, waiting }) {
       {tabs.map((tab) => {
             const Icon = tab.icon;
             if (tab.main)
-                return (<Link key={tab.href} to={tab.href} aria-label="Add a bill" aria-current={tab.active ? "page" : undefined} className="flex min-w-0 flex-col items-center justify-center">
-              <span className="btn-primary flex size-[52px] -translate-y-3 items-center justify-center rounded-full shadow-[0_8px_20px_-4px_rgb(20_48_94/0.45)] ring-4 ring-background transition-transform active:scale-95">
+                return (<Link key={tab.href} to={tab.href} aria-label="Add a bill" aria-current={tab.active ? "page" : undefined} className="flex h-16 min-w-0 items-center justify-center">
+              <span className="btn-primary flex size-[46px] items-center justify-center rounded-full shadow-[0_4px_12px_-4px_rgb(17_18_22/0.5)] transition-transform active:scale-95">
                 <Icon width={24} height={24}/>
               </span>
             </Link>);

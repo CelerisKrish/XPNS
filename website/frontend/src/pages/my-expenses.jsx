@@ -8,7 +8,6 @@ import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Money } from "@/components/ui/money";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CategoryGlyph, categoryColour } from "@/components/expense/category-icon";
 import { StatusLabel } from "@/components/status-label";
 import { ChevronRightIcon, ReceiptIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
@@ -28,9 +27,9 @@ function perDay(month, expenses) {
     return out;
 }
 /** Chart colours: navy, blue, teal, ink grey, light blue. */
-const SLICE_COLORS = ["#14305e", "#1f6feb", "#0e9384", "#5b6170", "#9fb3cf"];
+const SLICE_COLORS = ["#15161b", "#d1166f", "#0a7fb0", "#8048a8", "#b8bac2"];
 /** The same colours for the daily bars when one category is picked. */
-const BAR_COLORS = ["bg-[#14305e]", "bg-[#1f6feb]", "bg-[#0e9384]", "bg-[#5b6170]", "bg-[#9fb3cf]"];
+const BAR_COLORS = ["bg-[#15161b]", "bg-[#d1166f]", "bg-[#0a7fb0]", "bg-[#8048a8]", "bg-[#b8bac2]"];
 /** The ring's slices: the four largest categories, then everything else together. */
 function categorySlices(expenses) {
     const totals = new Map();
@@ -161,19 +160,9 @@ function compactINR(n) {
         return `₹${String(Math.round(n / 100) / 10)}k`;
     return `₹${String(Math.round(n))}`;
 }
-/** The budget bar on the navy card: lighter colours, so they read on dark. */
-const ON_DARK = {
-    green: { bar: "#5fd49a", text: "text-[#7fe0ad]", word: "Within budget" },
-    yellow: { bar: "#ffc45c", text: "text-[#ffd27f]", word: "Close to the limit" },
-    red: { bar: "#ff8a80", text: "text-[#ffa39b]", word: "Over budget" },
-};
-/** A category's colour, lifted towards white so it reads on navy. */
-function onNavy(hex) {
-    const n = parseInt(hex.slice(1), 16);
-    const mix = (c) => Math.round(c + (255 - c) * 0.5);
-    return `rgb(${String(mix(n >> 16))} ${String(mix((n >> 8) & 255))} ${String(mix(n & 255))})`;
-}
-/** Turns the card over: the curved arrow on its corner. */
+/** Category colours on the ink card: the Celeris magenta, cyan and violet, lifted to read on dark. */
+const ON_INK = ["#ffffff", "#ff5fae", "#3cc8f5", "#b38be3", "#8b8e98"];
+/** Turns the card over. */
 function FlipIcon(props) {
     return (<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
       <path d="M15.5 8.5A6 6 0 0 0 4.6 6.2"/>
@@ -183,104 +172,83 @@ function FlipIcon(props) {
     </svg>);
 }
 /**
- * The month at a glance, on a card that turns over. Front: what you claimed and how much of
- * your budget it used. Back: where the money went, category by category. Tap, Enter or Space
- * turns it; people who ask for less motion get the other side without the turn.
+ * The month at a glance, on a card that turns over. Front: what you claimed and the budget.
+ * Back: where it went, as one split bar and a ruled list, like the ledger the claim becomes.
+ * Tap, Enter or Space turns it; with reduced motion it swaps sides without the turn.
  */
 function ClaimCard({ month, loading, amount, expenses, slices, budget, budgetError }) {
     const [flipped, setFlipped] = useState(false);
-    const [turning, setTurning] = useState(false);
-    const look = budget ? ON_DARK[budget.level] ?? ON_DARK.green : null;
+    const used = budget?.percent ?? null;
+    const over = used !== null && used > 100;
     const left = budget ? Number(budget.left_inr) : 0;
-    const used = budget ? Math.min(100, Math.max(0, budget.percent ?? 0)) : 0;
     const waiting = expenses.filter((e) => e.status === "submitted").length;
     const total = slices.reduce((sum, sl) => sum + sl.amount, 0);
-    const flip = () => {
-        setFlipped((f) => !f);
-        setTurning(false);
-        requestAnimationFrame(() => { setTurning(true); });
-    };
-    const face = "flip-face claim-card relative flex flex-col overflow-hidden rounded-2xl px-5 py-6 text-white md:px-8 md:py-7";
+    const flip = () => { setFlipped((f) => !f); };
+    const face = "flip-face claim-card relative flex flex-col overflow-hidden rounded-2xl px-5 pb-5 pt-6 text-white md:px-7 md:pb-6 md:pt-7";
+    const corner = (<span className="flex size-8 items-center justify-center rounded-lg text-white/60 ring-1 ring-inset ring-white/15">
+        <FlipIcon width={15} height={15}/>
+      </span>);
     return (<section aria-label={`What you claimed in ${monthLabel(month)}`} className="flip mb-6">
       <div role="button" tabIndex={0} aria-pressed={flipped} aria-label={flipped ? "Show the total" : "Show spending by category"} onClick={flip} onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 flip();
             }
-        }} onAnimationEnd={(e) => { if (e.animationName === "flip-lift") setTurning(false); }} className={`flip-inner cursor-pointer rounded-2xl outline-offset-4 ${flipped ? "is-flipped" : ""} ${turning ? "is-turning" : ""}`}>
+        }} className={`flip-inner cursor-pointer rounded-2xl outline-offset-4 ${flipped ? "is-flipped" : ""}`}>
         {/* Front */}
         <div className={face} aria-hidden={flipped}>
-          <div className="flex items-start justify-between gap-4">
-            <p className="text-[13px] font-medium text-white/70">Total claimed</p>
-            <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold text-white/85 ring-1 ring-inset ring-white/15">
-              <FlipIcon width={13} height={13}/> By category
-            </span>
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-[13px] font-medium text-white/60">Claimed in {monthLabel(month)}</p>
+            {corner}
           </div>
-          <div className="mt-2 grid flex-1 grid-rows-[auto_1fr] gap-6 lg:grid-cols-2 lg:grid-rows-1 lg:items-end lg:gap-12">
-            <div className="min-w-0">
-              <p className="text-[38px] font-medium leading-none tracking-[-0.02em] md:text-[46px]">
-                {loading ? <Skeleton className="h-10 w-52 bg-white/15"/> : <Money value={amount}/>}
-              </p>
-              <p className="mt-3.5 flex flex-wrap gap-2 text-[12.5px] font-medium">
-                <span className="rounded-full bg-white/10 px-2.5 py-1">{loading ? "…" : `${String(expenses.length)} ${expenses.length === 1 ? "bill" : "bills"}`}</span>
-                {waiting ? <span className="rounded-full bg-[#ffc45c]/15 px-2.5 py-1 text-[#ffd27f]">{waiting} waiting for approval</span> : null}
-              </p>
-            </div>
-            <div className="flex min-w-0 flex-col justify-end">
-              {budget && look ? (<div title="Drafts and rejected bills don't count towards the budget.">
-                  <div className="flex items-baseline justify-between gap-4 text-[13px]">
-                    <span className="font-medium text-white/80">Monthly budget</span>
-                    <span className={`font-semibold ${look.text}`}>{look.word} · {budget.percent === null ? "–" : `${String(Math.round(budget.percent))}%`}</span>
-                  </div>
-                  <span className="mt-2.5 block h-2 overflow-hidden rounded-full bg-white/15" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)} aria-label="Budget used">
-                    <span className="bar-fill block h-full rounded-full" style={{ width: `${String(used)}%`, background: look.bar }}/>
-                  </span>
-                  <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[13px] text-white/70">
-                    <span><span className="font-semibold text-white"><Money value={budget.spent_inr}/></span> of <Money value={budget.budget_inr}/></span>
-                    <span className={left < 0 ? `font-semibold ${look.text}` : ""}>
-                      {left < 0 ? <><Money value={-left}/> over</> : <><Money value={left}/> left</>}
-                    </span>
-                  </div>
-                </div>) : budgetError ? (<p className="text-[13px] text-white/70">Could not load your budget.</p>) : (<Skeleton className="h-[64px] w-full bg-white/10"/>)}
-              <p className="mt-4 border-t border-white/10 pt-3 text-[12px] text-white/50 lg:hidden">Tap the card to see where it went</p>
-            </div>
+          <p className="mt-3 text-[40px] font-medium leading-none tracking-[-0.03em] md:text-[48px]">
+            {loading ? <Skeleton className="h-10 w-52 bg-white/10"/> : <Money value={amount}/>}
+          </p>
+          <p className="mt-3 text-[13.5px] text-white/60">
+            {loading ? "…" : `${String(expenses.length)} ${expenses.length === 1 ? "bill" : "bills"}`}
+            {waiting ? <> · <span className="text-white">{waiting} waiting for approval</span></> : null}
+          </p>
+          <div className="mt-auto pt-7">
+            {budget ? (<div title="Drafts and rejected bills don't count towards the budget.">
+                <div className="flex items-baseline justify-between gap-4 text-[13px]">
+                  <span className="text-white/60">Budget <span className="font-medium text-white"><Money value={budget.budget_inr}/></span></span>
+                  <span className={`font-semibold ${over ? "text-[#ff5fae]" : "text-white"}`}>{used === null ? "–" : `${String(Math.round(used))}% used`}</span>
+                </div>
+                <span className="mt-2.5 block h-1 overflow-hidden rounded-full bg-white/15" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, used ?? 0))} aria-label="Budget used">
+                  <span className="bar-fill block h-full rounded-full" style={{ width: `${String(Math.min(100, Math.max(0, used ?? 0)))}%`, background: over ? "#ff5fae" : "#ffffff" }}/>
+                </span>
+                <p className={`mt-2 text-[12.5px] ${over ? "text-[#ff5fae]" : "text-white/60"}`}>
+                  {left < 0 ? <><Money value={-left}/> over budget</> : <><Money value={left}/> left this month</>}
+                </p>
+              </div>) : budgetError ? (<p className="text-[13px] text-white/60">Could not load your budget.</p>) : (<Skeleton className="h-[52px] w-full bg-white/10"/>)}
           </div>
         </div>
         {/* Back */}
-        <div className={`${face} flip-back claim-card-back`} aria-hidden={!flipped}>
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-[13px] font-medium text-white/70">Where it went</p>
-              <p className="mt-1 text-[20px] font-semibold"><Money value={total}/></p>
-            </div>
-            <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold text-white/85 ring-1 ring-inset ring-white/15">
-              <FlipIcon width={13} height={13}/> Total
-            </span>
+        <div className={`${face} flip-back`} aria-hidden={!flipped}>
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-[13px] font-medium text-white/60">Where it went</p>
+            {corner}
           </div>
-          {slices.length ? (<ul className="mt-4 grid gap-x-10 gap-y-3 lg:grid-cols-2">
-              {slices.map((sl) => {
-                const colour = onNavy(sl.key === "other" ? "#3f5578" : categoryColour(sl.categories[0] ?? ""));
-                const count = expenses.filter((e) => sl.categories.includes(e.category)).length;
-                const share = total ? sl.amount / total : 0;
-                return (<li key={sl.key} className="flex items-center gap-3">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-inset ring-white/10" style={{ color: colour }}>
-                      <CategoryGlyph category={sl.key === "other" ? "misc" : sl.categories[0] ?? "misc"} size={18}/>
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-baseline justify-between gap-3 text-[13.5px]">
-                        <span className="min-w-0 truncate font-medium">{sl.label}<span className="font-normal text-white/50"> · {count} {count === 1 ? "bill" : "bills"}</span></span>
-                        <span className="shrink-0 font-semibold"><Money value={sl.amount}/></span>
-                      </span>
-                      <span className="mt-1.5 flex items-center gap-2.5">
-                        <span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
-                          <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${String(Math.max(3, share * 100))}%`, background: colour }}/>
-                        </span>
-                        <span className="w-9 shrink-0 text-right text-[11.5px] font-semibold text-white/70">{Math.round(share * 100)}%</span>
-                      </span>
-                    </span>
-                  </li>);
-            })}
-            </ul>) : (<p className="mt-6 text-[14px] text-white/70">Nothing claimed in {monthLabel(month)} yet.</p>)}
+          {slices.length ? (<>
+              <span className="mt-4 flex h-2 gap-[2px] overflow-hidden rounded-full" aria-hidden="true">
+                {slices.map((sl, i) => (<span key={sl.key} className="h-full" style={{ width: `${String((sl.amount / total) * 100)}%`, background: ON_INK[i % ON_INK.length] }}/>))}
+              </span>
+              <ul className="mt-3 divide-y divide-white/10">
+                {slices.map((sl, i) => {
+                    const count = expenses.filter((e) => sl.categories.includes(e.category)).length;
+                    return (<li key={sl.key} className="flex items-center gap-3 py-2.5 text-[13.5px]">
+                        <span className="size-2 shrink-0 rounded-[2px]" style={{ background: ON_INK[i % ON_INK.length] }}/>
+                        <span className="min-w-0 flex-1 truncate">{sl.label}<span className="text-white/45"> · {count}</span></span>
+                        <span className="w-9 shrink-0 text-right text-[12px] text-white/50 tabular">{Math.round((sl.amount / total) * 100)}%</span>
+                        <span className="w-[92px] shrink-0 text-right font-medium"><Money value={sl.amount}/></span>
+                      </li>);
+                })}
+              </ul>
+              <div className="mt-auto flex items-baseline justify-between border-t border-white/25 pt-3 text-[13.5px]">
+                <span className="text-white/60">Total</span>
+                <span className="font-semibold"><Money value={total}/></span>
+              </div>
+            </>) : (<p className="mt-6 text-[14px] text-white/60">Nothing claimed in {monthLabel(month)} yet.</p>)}
         </div>
       </div>
     </section>);
